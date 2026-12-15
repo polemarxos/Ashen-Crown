@@ -25,8 +25,8 @@ namespace AshenCrown.EditorTools
             Plain("Base_Std", Color.gray, 0.25f, 0f, false);
             Plain("Base_StdEmit", Color.gray, 0.25f, 0f, true);
             Plain("Base_Metal", Color.gray, 0.55f, 0.85f, false);
-            Particle("Base_Add", "Legacy Shaders/Particles/Additive");
-            Particle("Base_Alpha", "Legacy Shaders/Particles/Alpha Blended");
+            Particle("Base_Add", "Legacy Shaders/Particles/Additive", "Particles/Additive", "Mobile/Particles/Additive");
+            Particle("Base_Alpha", "Legacy Shaders/Particles/Alpha Blended", "Particles/Alpha Blended", "Mobile/Particles/Alpha Blended");
             var unlit = Load("Base_Unlit", Shader.Find("Unlit/Color"));
             Save(unlit, "Base_Unlit");
 
@@ -92,8 +92,15 @@ namespace AshenCrown.EditorTools
             return File.Exists(p) ? p : null;
         }
 
+        static Shader Find(params string[] names)
+        {
+            foreach (var n in names) { var sh = Shader.Find(n); if (sh) return sh; Debug.LogWarning("[AshenCrown] shader not found: " + n); }
+            return Shader.Find("Standard");
+        }
+
         static Material Load(string name, Shader shader)
         {
+            if (shader == null) { Debug.LogError("[AshenCrown] null shader for " + name); shader = Shader.Find("Standard"); }
             string path = $"{Out}/{name}.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m == null) { m = new Material(shader) { name = name }; AssetDatabase.CreateAsset(m, path); }
@@ -114,24 +121,74 @@ namespace AshenCrown.EditorTools
             Save(m, name);
         }
 
-        static void Particle(string name, string shader)
+        static void Particle(string name, params string[] shaders)
         {
-            var m = Load(name, Shader.Find(shader));
+            var m = Load(name, Find(shaders));
             m.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
             Save(m, name);
         }
 
+        const string Gen = "Assets/AshenCrown/Generated";
+
         static void Pbr(string name, string diff, string nor, string rough, string metal, Color tint, float roughMul, float metallic)
         {
-            var m = Load(name, Shader.Find("Standard (Roughness setup)"));
+            var m = Load(name, Shader.Find("Standard"));
             m.SetColor("_Color", tint);
             if (diff != null) m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
             if (nor != null) { m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor)); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f); }
-            if (rough != null) { m.SetTexture("_SpecGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(rough)); m.EnableKeyword("_SPECGLOSSMAP"); }
-            m.SetFloat("_Glossiness", Mathf.Clamp01(0.75f * roughMul));
-            if (metal != null) { m.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(metal)); m.EnableKeyword("_METALLICGLOSSMAP"); }
-            else { m.DisableKeyword("_METALLICGLOSSMAP"); m.SetFloat("_Metallic", metallic); }
+            if (rough != null || metal != null)
+            {
+                var ms = MetalSmooth(name, rough, metal, metallic, roughMul);
+                m.SetTexture("_MetallicGlossMap", ms);
+                m.EnableKeyword("_METALLICGLOSSMAP");
+                m.SetFloat("_GlossMapScale", 1f);
+                m.SetFloat("_SmoothnessTextureChannel", 0f);
+            }
+            else
+            {
+                m.DisableKeyword("_METALLICGLOSSMAP");
+                m.SetFloat("_Metallic", metallic);
+                m.SetFloat("_Glossiness", 0.3f);
+            }
             Save(m, name);
+        }
+
+        /// <summary>Standard shader wants metallic in R and smoothness (1 - roughness) in A.</summary>
+        static Texture2D MetalSmooth(string name, string rough, string metal, float metallic, float roughMul)
+        {
+            Directory.CreateDirectory(Gen);
+            string path = $"{Gen}/{name}_ms.png";
+            if (!File.Exists(path))
+            {
+                Texture2D Read(string p)
+                {
+                    if (p == null) return null;
+                    var t = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+                    t.LoadImage(File.ReadAllBytes(p));
+                    return t;
+                }
+                var r = Read(rough); var mt = Read(metal);
+                int w = r ? r.width : mt.width, h = r ? r.height : mt.height;
+                if (w > 1024) { w = 1024; h = 1024; }
+                var outT = new Texture2D(w, h, TextureFormat.RGBA32, false, true);
+                var px = new Color32[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                        float ro = r ? r.GetPixelBilinear(u, v).r : 0.6f;
+                        float me = mt ? mt.GetPixelBilinear(u, v).r : metallic;
+                        float sm = Mathf.Clamp01(1f - ro * roughMul);
+                        px[y * w + x] = new Color32((byte)(me * 255), 0, 0, (byte)(sm * 255));
+                    }
+                outT.SetPixels32(px);
+                File.WriteAllBytes(path, outT.EncodeToPNG());
+                AssetDatabase.ImportAsset(path);
+                var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+                ti.sRGBTexture = false; ti.maxTextureSize = 1024; ti.textureCompression = TextureImporterCompression.Compressed;
+                ti.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
     }
 }
