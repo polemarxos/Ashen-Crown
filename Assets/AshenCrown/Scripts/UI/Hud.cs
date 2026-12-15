@@ -221,10 +221,10 @@ namespace AshenCrown
                 if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = cd.id == c ? FontStyle.Bold : FontStyle.Normal })) { skillView = cd.id; Sfx.Ui("click"); }
             }
             // level and xp bar
-            var xb = new Rect(r.xMax - 600 * k, r.y + 74 * k, 440 * k, 18 * k);
+            var xb = new Rect(r.xMax - 520 * k, r.y + 74 * k, 360 * k, 18 * k);
             Box(xb, new Color(0, 0, 0, 0.5f));
             Box(new Rect(xb.x, xb.y, xb.width * into / Mathf.Max(1, need), xb.height), Gold * 0.8f);
-            GUI.Label(new Rect(xb.x, xb.yMax + 2 * k, xb.width, 24 * k), $"Level {lv}  ·  {into} / {need} XP  ·  <b>{pts}</b> point{(pts == 1 ? "" : "s")}", small);
+            GUI.Label(new Rect(xb.x, xb.yMax + 2 * k, 372 * k, 24 * k), $"Level {lv}  ·  {into} / {need} XP  ·  <b>{pts}</b> point{(pts == 1 ? "" : "s")}", small);
             GUI.enabled = g.state != GameState.Play && Skills.Spent(c) > 0;
             if (Button(new Rect(r.xMax - 140 * k, r.y + 70 * k, 116 * k, 40 * k), "Reset")) { Skills.Reset(c); g.SendLoadout(); Sfx.Ui("click"); }
             GUI.enabled = true;
