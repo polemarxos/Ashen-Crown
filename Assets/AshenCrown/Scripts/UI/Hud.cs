@@ -172,7 +172,7 @@ namespace AshenCrown
             }
             if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) g.StartRun(); py += 70 * k; }
             else { GUI.Label(new Rect(px, py, 420 * k, 40 * k), "Waiting for the host to start...", label); py += 50 * k; }
-            if (Button(new Rect(px, py, 135 * k, 48 * k), "Camp · " + Camp.souls)) campOpen = true;
+            if (Button(new Rect(px, py, 135 * k, 48 * k), "Camp")) campOpen = true;
             int pts = Skills.Points(g.me.cls);
             if (Button(new Rect(px + 142 * k, py, 135 * k, 48 * k), pts > 0 ? $"Skills ({pts})" : "Skills")) { skillsOpen = true; skillView = g.me.cls; }
             if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), "Leave")) g.Leave();
@@ -216,15 +216,15 @@ namespace AshenCrown
             for (int i = 0; i < 4; i++)
             {
                 var cd = ClassDef.All[i];
-                var tr = new Rect(r.x + 24 * k + i * 150 * k, r.y + 70 * k, 140 * k, 40 * k);
+                var tr = new Rect(r.x + 24 * k + i * 172 * k, r.y + 70 * k, 164 * k, 40 * k);
                 if (cd.id == c) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), cd.color);
-                if (Button(tr, cd.name + " " + Skills.Level(cd.id))) skillView = cd.id;
+                if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = cd.id == c ? FontStyle.Bold : FontStyle.Normal })) { skillView = cd.id; Sfx.Ui("click"); }
             }
             // level and xp bar
-            var xb = new Rect(r.xMax - 520 * k, r.y + 74 * k, 360 * k, 18 * k);
+            var xb = new Rect(r.xMax - 600 * k, r.y + 74 * k, 440 * k, 18 * k);
             Box(xb, new Color(0, 0, 0, 0.5f));
             Box(new Rect(xb.x, xb.y, xb.width * into / Mathf.Max(1, need), xb.height), Gold * 0.8f);
-            GUI.Label(new Rect(xb.x, xb.yMax + 2 * k, xb.width, 24 * k), $"Level {lv}  ·  {into} / {need} XP  ·  <b>{pts}</b> point{(pts == 1 ? "" : "s")} to spend", small);
+            GUI.Label(new Rect(xb.x, xb.yMax + 2 * k, xb.width, 24 * k), $"Level {lv}  ·  {into} / {need} XP  ·  <b>{pts}</b> point{(pts == 1 ? "" : "s")}", small);
             GUI.enabled = g.state != GameState.Play && Skills.Spent(c) > 0;
             if (Button(new Rect(r.xMax - 140 * k, r.y + 70 * k, 116 * k, 40 * k), "Reset")) { Skills.Reset(c); g.SendLoadout(); Sfx.Ui("click"); }
             GUI.enabled = true;
@@ -247,13 +247,13 @@ namespace AshenCrown
                     if (rk > 0) Box(new Rect(nr.x, nr.y, 5 * k, nr.height), Gold);
                     if (t > 0) Box(new Rect(nr.center.x - 2 * k, nr.y - 14 * k, 4 * k, 14 * k), Skills.Rank(c, idx - 1) > 0 ? Gold * 0.8f : new Color(0.3f, 0.3f, 0.3f, 0.6f));
                     string kind = n.kind switch { SkillKind.Stat => "Stat", SkillKind.Upgrade => "Ability upgrade", SkillKind.Passive => "Passive", _ => "Ability swap" };
-                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 6 * k, nr.width - 120 * k, 28 * k), $"<b>{n.name}</b>  <color=#999999>{kind}</color>", open ? label : new GUIStyle(label) { normal = { textColor = new Color(0.55f, 0.55f, 0.55f) } });
+                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 6 * k, nr.width - 120 * k, 36 * k), $"<b>{n.name}</b>  <color=#999999>{kind}</color>", open ? label : new GUIStyle(label) { normal = { textColor = new Color(0.55f, 0.55f, 0.55f) } });
                     GUI.Label(new Rect(nr.xMax - 110 * k, nr.y + 8 * k, 96 * k, 26 * k), new string('■', rk) + new string('□', n.max - rk), new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
-                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 36 * k, nr.width - 28 * k, nr.height - 80 * k), Skills.Describe(c, n), new GUIStyle(small) { wordWrap = true });
+                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 40 * k, nr.width - 28 * k, nr.height - 84 * k), Skills.Describe(c, n), new GUIStyle(small) { wordWrap = true });
                     if (rk < n.max)
                     {
                         GUI.enabled = Skills.CanBuy(c, idx) && g.state != GameState.Play;
-                        if (Button(new Rect(nr.xMax - 130 * k, nr.yMax - 44 * k, 116 * k, 36 * k), rk == 0 ? "Learn" : "Improve")) { if (Skills.Buy(c, idx)) { Sfx.Ui("heal"); g.SendLoadout(); } }
+                        if (Button(new Rect(nr.xMax - 164 * k, nr.yMax - 44 * k, 150 * k, 36 * k), rk == 0 ? "Learn" : "Improve")) { if (Skills.Buy(c, idx)) { Sfx.Ui("heal"); g.SendLoadout(); } }
                         GUI.enabled = true;
                     }
                 }

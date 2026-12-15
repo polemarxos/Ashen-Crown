@@ -34,8 +34,8 @@ namespace AshenCrown
             {
                 m.SetFloat("_AORadius", 0.9f);
                 m.SetFloat("_AOStrength", 1.6f);
-                var a0 = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8);
-                ao = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8);
+                var a0 = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
+                ao = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
                 Graphics.Blit(src, a0, m, 4);
                 Graphics.Blit(a0, ao, m, 5);
                 RenderTexture.ReleaseTemporary(a0);
