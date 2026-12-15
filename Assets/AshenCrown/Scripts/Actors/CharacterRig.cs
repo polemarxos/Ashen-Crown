@@ -66,6 +66,7 @@ namespace AshenCrown
             renderers = m.GetComponentsInChildren<Renderer>();
             foreach (var r in renderers)
             {
+                if (!r) continue;
                 var src = r.sharedMaterials;
                 var dst = new Material[src.Length];
                 var kitMat = Armor.BodyMat(Armor.For(mat)) ?? mat;
@@ -377,6 +378,7 @@ namespace AshenCrown
             if (c == null && ghost) { c = new Color(0.05f, 0.05f, 0.08f); k = 0.75f; }
             foreach (var r in renderers)
             {
+                if (!r) continue;
                 var ms = r.sharedMaterials;
                 for (int i = 0; i < ms.Length; i++)
                 {
