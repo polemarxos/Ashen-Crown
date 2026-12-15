@@ -1,0 +1,440 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AshenCrown
+{
+    /// <summary>
+    /// A player's character. The owning machine moves it, dodges, spends stamina and keeps its health;
+    /// everyone else sees interpolated snapshots. Abilities: the owner plays the visuals and sends a Cast;
+    /// the host resolves the damage (Sim.ResolveCast).
+    /// </summary>
+    public class Hero : MonoBehaviour
+    {
+        public PlayerInfo info;
+        public ClassDef def;
+        public bool local;
+        public CharacterController cc;
+        public CharacterRig rig;
+        public float hp, maxHp, stamina, maxStamina;
+        public bool down;
+        public float yaw;
+        public byte anim;                 // 0 idle, 1 run, 2 roll, 3 down
+        public float rollT, iframeT, castLock, guardT, tauntT, vanishT;
+        public float[] cd = new float[5];
+        public float[] cdMax = new float[5];
+        float staminaWait, dashT, spinT, spinTick;
+        public Vector3? autoMove;     // autotest pilot
+        public void AutoCast(int slot) { if (!down && rollT <= 0) TryCast(slot); }
+        Vector3 dashDir, rollDir;
+        float dashSpeed;
+        ParticleSystem handFlame;
+        bool wasMoving;
+        float stepT;
+
+        // remote interpolation
+        struct Snap { public float t; public Vector3 pos; public float yaw; public byte anim; }
+        readonly List<Snap> snaps = new List<Snap>();
+        byte remoteFlags;
+
+        public byte Flags => (byte)((tauntT > 0 ? 1 : 0) | (vanishT > 0 ? 2 : 0) | (guardT > 0 ? 4 : 0) | (down ? 8 : 0) | (rollT > 0 ? 16 : 0));
+        public bool Taunting => local ? tauntT > 0 : (remoteFlags & 1) != 0;
+        public bool Vanished => local ? vanishT > 0 : (remoteFlags & 2) != 0;
+        public bool Alive => !down;
+        public Vector3 Pos => transform.position;
+
+        public static Hero Spawn(PlayerInfo p, Vector3 pos)
+        {
+            var go = new GameObject("Hero " + p.name);
+            go.layer = Layers.Hero;
+            go.transform.position = pos;
+            var h = go.AddComponent<Hero>();
+            h.info = p;
+            h.local = p.local;
+            h.def = ClassDef.Get(p.cls);
+            h.maxHp = h.def.hp + Game.I.hpBonus;
+            h.hp = h.maxHp;
+            h.maxStamina = 100 + Game.I.staminaBonus;
+            h.stamina = h.maxStamina;
+            h.cc = go.AddComponent<CharacterController>();
+            h.cc.height = 1.8f; h.cc.radius = 0.38f; h.cc.center = new Vector3(0, 0.9f, 0);
+            h.cc.slopeLimit = 50; h.cc.stepOffset = 0.3f;
+            h.cc.enabled = h.local;
+            h.rig = CharacterRig.Create(go.transform, h.def.mat, 1f, h.def.weaponR, h.def.weaponL);
+            if (h.def.id == HeroClass.Pyromancer && h.rig.handR) h.handFlame = Fx.Flame(h.rig.handR, Vector3.zero, 0.3f);
+            h.yaw = 0;
+            for (int i = 0; i < 5; i++) h.cdMax[i] = i == 0 ? h.def.basic.cooldown : h.def.abilities[i - 1].cooldown;
+            // a lantern light for everyone so dark corners stay readable
+            var lg = new GameObject("HeroLight").AddComponent<Light>();
+            lg.transform.SetParent(go.transform, false);
+            lg.transform.localPosition = new Vector3(0, 2.4f, 0.6f);
+            lg.type = LightType.Point; lg.range = 7; lg.intensity = 0.55f; lg.color = new Color(1f, 0.85f, 0.7f); lg.shadows = LightShadows.None;
+            return h;
+        }
+
+        public AbilityDef Ability(int slot) => slot == 0 ? def.basic : def.abilities[slot - 1];
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            for (int i = 0; i < 5; i++) if (cd[i] > 0) cd[i] -= dt;
+            if (local) LocalUpdate(dt); else RemoteUpdate();
+        }
+
+        // ------------------------------------------------------------ local control
+
+        void LocalUpdate(float dt)
+        {
+            var g = Game.I;
+            rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
+            if (spinT > 0) SpinTick(dt);
+
+            if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
+
+            Vector3 move = Vector3.zero;
+            bool input = g.state == GameState.Play && !g.hud.MenuOpen && !down;
+            if (autoMove.HasValue) { move = down ? Vector3.zero : autoMove.Value; input = false; }
+            if (input)
+            {
+                move = Controls.Move(g.cam.Yaw);
+                if (Controls.Dodge && rollT <= 0 && stamina >= 22 && dashT <= 0)
+                {
+                    rollDir = move.sqrMagnitude > 0.01f ? move.normalized : -Flat(transform.forward);
+                    if (move.sqrMagnitude < 0.01f) rollDir = Flat(transform.forward);
+                    rollT = 0.55f; iframeT = 0.4f;
+                    stamina -= 22; staminaWait = 0.6f;
+                    yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
+                    rig.Play("Roll", 1.25f, 0.05f);
+                    Sfx.Play("roll", Pos, 0.6f);
+                    castLock = 0;
+                }
+                if (rollT <= 0)
+                {
+                    if (Controls.Attack) TryCast(0);
+                    for (int s = 1; s <= 4; s++) if (Controls.Ability(s)) TryCast(s);
+                }
+                if (Controls.Interact) TryInteract();
+            }
+
+            Vector3 vel;
+            if (dashT > 0) vel = dashDir * dashSpeed;
+            else if (rollT > 0) vel = rollDir * 8.2f;
+            else
+            {
+                float speed = def.speed * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f);
+                vel = move * speed;
+                if (move.sqrMagnitude > 0.01f && castLock <= 0)
+                {
+                    float target = Mathf.Atan2(move.x, move.z) * Mathf.Rad2Deg;
+                    yaw = Mathf.MoveTowardsAngle(yaw, target, 720 * dt);
+                }
+                else if (g.cam.Locked != null && castLock <= 0)
+                {
+                    var to = Flat(g.cam.Locked.transform.position - Pos);
+                    if (to.sqrMagnitude > 0.1f) yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 540 * dt);
+                }
+            }
+            if (cc.enabled)
+            {
+                cc.Move((vel + Vector3.down * 4f) * dt);
+                if (transform.position.y < -2f || transform.position.y > 1f) { var p = transform.position; p.y = 0; Teleport(p); }
+            }
+            PushOutOfEnemies();
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+
+            bool moving = vel.sqrMagnitude > 0.3f;
+            anim = down ? (byte)3 : rollT > 0 ? (byte)2 : moving ? (byte)1 : (byte)0;
+            BaseAnim(moving, vel.magnitude);
+
+            if (moving && rollT <= 0) { stepT -= dt * vel.magnitude; if (stepT <= 0) { stepT = 1.6f; Sfx.Play("step", Pos, 0.12f); } }
+        }
+
+        void PushOutOfEnemies()
+        {
+            if (rollT > 0 || dashT > 0) return;
+            foreach (var e in Game.I.enemies.Values)
+            {
+                if (!e || e.state == 5) continue;
+                var d = Flat(Pos - e.transform.position);
+                float min = 0.38f + e.def.radius;
+                if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-4f)
+                {
+                    var push = d.normalized * (min - d.magnitude);
+                    if (cc.enabled) cc.Move(push);
+                }
+            }
+        }
+
+        void BaseAnim(bool moving, float speed)
+        {
+            if (down) return;
+            bool caster = def.id == HeroClass.Pyromancer;
+            if (moving) rig.Loop(speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / 4.2f, 0.6f, 1.6f));
+            else rig.Loop(guardT > 0 || Game.I.enemiesNear(Pos, 14f) ? (caster ? "Spell_Simple_Idle_Loop" : "Sword_Idle") : "Idle_Loop");
+            rig.SetGhost(vanishT > 0);
+        }
+
+        void TryCast(int slot)
+        {
+            var ab = Ability(slot);
+            if (cd[slot] > 0) return;
+            if (slot == 0 && castLock > 0.1f) return;
+            var g = Game.I;
+            Vector3 pos = Pos;
+            Vector3 aim = g.cam.AimPoint(Mathf.Max(ab.range, 3f), this);
+            Vector3 dir = Flat(aim - pos);
+            if (dir.sqrMagnitude < 0.01f) dir = Flat(transform.forward);
+            dir.Normalize();
+            int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
+            float mul = slot == 0 ? 1f : g.cdMul;
+            cd[slot] = ab.cooldown * mul;
+            cdMax[slot] = cd[slot];
+            castLock = ab.lockTime;
+            yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+
+            // owner-side movement and buffs
+            switch (ab.fx)
+            {
+                case Eff.Dash:
+                    dashDir = dir; dashT = 0.24f; dashSpeed = ab.range / 0.24f; iframeT = 0.3f; break;
+                case Eff.Blink:
+                    {
+                        var move = Controls.Move(g.cam.Yaw);
+                        var bd = move.sqrMagnitude > 0.01f ? move.normalized : dir;
+                        float dist = ab.range;
+                        if (Physics.SphereCast(pos + Vector3.up, 0.4f, bd, out var hit, dist, Layers.WorldMask)) dist = Mathf.Max(0, hit.distance - 0.5f);
+                        Teleport(pos + bd * dist);
+                        iframeT = 0.25f;
+                        break;
+                    }
+                case Eff.Guard: guardT = ab.duration; break;
+                case Eff.Taunt: tauntT = ab.duration; break;
+                case Eff.Vanish: vanishT = ab.duration; break;
+                case Eff.Spin: spinT = ab.duration; spinTick = 0; break;
+            }
+            g.SendCast(slot, pos, dir, aim, target);
+            CastVisual(slot, pos, dir, aim, target);
+            if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)
+        }
+
+        void SpinTick(float dt)
+        {
+            spinT -= dt;
+            spinTick -= dt;
+            if (spinTick <= 0) { spinTick = 0.5f; rig.Play("Sword_Attack", 2.2f, 0.05f); Fx.Slash(Pos, Flat(transform.forward), 4f, 360, new Color(0.6f, 0.9f, 0.6f, 0.5f)); Sfx.Play("swing", Pos, 0.6f); }
+            yaw += 900 * dt;
+        }
+
+        void TryInteract()
+        {
+            var g = Game.I;
+            int room = g.castle.RoomAt(Pos);
+            if (room < 0) return;
+            var r = g.castle.rooms[room];
+            if (r.type == RoomType.Shrine || r.type == RoomType.Treasure || r.type == RoomType.Stairs)
+            {
+                if (g.view.interactables.TryGetValue(room, out var t) && t && Flat(t.position - Pos).magnitude < 4.5f)
+                    g.SendInteract(room);
+            }
+        }
+
+        public static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
+        public void Teleport(Vector3 p)
+        {
+            p.y = 0;
+            bool was = cc.enabled;
+            cc.enabled = false;
+            transform.position = p;
+            cc.enabled = was && local;
+        }
+
+        // ------------------------------------------------------------ visuals for any hero's cast
+
+        public void CastVisual(int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
+        {
+            var ab = Ability(slot);
+            float spd = slot == 0 ? Mathf.Clamp(1.1f / Mathf.Max(0.2f, ab.cooldown), 1f, 2.4f) : 1.2f;
+            if (!local) { yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
+            if (ab.anim == "Crouch_Idle_Loop") rig.Play("Interact", 1.5f); else rig.Play(ab.anim, spd, 0.06f);
+            var col = def.color;
+            switch (ab.fx)
+            {
+                case Eff.Cone:
+                    Fx.Slash(pos, dir, ab.range, ab.radius, new Color(col.r, col.g, col.b, 0.35f));
+                    Sfx.Play("swing", pos, 0.7f);
+                    break;
+                case Eff.Bolt:
+                    Projectile.Visual(pos + Vector3.up * 1.35f + dir * 0.5f, dir, 26f, ab.range, new Color(1f, 0.5f, 0.15f), 0.25f, null);
+                    Sfx.Play("fire", pos, 0.45f);
+                    break;
+                case Eff.Fireball:
+                    Projectile.Visual(pos + Vector3.up * 1.35f + dir * 0.5f, dir, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
+                        p => { Fx.Burst(p, new Color(1f, 0.5f, 0.15f), ab.radius, 60, 0.7f); Fx.Light(p, new Color(1, 0.5f, 0.2f), 12, 5, 0.4f); Sfx.Play("boom", p, 0.8f); });
+                    Sfx.Play("fire", pos, 0.7f);
+                    break;
+                case Eff.Dash:
+                    Fx.Burst(pos + Vector3.up, col * 0.8f, 1f, 20, 0.4f);
+                    Sfx.Play(def.id == HeroClass.Knight ? "metal" : "roll", pos, 0.7f);
+                    break;
+                case Eff.Blink:
+                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.45f, 0.1f), ab.radius, 50, 0.6f);
+                    Fx.Light(pos + Vector3.up, new Color(1, 0.5f, 0.2f), 8, 4, 0.3f);
+                    Sfx.Play("fire", pos, 0.8f);
+                    break;
+                case Eff.Taunt:
+                    Fx.Ring(pos, ab.range, new Color(1f, 0.3f, 0.2f, 0.5f), 0.6f, true);
+                    Sfx.Play("roar", pos, 0.35f);
+                    break;
+                case Eff.Guard:
+                    Fx.Burst(pos + Vector3.up * 1.2f, new Color(0.6f, 0.7f, 1f), 0.8f, 18, 0.4f);
+                    Sfx.Play("metal", pos, 0.7f);
+                    break;
+                case Eff.Slam:
+                    Fx.Ring(pos, ab.radius, new Color(1f, 0.85f, 0.5f, 0.8f), 0.7f, true);
+                    Fx.Burst(pos + Vector3.up * 0.3f, new Color(1f, 0.8f, 0.5f), ab.radius * 0.6f, 90, 0.8f);
+                    Fx.Light(pos + Vector3.up, new Color(1, 0.8f, 0.5f), 14, 5, 0.5f);
+                    Sfx.Play("boom", pos, 1f);
+                    if (local) Game.I.cam.Shake(0.35f);
+                    break;
+                case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
+                    Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
+                        ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), ab.fx == Eff.Meteor ? 0.15f : 0.3f, null);
+                    if (ab.fx == Eff.Meteor)
+                    {
+                        Fx.Telegraph(aim, ab.radius, 1f, new Color(1f, 0.4f, 0.1f, 0.8f));
+                        Game.I.After(1f, () =>
+                        {
+                            Fx.Burst(aim + Vector3.up * 0.4f, new Color(1f, 0.5f, 0.15f), ab.radius, 140, 1f, 0.3f);
+                            Fx.Light(aim + Vector3.up * 2, new Color(1, 0.5f, 0.2f), 25, 8, 0.7f);
+                            Sfx.Play("boom", aim, 1f);
+                            var mh = Game.I.me?.hero;
+                            if (mh && (mh.Pos - aim).magnitude < 18) Game.I.cam.Shake(0.5f);
+                        });
+                    }
+                    Sfx.Play(ab.fx == Eff.OilZone ? "swing" : "fire", pos, 0.6f);
+                    break;
+                case Eff.Vanish:
+                    Fx.Burst(pos + Vector3.up, new Color(0.15f, 0.15f, 0.2f), 1.2f, 40, 0.8f);
+                    Sfx.Play("roll", pos, 0.5f);
+                    break;
+                case Eff.Spin:
+                    Sfx.Play("swing", pos, 0.8f);
+                    if (!local) { spinT = ab.duration; spinTick = 0; }
+                    break;
+                case Eff.Heal:
+                    Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.6f), 0.8f, true);
+                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.5f), 2f, 50, 1f, 0.4f);
+                    Sfx.Play("heal", pos, 0.8f);
+                    break;
+                case Eff.Ward: case Eff.Sanctuary:
+                    Sfx.Play("heal", pos, 0.8f);
+                    break;
+                case Eff.Hook:
+                    Projectile.Visual(pos + Vector3.up * 1.3f, dir, 40f, ab.range, new Color(0.7f, 0.7f, 0.75f), 0.12f, null);
+                    Sfx.Play("metal", pos, 0.6f);
+                    break;
+            }
+        }
+
+        void LateUpdate()
+        {
+            if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play("Sword_Attack", 2.2f, 0.05f); } }
+        }
+
+        // ------------------------------------------------------------ health (owner)
+
+        public void TakeHit(int amount, Vector3 from)
+        {
+            if (down || Game.I.godMode) return;
+            if (iframeT > 0 || rollT > 0.1f) { Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f); return; }
+            float mul = 1f;
+            if (guardT > 0) mul *= 0.3f;
+            if (tauntT > 0) mul *= 0.6f;
+            foreach (var z in Game.I.zones.Values) if (z.kind == ZoneKind.Ward && Flat(z.pos - Pos).magnitude < z.radius) { mul *= 0.6f; break; }
+            int dmg = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
+            hp -= dmg;
+            rig.Flash();
+            Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
+            Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.5f, 0.05f, 0.03f), 0.8f, 14, 0.4f);
+            Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
+            Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
+            if (hp <= 0) GoDown();
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Play("Hit_Chest", 1.4f, 0.05f);
+        }
+
+        public void Heal(int amount)
+        {
+            if (down) return;
+            float before = hp;
+            hp = Mathf.Min(maxHp, hp + amount);
+            int got = Mathf.RoundToInt(hp - before);
+            if (got > 0) Fx.Num(Pos + Vector3.up * 2.1f, "+" + got, new Color(0.5f, 1f, 0.5f), 0.9f);
+        }
+
+        void GoDown()
+        {
+            hp = 0; down = true;
+            rig.Hold("Death01");
+            Sfx.Play("death", Pos, 0.9f);
+            Game.I.Notice("You have fallen. You rise when the room is cleared.", 5);
+        }
+
+        public void Respawn()
+        {
+            if (!down) return;
+            down = false;
+            hp = maxHp * 0.5f;
+            rig.Clear();
+            // next to a standing friend
+            foreach (var p in Game.I.players)
+                if (p.hero && p.hero != this && !p.hero.down) { Teleport(p.hero.Pos + Flat(Random.insideUnitSphere).normalized * 1.5f); break; }
+            Fx.Burst(Pos + Vector3.up, new Color(1f, 0.9f, 0.6f), 1.5f, 40, 1f, 0.4f);
+            Sfx.Play("heal", Pos, 0.9f);
+        }
+
+        // ------------------------------------------------------------ net state
+
+        public void WriteState(Writer w)
+        {
+            w.V3(transform.position).Yaw(yaw).U8(anim).U16(Mathf.Clamp(Mathf.CeilToInt(hp), 0, 65535)).U16(Mathf.RoundToInt(maxHp)).U8(Flags);
+        }
+
+        public static void WriteEmpty(Writer w) => w.V3(Vector3.zero).Yaw(0).U8(0).U16(0).U16(1).U8(8);
+        public static void SkipState(Reader r) { r.V3(); r.Yaw(); r.U8(); r.U16(); r.U16(); r.U8(); }
+
+        public void ReadState(Reader r, float t)
+        {
+            var pos = r.V3(); float y = r.Yaw(); byte a = (byte)r.U8(); int h = r.U16(); int mh = r.U16(); byte f = (byte)r.U8();
+            if (local) return;
+            hp = h; maxHp = Mathf.Max(1, mh); remoteFlags = f;
+            bool wasDown = down;
+            down = (f & 8) != 0;
+            if (down && !wasDown) { rig.Hold("Death01"); Sfx.Play("death", pos, 0.8f); }
+            if (!down && wasDown) { rig.Clear(); Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.6f), 1.5f, 40, 1f, 0.4f); }
+            snaps.Add(new Snap { t = t, pos = pos, yaw = y, anim = a });
+            if (snaps.Count > 30) snaps.RemoveAt(0);
+        }
+
+        void RemoteUpdate()
+        {
+            if (snaps.Count == 0) return;
+            float rt = Time.time - 0.1f;
+            Snap a = snaps[0], b = snaps[snaps.Count - 1];
+            for (int i = 0; i < snaps.Count - 1; i++)
+                if (snaps[i].t <= rt && snaps[i + 1].t >= rt) { a = snaps[i]; b = snaps[i + 1]; break; }
+            float k = b.t > a.t ? Mathf.Clamp01((rt - a.t) / (b.t - a.t)) : 1f;
+            if (rt > b.t) k = 1;
+            var prev = transform.position;
+            transform.position = Vector3.Lerp(a.pos, b.pos, k);
+            yaw = Mathf.LerpAngle(a.yaw, b.yaw, k);
+            transform.rotation = Quaternion.Euler(0, yaw, 0);
+            float speed = (transform.position - prev).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
+            byte an = k < 0.5f ? a.anim : b.anim;
+            if (an == 2 && anim != 2) rig.Play("Roll", 1.25f, 0.05f);
+            anim = an;
+            if (!down) BaseAnim(an == 1 && speed > 0.3f, speed);
+            rig.SetGhost(Vanished);
+        }
+    }
+}

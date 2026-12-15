@@ -1,0 +1,77 @@
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace AshenCrown.EditorTools
+{
+    /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
+    public class ArtImport : AssetPostprocessor
+    {
+        public override uint GetVersion() => 3;
+
+        static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
+
+        void OnPreprocessTexture()
+        {
+            if (!IsArt(assetPath)) return;
+            var ti = (TextureImporter)assetImporter;
+            string n = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
+            ti.maxTextureSize = 1024;
+            ti.mipmapEnabled = true;
+            ti.anisoLevel = 4;
+            ti.textureCompression = TextureImporterCompression.Compressed;
+            if (n.Contains("_nor")) { ti.textureType = TextureImporterType.NormalMap; ti.sRGBTexture = false; }
+            else if (n.Contains("_rough") || n.Contains("_metal")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
+            else { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = true; }
+            ti.wrapMode = TextureWrapMode.Repeat;
+        }
+
+        void OnPreprocessModel()
+        {
+            if (!IsArt(assetPath)) return;
+            var mi = (ModelImporter)assetImporter;
+            mi.isReadable = false;
+            mi.importBlendShapes = false;
+            mi.importCameras = false;
+            mi.importLights = false;
+            if (assetPath.Contains("/UAL/"))
+            {
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                mi.importAnimation = true;
+                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
+            }
+            else
+            {
+                mi.animationType = ModelImporterAnimationType.None;
+                mi.importAnimation = false;
+                mi.addCollider = false;
+            }
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!IsArt(assetPath) || !assetPath.Contains("/UAL/")) return;
+            var mi = (ModelImporter)assetImporter;
+            var clips = mi.defaultClipAnimations;
+            if (clips == null || clips.Length == 0) return;
+            foreach (var c in clips)
+            {
+                string n = c.name;
+                int bar = n.LastIndexOf('|');
+                if (bar >= 0) n = n.Substring(bar + 1);
+                c.name = n;
+                bool loop = n.Contains("Loop") || n == "Sword_Idle";
+                c.loopTime = loop;
+                c.loopPose = loop;
+                c.lockRootRotation = true;
+                c.lockRootHeightY = false;
+                c.lockRootPositionXZ = true;
+                c.keepOriginalOrientation = true;
+                c.keepOriginalPositionXZ = true;
+                c.keepOriginalPositionY = true;
+            }
+            mi.clipAnimations = clips.ToArray();
+        }
+    }
+}

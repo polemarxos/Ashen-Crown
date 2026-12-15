@@ -1,0 +1,248 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AshenCrown
+{
+    /// <summary>
+    /// An enemy. On the host Sim moves it and decides attacks (fields under "host"); on clients it follows
+    /// snapshots. Both sides draw attacks from EnemyAttack messages.
+    /// state: 0 rising, 1 moving, 2 winding up, 3 recovering, 4 stunned, 5 dead, 6 idle
+    /// </summary>
+    public class Enemy : MonoBehaviour
+    {
+        public ushort id;
+        public EnemyDef def;
+        public float hp, maxHp;
+        public int room;
+        public byte state;
+        public CharacterRig rig;
+        public float hpShowT;
+
+        // host
+        public float stateT, attackCd, stunT, slowT, burnT, burnDps, hookT;
+        public int targetPid = -1;
+        public int attackKind;
+        public Vector3 attackAim, attackDir;
+        public float attackRadius;
+        public int phase, summons;
+        public float damageMul = 1f;
+
+        // client interpolation
+        struct Snap { public float t; public Vector3 pos; public float yaw; }
+        readonly List<Snap> snaps = new List<Snap>();
+        float riseT, deadT;
+        Transform modelRoot;
+        ParticleSystem handGlow;
+
+        public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room)
+        {
+            var def = EnemyDef.Get(type);
+            var go = new GameObject(def.name + " " + id);
+            go.layer = Layers.Enemy;
+            go.transform.position = pos;
+            go.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            var e = go.AddComponent<Enemy>();
+            e.id = id; e.def = def; e.hp = e.maxHp = hp; e.room = room; e.state = 0;
+            e.rig = CharacterRig.Create(go.transform, def.mat, def.scale, def.weaponR, def.weaponL);
+            e.modelRoot = e.rig.transform;
+            e.modelRoot.localPosition = Vector3.down * 2f * def.scale;
+            e.riseT = 0;
+            if (type == EnemyType.Cultist && e.rig.handR) e.handGlow = Fx.Flame(e.rig.handR, Vector3.zero, 0.25f, new Color(0.7f, 0.3f, 1f));
+            if (def.boss)
+            {
+                // crown of embers and ember eyes
+                if (e.rig.head)
+                {
+                    var crown = Fx.Embers(e.rig.head, new Vector3(0, 0.15f, 0), 0.18f, new Color(1f, 0.45f, 0.1f));
+                    var em = crown.emission; em.rateOverTime = 30;
+                    var l = new GameObject("BossLight").AddComponent<Light>();
+                    l.transform.SetParent(e.rig.head, false);
+                    l.transform.localPosition = new Vector3(0, 0.2f, 0.3f);
+                    l.type = LightType.Point; l.color = new Color(1f, 0.4f, 0.1f); l.range = 6; l.intensity = 2.2f;
+                }
+            }
+            Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.25f, 0.22f, 0.2f), 1.2f * def.scale, 40, 1.0f, 0.4f);
+            Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.6f), 1f);
+            Sfx.Play("boom", pos, 0.25f);
+            return e;
+        }
+
+        public bool Alive => state != 5 && hp > 0;
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            hpShowT -= dt;
+            if (riseT < 1f)
+            {
+                riseT += dt / 0.9f;
+                modelRoot.localPosition = Vector3.down * 2f * def.scale * (1 - Mathf.SmoothStep(0, 1, riseT));
+            }
+            if (state == 5)
+            {
+                deadT += dt;
+                if (deadT > 2.2f) modelRoot.localPosition = Vector3.down * (deadT - 2.2f) * 0.8f;
+                if (deadT > 4.5f) Destroy(gameObject);
+                return;
+            }
+            if (!Game.I.IsHost) Interpolate();
+            Animate();
+        }
+
+        Vector3 lastPos;
+        void Animate()
+        {
+            float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
+            lastPos = transform.position;
+            if (state == 7) { rig.Loop("Sprint_Loop", 1.3f); return; }
+            if (state == 1 && speed > 0.2f)
+            {
+                switch (def.id)
+                {
+                    case EnemyType.Ghoul: rig.Loop("Crouch_Fwd_Loop", Mathf.Clamp(speed / 2.2f, 0.6f, 2.2f)); break;
+                    case EnemyType.Brute: case EnemyType.Cultist: rig.Loop("Walk_Loop", Mathf.Clamp(speed / (1.4f * def.scale), 0.5f, 2f)); break;
+                    case EnemyType.AshenKing: rig.Loop(speed > 5 ? "Jog_Fwd_Loop" : "Walk_Formal_Loop", Mathf.Clamp(speed / (1.5f * def.scale), 0.5f, 2f)); break;
+                    default: rig.Loop(speed > 2.6f ? "Jog_Fwd_Loop" : "Walk_Loop", Mathf.Clamp(speed / (speed > 2.6f ? 3.6f : 1.4f), 0.5f, 1.8f)); break;
+                }
+            }
+            else if (state == 4) rig.Loop("Crouch_Idle_Loop");
+            else rig.Loop(def.id == EnemyType.Ghoul ? "Crouch_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : "Sword_Idle");
+        }
+
+        // ------------------------------------------------------------ client snapshots
+
+        public void Snapshot(Vector3 pos, float yaw, byte st, float hpFrac)
+        {
+            if (Game.I.IsHost) return;
+            if (state == 5) return;
+            if (st == 4 && state != 4) rig.Play("Hit_Head", 1f);
+            state = st;
+            hp = hpFrac * maxHp;
+            snaps.Add(new Snap { t = Time.time, pos = pos, yaw = yaw });
+            if (snaps.Count > 20) snaps.RemoveAt(0);
+        }
+
+        void Interpolate()
+        {
+            if (snaps.Count == 0) return;
+            float rt = Time.time - 0.12f;
+            Snap a = snaps[0], b = snaps[snaps.Count - 1];
+            for (int i = 0; i < snaps.Count - 1; i++)
+                if (snaps[i].t <= rt && snaps[i + 1].t >= rt) { a = snaps[i]; b = snaps[i + 1]; break; }
+            float k = b.t > a.t ? Mathf.Clamp01((rt - a.t) / (b.t - a.t)) : 1f;
+            if (rt > b.t) k = 1;
+            transform.position = Vector3.Lerp(a.pos, b.pos, k);
+            transform.rotation = Quaternion.Euler(0, Mathf.LerpAngle(a.yaw, b.yaw, k), 0);
+        }
+
+        public void Teleport(Vector3 pos)
+        {
+            transform.position = pos;
+            snaps.Clear();
+        }
+
+        // ------------------------------------------------------------ shared visuals
+
+        public void AttackVisual(int kind, Vector3 pos, Vector3 dir, Vector3 aim, float windup, float radius)
+        {
+            if (!Alive) return;
+            if (dir.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(dir);
+            var red = new Color(1f, 0.22f, 0.12f, 0.75f);
+            switch (kind)
+            {
+                case 0: // melee
+                    {
+                        string clip = def.id == EnemyType.Ghoul ? "Punch_Cross" : "Sword_Attack";
+                        var c = Art.Clip(clip);
+                        float hitAt = (c ? c.length : 1f) * 0.42f;
+                        rig.Play(clip, Mathf.Clamp(hitAt / Mathf.Max(0.1f, windup), 0.3f, 2.5f), 0.08f);
+                        Fx.Telegraph(aim, radius, windup, red);
+                        Pending(windup, () => { Fx.Slash(transform.position, transform.forward, def.range + 0.4f, 110, new Color(1f, 0.3f, 0.2f, 0.35f)); Sfx.Play("swing", transform.position, 0.6f); });
+                        break;
+                    }
+                case 1: // bolt
+                    {
+                        rig.Play("Spell_Simple_Shoot", Mathf.Clamp(0.6f / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.08f);
+                        Fx.Burst(transform.position + Vector3.up * 1.5f, new Color(0.7f, 0.3f, 1f), 0.4f, 12, windup);
+                        var from = pos + Vector3.up * 1.4f * def.scale;
+                        Pending(windup, () =>
+                        {
+                            var d = (aim - from); d.y = 0;
+                            Projectile.Visual(from + d.normalized * 0.5f, d.normalized, 13f, def.range + 4, new Color(0.75f, 0.3f, 1f), 0.32f, null);
+                            Sfx.Play("fire", transform.position, 0.5f);
+                        });
+                        break;
+                    }
+                case 2: // slam around a point
+                    {
+                        var c = Art.Clip("Sword_Attack");
+                        rig.Play("Sword_Attack", Mathf.Clamp((c ? c.length : 1f) * 0.42f / Mathf.Max(0.1f, windup), 0.25f, 2f), 0.1f);
+                        Fx.Telegraph(aim, radius, windup, red);
+                        Pending(windup, () =>
+                        {
+                            Fx.Burst(aim + Vector3.up * 0.2f, new Color(0.55f, 0.45f, 0.35f), radius * 0.5f, 60, 0.8f);
+                            Fx.Ring(aim, radius, new Color(1f, 0.6f, 0.3f, 0.6f), 0.5f, true);
+                            Sfx.Play("boom", aim, 0.9f);
+                            var me = Game.I.me?.hero;
+                            if (me && (me.Pos - aim).magnitude < radius + 6) Game.I.cam.Shake(0.3f);
+                        });
+                        break;
+                    }
+                case 3: // ember rain mark
+                    {
+                        if (state != 2) rig.Play("Spell_Simple_Shoot", 0.6f, 0.1f);
+                        Fx.Telegraph(aim, radius, windup, new Color(1f, 0.45f, 0.1f, 0.8f));
+                        Pending(windup, () =>
+                        {
+                            Fx.Burst(aim + Vector3.up * 0.3f, new Color(1f, 0.5f, 0.15f), radius * 0.6f, 50, 0.7f);
+                            Fx.Light(aim + Vector3.up, new Color(1, 0.5f, 0.2f), 9, 4, 0.35f);
+                            Sfx.Play("boom", aim, 0.55f);
+                        });
+                        break;
+                    }
+                case 4: // charge
+                    rig.Play("Sprint_Loop", 1.4f, 0.1f);
+                    Fx.Telegraph(aim, radius, windup, red);
+                    break;
+                case 5: // summon
+                    rig.Play("Spell_Simple_Shoot", 0.5f, 0.1f);
+                    Sfx.Play("roar", transform.position, 0.8f, 0.5f);
+                    break;
+            }
+            state = 2;
+        }
+
+        readonly List<(float t, System.Action a)> pending = new List<(float, System.Action)>();
+        void Pending(float delay, System.Action a) => pending.Add((Time.time + delay, a));
+        void LateUpdate()
+        {
+            for (int i = pending.Count - 1; i >= 0; i--)
+                if (Time.time >= pending[i].t) { var a = pending[i].a; pending.RemoveAt(i); if (state != 5) a(); }
+        }
+
+        public void ShowDamage(int amount, int flags)
+        {
+            bool crit = (flags & 1) != 0;
+            var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : Color.white;
+            Fx.Num(transform.position + Vector3.up * (rig.height + 0.3f), amount.ToString(), col, crit ? 1.3f : 1f);
+            rig.Flash();
+            hpShowT = 4f;
+            Sfx.Play("hit", transform.position, 0.55f);
+            if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
+        }
+
+        public void Die()
+        {
+            if (state == 5) return;
+            state = 5;
+            hp = 0;
+            pending.Clear();
+            rig.Hold("Death01");
+            Sfx.Play("death", transform.position, 0.7f);
+            Fx.Burst(transform.position + Vector3.up, new Color(0.3f, 0.27f, 0.25f), 1.4f * def.scale, 40, 1.2f, 0.3f);
+            Fx.Embers(transform, Vector3.up * 0.2f, 0.6f * def.scale);
+            if (handGlow) handGlow.Stop();
+            if (def.boss) Sfx.Play("roar", transform.position, 1f, 0.3f);
+        }
+    }
+}

@@ -1,0 +1,142 @@
+using UnityEngine;
+
+namespace AshenCrown
+{
+    /// <summary>Over-the-shoulder third-person camera with wall collision, lock-on and shake; orbit mode for menus.</summary>
+    public class CamRig : MonoBehaviour
+    {
+        public Camera cam;
+        Hero follow;
+        Vector3 orbitCenter; float orbitDist; bool orbit;
+        float yaw, pitch = 12f, shake, dist = 4.8f;
+        public Enemy Locked;
+        public float Yaw => yaw;
+        public Vector3 shotOverride; public Quaternion shotRot; public bool useShot; // autotest
+
+        void Awake()
+        {
+            cam = gameObject.AddComponent<Camera>();
+            cam.fieldOfView = 62; cam.nearClipPlane = 0.08f; cam.farClipPlane = 220;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.012f, 0.01f, 0.01f);
+            cam.allowHDR = true; cam.allowMSAA = true;
+            gameObject.AddComponent<AudioListener>();
+            gameObject.tag = "MainCamera";
+        }
+
+        public void Follow(Hero h)
+        {
+            follow = h; orbit = false; Locked = null;
+            yaw = h.transform.eulerAngles.y; pitch = 14f;
+        }
+
+        public void Orbit(Vector3 center, float distance)
+        {
+            orbit = true; follow = null; orbitCenter = center; orbitDist = distance;
+        }
+
+        public void Shake(float amount) => shake = Mathf.Max(shake, amount);
+
+        void LateUpdate()
+        {
+            var g = Game.I;
+            bool playing = g.state == GameState.Play && !g.hud.MenuOpen && follow != null && !AutoTest.Running;
+            Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !playing;
+
+            if (useShot) { transform.SetPositionAndRotation(shotOverride, shotRot); return; }
+
+            if (orbit || follow == null)
+            {
+                float t = Time.time * 0.06f;
+                var p = orbitCenter + new Vector3(Mathf.Sin(t), 0.28f, Mathf.Cos(t)) * orbitDist;
+                transform.position = p;
+                transform.rotation = Quaternion.LookRotation(orbitCenter - p);
+                return;
+            }
+
+            if (playing)
+            {
+                float s = 2.2f * Settings.sensitivity;
+                yaw += Input.GetAxisRaw("Mouse X") * s;
+                pitch -= Input.GetAxisRaw("Mouse Y") * s;
+                if (Controls.Lock) ToggleLock();
+            }
+            if (Locked && (!Locked.Alive || Hero.Flat(Locked.transform.position - follow.Pos).magnitude > 28f)) Locked = null;
+            if (Locked)
+            {
+                var to = Hero.Flat(Locked.transform.position - follow.Pos);
+                if (to.sqrMagnitude > 0.2f) yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, Time.deltaTime * 6f);
+                pitch = Mathf.Lerp(pitch, 16f, Time.deltaTime * 3f);
+            }
+            pitch = Mathf.Clamp(pitch, -25f, 65f);
+
+            var rot = Quaternion.Euler(pitch, yaw, 0);
+            var pivot = follow.transform.position + Vector3.up * 1.65f;
+            var shoulder = rot * new Vector3(0.6f, 0.15f, 0);
+            float want = dist;
+            var dir = rot * Vector3.back;
+            var start = pivot + shoulder;
+            if (Physics.SphereCast(pivot, 0.25f, (start - pivot).normalized, out var sh, shoulder.magnitude, Layers.WorldMask)) start = pivot + (start - pivot).normalized * Mathf.Max(0, sh.distance - 0.05f);
+            if (Physics.SphereCast(start, 0.3f, dir, out var hit, want, Layers.WorldMask)) want = Mathf.Max(0.6f, hit.distance - 0.1f);
+            var pos = start + dir * want;
+            if (shake > 0)
+            {
+                pos += Random.insideUnitSphere * shake * 0.25f;
+                shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * 1.8f);
+            }
+            transform.SetPositionAndRotation(pos, rot);
+        }
+
+        void ToggleLock()
+        {
+            if (Locked) { Locked = null; return; }
+            Enemy best = null; float bs = float.MaxValue;
+            foreach (var e in Game.I.enemies.Values)
+            {
+                if (!e || !e.Alive) continue;
+                var vp = cam.WorldToViewportPoint(e.transform.position + Vector3.up);
+                if (vp.z < 0 || vp.z > 26f) continue;
+                float score = Mathf.Abs(vp.x - 0.5f) + Mathf.Abs(vp.y - 0.5f) * 0.5f + vp.z * 0.01f;
+                if (score < bs) { bs = score; best = e; }
+            }
+            Locked = best;
+        }
+
+        /// <summary>Ground point under the crosshair (or the locked enemy), limited to range from the hero.</summary>
+        public Vector3 AimPoint(float range, Hero h)
+        {
+            Vector3 p;
+            if (Locked && Locked.Alive) p = Locked.transform.position;
+            else
+            {
+                var ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0));
+                float far = 80f;
+                if (Physics.Raycast(ray, out var hit, far, Layers.WorldMask)) far = hit.distance;
+                // nearest enemy close to the ray counts as the target
+                Enemy best = null; float bd = 1.4f;
+                foreach (var e in Game.I.enemies.Values)
+                {
+                    if (!e || !e.Alive) continue;
+                    var c = e.transform.position + Vector3.up * e.rig.height * 0.5f;
+                    float t = Vector3.Dot(c - ray.origin, ray.direction);
+                    if (t < 0 || t > far) continue;
+                    float d = (ray.origin + ray.direction * t - c).magnitude;
+                    if (d < bd + e.def.radius) { bd = d; best = e; }
+                }
+                if (best) p = best.transform.position;
+                else
+                {
+                    float tGround = ray.direction.y < -0.01f ? -ray.origin.y / ray.direction.y : far;
+                    p = ray.origin + ray.direction * Mathf.Min(far, tGround);
+                }
+            }
+            p.y = 0;
+            var from = h.Pos; from.y = 0;
+            var d2 = p - from;
+            if (d2.magnitude > range) p = from + d2.normalized * range;
+            if (d2.magnitude < 0.5f) p = from + Hero.Flat(transform.forward).normalized * Mathf.Min(range, 3f);
+            return p;
+        }
+    }
+}

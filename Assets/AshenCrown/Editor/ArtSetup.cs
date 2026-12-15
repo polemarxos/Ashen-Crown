@@ -1,0 +1,137 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace AshenCrown.EditorTools
+{
+    /// <summary>
+    /// Builds material assets in Resources/Mats before every build, so the shader variants they use are
+    /// included in the player. Runtime code only loads or copies these (Art.cs).
+    /// </summary>
+    public static class ArtSetup
+    {
+        const string Art = "Assets/AshenCrown/Resources/Art";
+        const string Out = "Assets/AshenCrown/Resources/Mats";
+        static readonly string[] Kinds = { "diff", "nor_gl", "rough", "metal" };
+
+        public static void Run()
+        {
+            AssetDatabase.Refresh();
+            Directory.CreateDirectory(Out);
+
+            // Base materials copied at runtime (keep these keyword sets in sync with Art.cs).
+            Plain("Base_Std", Color.gray, 0.25f, 0f, false);
+            Plain("Base_StdEmit", Color.gray, 0.25f, 0f, true);
+            Plain("Base_Metal", Color.gray, 0.55f, 0.85f, false);
+            Particle("Base_Add", "Legacy Shaders/Particles/Additive");
+            Particle("Base_Alpha", "Legacy Shaders/Particles/Alpha Blended");
+            var unlit = Load("Base_Unlit", Shader.Find("Unlit/Color"));
+            Save(unlit, "Base_Unlit");
+
+            // Prop models: one material per texture prefix (prefix == FBX material name).
+            foreach (var dir in Directory.GetDirectories(Art + "/Models"))
+            {
+                var tex = Path.Combine(dir, "textures");
+                if (!Directory.Exists(tex)) continue;
+                var groups = Directory.GetFiles(tex, "*.png").Concat(Directory.GetFiles(tex, "*.jpg"))
+                    .Select(f => f.Replace('\\', '/'))
+                    .GroupBy(f => Prefix(Path.GetFileNameWithoutExtension(f)));
+                foreach (var g in groups)
+                {
+                    if (g.Key == null) continue;
+                    Pbr(g.Key, Find(g, "diff"), Find(g, "nor_gl"), Find(g, "rough"), Find(g, "metal"), Color.white, 1f, 0f);
+                }
+            }
+
+            // Tiling surface textures: T_<name>.
+            foreach (var dir in Directory.GetDirectories(Art + "/Textures"))
+            {
+                string n = Path.GetFileName(dir);
+                Pbr("T_" + n, T(dir, n, "diff"), T(dir, n, "nor"), T(dir, n, "rough"), null, Color.white, 1f, 0f);
+            }
+
+            // Characters (UAL mannequin): class armour and enemies.
+            string tx(string n, string k) => T(Art + "/Textures/" + n, n, k);
+            void Char(string name, string texName, Color tint, float metal, float roughMul)
+                => Pbr(name, tx(texName, "diff"), tx(texName, "nor"), tx(texName, "rough"), null, tint, roughMul, metal);
+            Char("C_Knight", "metal_plate", new Color(0.78f, 0.80f, 0.84f), 0.9f, 0.8f);
+            Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
+            Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);
+            Char("C_Warden", "metal_plate", new Color(0.72f, 0.56f, 0.32f), 0.85f, 0.85f);
+            Char("C_Hollow", "rusty_metal_02", new Color(0.75f, 0.70f, 0.64f), 0.6f, 1f);
+            Char("C_Ghoul", "castle_wall_slates", new Color(0.62f, 0.66f, 0.58f), 0f, 1f);
+            Char("C_Cultist", "brown_leather", new Color(0.18f, 0.10f, 0.20f), 0f, 1f);
+            Char("C_Brute", "rusty_metal_02", new Color(0.45f, 0.36f, 0.30f), 0.7f, 1f);
+            Char("C_Boss", "metal_plate", new Color(0.16f, 0.15f, 0.15f), 1f, 0.6f);
+            Char("C_Joints", "brown_leather", new Color(0.12f, 0.10f, 0.09f), 0f, 1f);
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("[AshenCrown] ArtSetup done");
+        }
+
+        static string Prefix(string file)
+        {
+            foreach (var k in Kinds)
+            {
+                int i = file.IndexOf("_" + k + "_");
+                if (i < 0 && file.EndsWith("_" + k)) i = file.Length - k.Length - 1;
+                if (i > 0) return file.Substring(0, i);
+            }
+            return null;
+        }
+
+        static string Find(IEnumerable<string> files, string kind)
+            => files.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Contains("_" + kind));
+
+        static string T(string dir, string n, string kind)
+        {
+            var p = $"{dir}/{n}_{kind}.jpg";
+            return File.Exists(p) ? p : null;
+        }
+
+        static Material Load(string name, Shader shader)
+        {
+            string path = $"{Out}/{name}.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) { m = new Material(shader) { name = name }; AssetDatabase.CreateAsset(m, path); }
+            else m.shader = shader;
+            return m;
+        }
+
+        static void Save(Material m, string name) => EditorUtility.SetDirty(m);
+
+        static void Plain(string name, Color c, float smooth, float metal, bool emit)
+        {
+            var m = Load(name, Shader.Find("Standard"));
+            m.SetColor("_Color", c);
+            m.SetFloat("_Glossiness", smooth);
+            m.SetFloat("_Metallic", metal);
+            if (emit) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.black); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; }
+            else m.DisableKeyword("_EMISSION");
+            Save(m, name);
+        }
+
+        static void Particle(string name, string shader)
+        {
+            var m = Load(name, Shader.Find(shader));
+            m.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            Save(m, name);
+        }
+
+        static void Pbr(string name, string diff, string nor, string rough, string metal, Color tint, float roughMul, float metallic)
+        {
+            var m = Load(name, Shader.Find("Standard (Roughness setup)"));
+            m.SetColor("_Color", tint);
+            if (diff != null) m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
+            if (nor != null) { m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor)); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f); }
+            if (rough != null) { m.SetTexture("_SpecGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(rough)); m.EnableKeyword("_SPECGLOSSMAP"); }
+            m.SetFloat("_Glossiness", Mathf.Clamp01(0.75f * roughMul));
+            if (metal != null) { m.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>(metal)); m.EnableKeyword("_METALLICGLOSSMAP"); }
+            else { m.DisableKeyword("_METALLICGLOSSMAP"); m.SetFloat("_Metallic", metallic); }
+            Save(m, name);
+        }
+    }
+}

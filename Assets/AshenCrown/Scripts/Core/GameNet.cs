@@ -1,0 +1,427 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace AshenCrown
+{
+    public partial class Game
+    {
+        // ------------------------------------------------------------ sending
+
+        /// <summary>Client -> host (or straight into the host's handler when we are the host).</summary>
+        public void Send(Writer msg, bool reliable)
+        {
+            if (IsHost) { if (me != null) OnHostMessage(me, new Reader(msg.ToArray(), msg.len)); return; }
+            net?.Send(0, msg.buf, msg.len, reliable);
+        }
+
+        void BroadcastW(bool reliable, int exceptPid = -1)
+        {
+            if (net == null || !IsHost) return;
+            foreach (var p in players)
+                if (!p.local && p.pid != exceptPid) net.Send(p.conn, w.buf, w.len, reliable);
+        }
+
+        public void Broadcast(Writer msg, bool reliable, int exceptPid = -1)
+        {
+            if (net == null || !IsHost) return;
+            foreach (var p in players)
+                if (!p.local && p.pid != exceptPid) net.Send(p.conn, msg.buf, msg.len, reliable);
+        }
+
+        public void SendTo(PlayerInfo p, Writer msg, bool reliable)
+        {
+            if (p.local) { OnClientMessage(new Reader(msg.ToArray(), msg.len)); return; }
+            net?.Send(p.conn, msg.buf, msg.len, reliable);
+        }
+
+        // ------------------------------------------------------------ receiving
+
+        void Poll()
+        {
+            if (net == null) return;
+            events.Clear();
+            net.Poll(events);
+            foreach (var e in events)
+            {
+                switch (e.type)
+                {
+                    case NetEv.Connected:
+                        if (!IsHost) Send(w.Reset(Msg.Hello).Str(Settings.PlayerName).U8((byte)Settings.cls).U16(Proto.Version), true);
+                        break;
+                    case NetEv.Disconnected:
+                        if (IsHost)
+                        {
+                            var p = players.Find(x => x.conn == e.conn && !x.local);
+                            if (p != null) Drop(p);
+                        }
+                        else
+                        {
+                            net?.Close(); net = null;
+                            Leave(true);
+                            Notice("Lost connection to the host", 5);
+                        }
+                        break;
+                    case NetEv.Data:
+                        if (e.len < 1) break;
+                        if (IsHost)
+                        {
+                            var p = players.Find(x => x.conn == e.conn && !x.local);
+                            var r = new Reader(e.data, e.len);
+                            if (p == null) HostHello(e.conn, r);
+                            else OnHostMessage(p, r);
+                        }
+                        else OnClientMessage(new Reader(e.data, e.len));
+                        break;
+                }
+                if (net == null) break;
+            }
+        }
+
+        void Drop(PlayerInfo p)
+        {
+            players.Remove(p);
+            if (p.hero) Destroy(p.hero.gameObject);
+            Notice(p.name + " left");
+            BroadcastLobby();
+        }
+
+        void HostHello(int conn, Reader r)
+        {
+            var m = (Msg)r.U8();
+            if (m != Msg.Hello) return;
+            string name = r.Str();
+            var cls = (HeroClass)Mathf.Clamp(r.U8(), 0, 3);
+            int ver = r.U16();
+            if (ver != Proto.Version) { w.Reset(Msg.Reject).Str("Different game version"); net.Send(conn, w.buf, w.len, true); return; }
+            if (state != GameState.Lobby) { w.Reset(Msg.Reject).Str("The run already started"); net.Send(conn, w.buf, w.len, true); return; }
+            if (players.Count >= 4) { w.Reset(Msg.Reject).Str("The party is full"); net.Send(conn, w.buf, w.len, true); return; }
+            var p = new PlayerInfo { pid = nextPid++, conn = conn, name = string.IsNullOrWhiteSpace(name) ? "Player" : name, cls = cls };
+            players.Add(p);
+            w.Reset(Msg.Welcome).U8(p.pid);
+            net.Send(conn, w.buf, w.len, true);
+            BroadcastLobby();
+            Notice(p.name + " joined");
+            Sfx.Ui("chime");
+        }
+
+        /// <summary>Host side: a message from a player (including our own player).</summary>
+        void OnHostMessage(PlayerInfo p, Reader r)
+        {
+            var m = (Msg)r.U8();
+            switch (m)
+            {
+                case Msg.SetClass:
+                    if (state == GameState.Lobby) { p.cls = (HeroClass)Mathf.Clamp(r.U8(), 0, 3); BroadcastLobby(); }
+                    break;
+                case Msg.PState:
+                    if (p.hero && !p.local) p.hero.ReadState(r, Time.time);
+                    break;
+                case Msg.Cast:
+                    {
+                        int slot = r.U8(); var pos = r.V3(); var dir = r.V2(); var aim = r.V3(); int target = r.U16();
+                        if (state == GameState.Play && p.hero) sim?.ResolveCast(p, slot, pos, dir, aim, target);
+                        // others draw it
+                        if (!p.local || net != null)
+                        {
+                            var cw = new Writer();
+                            cw.Reset(Msg.CastFx).U8(p.pid).U8(slot).V3(pos).V2(dir).V3(aim).U16(target);
+                            Broadcast(cw, true, p.pid);
+                        }
+                        if (!p.local && p.hero) p.hero.CastVisual(slot, pos, dir, aim, target);
+                        break;
+                    }
+                case Msg.Interact:
+                    if (state == GameState.Play) sim?.Interact(p, r.U8());
+                    break;
+                case Msg.Leave:
+                    if (!p.local) Drop(p);
+                    break;
+            }
+        }
+
+        /// <summary>Client side (and host for messages addressed to its own player).</summary>
+        void OnClientMessage(Reader r)
+        {
+            var m = (Msg)r.U8();
+            switch (m)
+            {
+                case Msg.Welcome:
+                    me = new PlayerInfo { pid = r.U8(), name = Settings.PlayerName, cls = Settings.cls, local = true };
+                    break;
+                case Msg.Reject:
+                    Notice("Host refused: " + r.Str(), 6);
+                    Leave(true);
+                    break;
+                case Msg.Lobby:
+                    {
+                        int n = r.U8();
+                        var list = new List<PlayerInfo>();
+                        for (int i = 0; i < n; i++)
+                        {
+                            int pid = r.U8(); string name = r.Str(); var cls = (HeroClass)r.U8();
+                            var p = players.Find(x => x.pid == pid) ?? new PlayerInfo { pid = pid };
+                            p.name = name; p.cls = cls;
+                            p.local = me != null && pid == me.pid;
+                            if (p.local) me = p;
+                            list.Add(p);
+                        }
+                        foreach (var old in players) if (!list.Contains(old) && old.hero) Destroy(old.hero.gameObject);
+                        players.Clear(); players.AddRange(list);
+                        if (state == GameState.Play || state == GameState.End) { state = GameState.Lobby; ShowMenuScene(); }
+                        break;
+                    }
+                case Msg.StartFloor:
+                    {
+                        int s = r.I32(); int f = r.U8(); int n = r.U8();
+                        var list = new List<PlayerInfo>();
+                        for (int i = 0; i < n; i++)
+                        {
+                            int pid = r.U8(); string name = r.Str(); var cls = (HeroClass)r.U8();
+                            var p = players.Find(x => x.pid == pid) ?? new PlayerInfo { pid = pid };
+                            p.name = name; p.cls = cls; p.local = me != null && pid == me.pid;
+                            if (p.local) me = p;
+                            list.Add(p);
+                        }
+                        players.Clear(); players.AddRange(list);
+                        if (f == 0) { dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0; }
+                        LoadFloor(s, f);
+                        break;
+                    }
+                case Msg.PStates:
+                    {
+                        int n = r.U8();
+                        for (int i = 0; i < n; i++)
+                        {
+                            int pid = r.U8();
+                            var p = Player(pid);
+                            if (p != null && p.hero && !p.local) p.hero.ReadState(r, Time.time);
+                            else Hero.SkipState(r);
+                        }
+                        break;
+                    }
+                case Msg.EStates:
+                    {
+                        int n = r.U16();
+                        for (int i = 0; i < n; i++)
+                        {
+                            ushort id = (ushort)r.U16(); var pos = r.V2(); float yaw = r.Yaw(); int st = r.U8(); int hpPct = r.U8();
+                            if (enemies.TryGetValue(id, out var e) && e) e.Snapshot(pos, yaw, (byte)st, hpPct / 255f);
+                        }
+                        break;
+                    }
+                case Msg.CastFx:
+                    {
+                        int pid = r.U8(); int slot = r.U8(); var pos = r.V3(); var dir = r.V2(); var aim = r.V3(); int target = r.U16();
+                        var p = Player(pid);
+                        if (p?.hero && !p.local) p.hero.CastVisual(slot, pos, dir, aim, target);
+                        break;
+                    }
+                case Msg.EnemySpawn:
+                    {
+                        ushort id = (ushort)r.U16(); var type = (EnemyType)r.U8(); var pos = r.V2(); float yaw = r.Yaw(); float hp = r.F(); int room = r.U8();
+                        if (!enemies.ContainsKey(id)) enemies[id] = Enemy.Spawn(id, type, pos, yaw, hp, room);
+                        break;
+                    }
+                case Msg.EnemyAttack:
+                    {
+                        ushort id = (ushort)r.U16(); int kind = r.U8(); var pos = r.V2(); var dir = r.V2(); var aim = r.V3(); float windup = r.F(); float radius = r.F();
+                        if (enemies.TryGetValue(id, out var e) && e) e.AttackVisual(kind, pos, dir, aim, windup, radius);
+                        break;
+                    }
+                case Msg.EnemyDie:
+                    {
+                        ushort id = (ushort)r.U16();
+                        if (enemies.TryGetValue(id, out var e) && e) e.Die();
+                        enemies.Remove(id);
+                        break;
+                    }
+                case Msg.Damage:
+                    {
+                        ushort id = (ushort)r.U16(); int amount = r.U16(); int flags = r.U8();
+                        if (enemies.TryGetValue(id, out var e) && e) e.ShowDamage(amount, flags);
+                        break;
+                    }
+                case Msg.HitPlayer:
+                    {
+                        int pid = r.U8(); int amount = r.U16(); var from = r.V2();
+                        if (me != null && pid == me.pid && me.hero) me.hero.TakeHit(amount, from);
+                        break;
+                    }
+                case Msg.HealPlayer:
+                    {
+                        int pid = r.U8(); int amount = r.U16();
+                        if (me != null && pid == me.pid && me.hero) me.hero.Heal(amount);
+                        break;
+                    }
+                case Msg.Room:
+                    {
+                        int idx = r.U8(); int st = r.U8();
+                        ApplyRoom(idx, (byte)st);
+                        break;
+                    }
+                case Msg.Respawn:
+                    {
+                        int n = r.U8();
+                        for (int i = 0; i < n; i++)
+                        {
+                            int pid = r.U8();
+                            if (me != null && pid == me.pid && me.hero) me.hero.Respawn();
+                        }
+                        break;
+                    }
+                case Msg.Zone:
+                    {
+                        ushort id = (ushort)r.U16(); var kind = (ZoneKind)r.U8(); var pos = r.V2(); float rad = r.F(); float life = r.F(); int owner = r.U8();
+                        if (!zones.ContainsKey(id)) zones[id] = new Zone(id, kind, pos, rad, life, owner);
+                        break;
+                    }
+                case Msg.ZoneEnd:
+                    {
+                        ushort id = (ushort)r.U16(); bool boom = r.Bool();
+                        if (zones.TryGetValue(id, out var z)) { if (boom) z.ExplodeVisual(); z.Destroy(); zones.Remove(id); }
+                        break;
+                    }
+                case Msg.Blessing:
+                    ApplyBlessing((Blessing)r.U8());
+                    break;
+                case Msg.Notice:
+                    Notice(r.Str(), 4);
+                    break;
+                case Msg.GameEnd:
+                    won = r.Bool();
+                    state = GameState.End;
+                    Sfx.Ui(won ? "chime" : "death");
+                    break;
+                case Msg.Pull:
+                    {
+                        ushort id = (ushort)r.U16(); var pos = r.V2();
+                        if (enemies.TryGetValue(id, out var e) && e) e.Teleport(pos);
+                        break;
+                    }
+            }
+        }
+
+        // ------------------------------------------------------------ shared effects
+
+        public void ApplyRoom(int idx, byte st)
+        {
+            if (idx < 0 || idx >= roomState.Length) return;
+            roomState[idx] = st;
+            if (st == 1)
+            {
+                view?.SetRoomGates(idx, true);
+                // pull stragglers into the fight
+                if (me?.hero && !me.hero.down)
+                {
+                    var room = castle.rooms[idx];
+                    if (!room.Contains(me.hero.transform.position, 0.6f))
+                    {
+                        Door best = null; float bd = float.MaxValue;
+                        foreach (var d in room.doors) { float dd = (d.pos - me.hero.transform.position).sqrMagnitude; if (dd < bd) { bd = dd; best = d; } }
+                        if (best != null) me.hero.Teleport(best.pos - best.outward * 2.5f);
+                    }
+                }
+                var rr = castle.rooms[idx];
+                if (rr.type == RoomType.Boss) { Notice("The Ashen King awakens", 4); Sfx.Play("roar", rr.Center, 1f, 0.3f); }
+            }
+            else if (st == 2)
+            {
+                view?.SetRoomGates(idx, false);
+                Notice("Room cleared", 2.5f);
+                Sfx.Ui("chime");
+            }
+            else if (st == 3)
+            {
+                if (view && view.interactables.TryGetValue(idx, out var t) && t)
+                {
+                    Fx.Burst(t.position + Vector3.up, new Color(1f, 0.8f, 0.4f), 1.5f, 40, 1.2f, 0.3f);
+                    foreach (var l in t.GetComponentsInChildren<Light>()) l.intensity *= 0.3f;
+                    foreach (var ps in t.GetComponentsInChildren<ParticleSystem>()) ps.Stop();
+                }
+            }
+        }
+
+        public void ApplyBlessing(Blessing b)
+        {
+            switch (b)
+            {
+                case Blessing.Might: dmgMul += 0.15f; break;
+                case Blessing.Vigor: hpBonus += 20; foreach (var p in players) if (p.hero) { p.hero.maxHp += 20; p.hero.hp += 20; } break;
+                case Blessing.Haste: cdMul *= 0.88f; break;
+                case Blessing.Endurance: staminaBonus += 25; foreach (var p in players) if (p.hero) p.hero.maxStamina += 25; break;
+            }
+            Notice(Blessings.Name(b), 4);
+            Sfx.Ui("heal");
+        }
+
+        // host -> all, applied locally too
+        public void HostRoom(int idx, byte st)
+        {
+            ApplyRoom(idx, st);
+            var mw = new Writer(); mw.Reset(Msg.Room).U8(idx).U8(st);
+            Broadcast(mw, true);
+        }
+
+        public void HostNotice(string text)
+        {
+            Notice(text, 4);
+            var mw = new Writer(); mw.Reset(Msg.Notice).Str(text);
+            Broadcast(mw, true);
+        }
+
+        public void HostGameEnd(bool victory)
+        {
+            won = victory;
+            state = GameState.End;
+            Sfx.Ui(won ? "chime" : "death");
+            var mw = new Writer(); mw.Reset(Msg.GameEnd).Bool(victory);
+            Broadcast(mw, true);
+        }
+
+        public void HostNextFloor()
+        {
+            BeginFloor(seed, floor + 1);
+        }
+
+        public void SendInteract(int room) => Send(w.Reset(Msg.Interact).U8(room), true);
+
+        public void SendCast(int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
+        {
+            var cw = new Writer();
+            cw.Reset(Msg.Cast).U8(slot).V3(pos).V2(dir).V3(aim).U16(target);
+            Send(cw, true);
+        }
+
+        void SendMyState()
+        {
+            w.Reset(Msg.PState);
+            me.hero.WriteState(w);
+            net.Send(0, w.buf, w.len, false);
+        }
+
+        void SendPlayerStates()
+        {
+            w.Reset(Msg.PStates).U8(players.Count);
+            foreach (var p in players)
+            {
+                w.U8(p.pid);
+                if (p.hero) p.hero.WriteState(w); else Hero.WriteEmpty(w);
+            }
+            BroadcastW(false);
+        }
+
+        void SendEnemyStates()
+        {
+            int n = 0;
+            foreach (var e in enemies.Values) if (e) n++;
+            w.Reset(Msg.EStates).U16(n);
+            foreach (var kv in enemies)
+            {
+                var e = kv.Value;
+                if (!e) continue;
+                w.U16(kv.Key).V2(e.transform.position).Yaw(e.transform.eulerAngles.y).U8(e.state).U8(Mathf.Clamp(Mathf.RoundToInt(e.hp / e.maxHp * 255f), 0, 255));
+            }
+            BroadcastW(false);
+        }
+    }
+}

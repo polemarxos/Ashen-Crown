@@ -1,0 +1,144 @@
+using UnityEngine;
+
+namespace AshenCrown
+{
+    public enum HeroClass : byte { Knight, Pyromancer, Rogue, Warden }
+
+    /// <summary>What an ability does when the host resolves it. Shared by heroes; numbers live in AbilityDef.</summary>
+    public enum Eff : byte
+    {
+        Cone,         // melee arc in front
+        Bolt,         // projectile, hits first enemy
+        Fireball,     // projectile that explodes
+        Dash,         // move forward, damage along the path
+        Taunt,        // enemies near target the caster
+        Guard,        // damage reduction buff
+        BurnZone,     // ground fire at aim
+        Blink,        // teleport + burst at start
+        Meteor,       // delayed big blast at aim + burn zone
+        OilZone,      // slow zone, explodes with fire
+        Vanish,       // stealth, next hit doubled
+        Spin,         // repeated hits around caster
+        Heal,         // heal allies around caster
+        Ward,         // ally damage reduction zone on caster
+        Hook,         // pull targeted enemy
+        Sanctuary,    // heal allies + hurt enemies zone on caster
+        Slam,         // big ground slam around caster
+    }
+
+    public class AbilityDef
+    {
+        public string name, desc;
+        public Eff fx;
+        public float cooldown, damage, range, radius, duration, stun;
+        public bool fire;          // counts as fire (ignites oil)
+        public string anim = "Sword_Attack";
+        public float lockTime = 0.45f;  // movement slowed while casting
+    }
+
+    public class ClassDef
+    {
+        public HeroClass id;
+        public string name, role, mat, weaponR, weaponL;
+        public float hp, speed;
+        public Color color;
+        public AbilityDef basic;
+        public AbilityDef[] abilities; // 1, 2, 3, R
+
+        public static readonly ClassDef[] All =
+        {
+            new ClassDef
+            {
+                id = HeroClass.Knight, name = "Knight", role = "Tank", mat = "C_Knight",
+                weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 160, speed = 5.2f,
+                color = new Color(0.75f, 0.8f, 0.9f),
+                basic = new AbilityDef { name = "Mace", fx = Eff.Cone, cooldown = 0.75f, damage = 18, range = 2.7f, radius = 100 },
+                abilities = new[]
+                {
+                    new AbilityDef { name = "Shield Bash", desc = "Charge forward, stun what you hit.", fx = Eff.Dash, cooldown = 6, damage = 22, range = 5, radius = 1.6f, stun = 1.4f, anim = "Punch_Cross" },
+                    new AbilityDef { name = "Taunt", desc = "Enemies nearby attack you. Take 40% less damage for 5 s.", fx = Eff.Taunt, cooldown = 14, range = 11, duration = 5, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Guard", desc = "Raise your shield: 70% less damage for 3 s.", fx = Eff.Guard, cooldown = 10, duration = 3, anim = "Sword_Idle", lockTime = 0.2f },
+                    new AbilityDef { name = "Judgement", desc = "Slam the ground: huge damage and stun around you.", fx = Eff.Slam, cooldown = 45, damage = 90, radius = 6.5f, stun = 2f, lockTime = 0.8f },
+                },
+            },
+            new ClassDef
+            {
+                id = HeroClass.Pyromancer, name = "Pyromancer", role = "Ranged damage", mat = "C_Pyro",
+                weaponR = null, weaponL = null, hp = 100, speed = 5.4f,
+                color = new Color(1f, 0.45f, 0.15f),
+                basic = new AbilityDef { name = "Firebolt", fx = Eff.Bolt, cooldown = 0.55f, damage = 13, range = 28, radius = 0.5f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.25f },
+                abilities = new[]
+                {
+                    new AbilityDef { name = "Fireball", desc = "Exploding fireball.", fx = Eff.Fireball, cooldown = 5, damage = 38, range = 30, radius = 3.2f, fire = true, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Burning Ground", desc = "Set the floor on fire for 5 s.", fx = Eff.BurnZone, cooldown = 12, damage = 14, range = 16, radius = 3.2f, duration = 5, fire = true, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Blink", desc = "Teleport where you move, leaving a fire burst.", fx = Eff.Blink, cooldown = 9, damage = 18, range = 7.5f, radius = 3f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.1f },
+                    new AbilityDef { name = "Meteor", desc = "Call down a meteor after 1 s.", fx = Eff.Meteor, cooldown = 50, damage = 160, range = 24, radius = 6, duration = 4, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.7f },
+                },
+            },
+            new ClassDef
+            {
+                id = HeroClass.Rogue, name = "Rogue", role = "Melee damage", mat = "C_Rogue",
+                weaponR = "ornate_medieval_dagger", weaponL = "ornate_medieval_dagger", hp = 110, speed = 6.0f,
+                color = new Color(0.55f, 0.85f, 0.45f),
+                basic = new AbilityDef { name = "Daggers", fx = Eff.Cone, cooldown = 0.42f, damage = 11, range = 2.3f, radius = 90, anim = "Punch_Jab", lockTime = 0.25f },
+                abilities = new[]
+                {
+                    new AbilityDef { name = "Shadow Step", desc = "Dash through enemies, cutting them.", fx = Eff.Dash, cooldown = 6, damage = 28, range = 7.5f, radius = 1.6f, anim = "Roll", lockTime = 0.3f },
+                    new AbilityDef { name = "Oil Flask", desc = "Oil slows enemies. Fire makes it explode.", fx = Eff.OilZone, cooldown = 10, damage = 65, range = 14, radius = 3.6f, duration = 8, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Vanish", desc = "Enemies lose you for 3 s. Next hit deals double.", fx = Eff.Vanish, cooldown = 16, duration = 3, anim = "Crouch_Idle_Loop", lockTime = 0.2f },
+                    new AbilityDef { name = "Death Blossom", desc = "Spin for 2.5 s cutting everything around you.", fx = Eff.Spin, cooldown = 40, damage = 11, radius = 4, duration = 2.5f, anim = "Sword_Attack", lockTime = 0.2f },
+                },
+            },
+            new ClassDef
+            {
+                id = HeroClass.Warden, name = "Warden", role = "Support", mat = "C_Warden",
+                weaponR = "wooden_axe", weaponL = "Lantern_01", hp = 130, speed = 5.3f,
+                color = new Color(1f, 0.85f, 0.45f),
+                basic = new AbilityDef { name = "Axe", fx = Eff.Cone, cooldown = 0.7f, damage = 15, range = 2.7f, radius = 100 },
+                abilities = new[]
+                {
+                    new AbilityDef { name = "Mending Light", desc = "Heal allies around you.", fx = Eff.Heal, cooldown = 10, damage = 35, radius = 9, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Ward", desc = "Allies in the circle take 40% less damage for 6 s.", fx = Eff.Ward, cooldown = 16, radius = 4.5f, duration = 6, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Chain Hook", desc = "Pull an enemy to you and stun it.", fx = Eff.Hook, cooldown = 8, damage = 16, range = 14, radius = 1.2f, stun = 1f, anim = "Punch_Cross" },
+                    new AbilityDef { name = "Sanctuary", desc = "Holy ground for 6 s: heals allies, burns enemies.", fx = Eff.Sanctuary, cooldown = 50, damage = 12, radius = 9, duration = 6, anim = "Spell_Simple_Shoot", lockTime = 0.6f },
+                },
+            },
+        };
+
+        public static ClassDef Get(HeroClass c) => All[(int)c];
+    }
+
+    public enum EnemyType : byte { Hollow, Ghoul, Cultist, Brute, AshenKing }
+
+    public class EnemyDef
+    {
+        public EnemyType id;
+        public string name, mat, weaponR, weaponL;
+        public float hp, speed, damage, range, windup, recover, scale, radius;
+        public bool ranged, boss;
+
+        public static readonly EnemyDef[] All =
+        {
+            new EnemyDef { id = EnemyType.Hollow, name = "Hollow", mat = "C_Hollow", weaponR = "ornate_medieval_mace", hp = 60, speed = 3.3f, damage = 12, range = 2.2f, windup = 0.6f, recover = 0.9f, scale = 1f, radius = 0.45f },
+            new EnemyDef { id = EnemyType.Ghoul, name = "Ghoul", mat = "C_Ghoul", hp = 36, speed = 5.4f, damage = 8, range = 1.8f, windup = 0.35f, recover = 0.6f, scale = 0.93f, radius = 0.4f },
+            new EnemyDef { id = EnemyType.Cultist, name = "Ash Cultist", mat = "C_Cultist", hp = 45, speed = 2.9f, damage = 14, range = 13f, windup = 0.9f, recover = 1.4f, scale = 1f, radius = 0.45f, ranged = true },
+            new EnemyDef { id = EnemyType.Brute, name = "Brute", mat = "C_Brute", weaponR = "wooden_axe", hp = 230, speed = 2.5f, damage = 30, range = 3.6f, windup = 1.15f, recover = 1.3f, scale = 1.45f, radius = 0.7f },
+            new EnemyDef { id = EnemyType.AshenKing, name = "The Ashen King", mat = "C_Boss", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1700, speed = 3.2f, damage = 26, range = 4.2f, windup = 0.9f, recover = 1.1f, scale = 2.1f, radius = 1.1f, boss = true },
+        };
+
+        public static EnemyDef Get(EnemyType t) => All[(int)t];
+    }
+
+    public enum Blessing : byte { Might, Vigor, Haste, Endurance }
+
+    public static class Blessings
+    {
+        public static string Name(Blessing b) => b switch
+        {
+            Blessing.Might => "Blessing of Might: +15% damage",
+            Blessing.Vigor => "Blessing of Vigor: +20 max health",
+            Blessing.Haste => "Blessing of Haste: -12% cooldowns",
+            _ => "Blessing of Endurance: +25 stamina",
+        };
+    }
+}

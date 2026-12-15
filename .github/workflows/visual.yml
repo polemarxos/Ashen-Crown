@@ -1,0 +1,56 @@
+name: Visual test
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'autotest scenario (all, menu, combat, boss)'
+        default: 'all'
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost || true
+
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-linux-${{ hashFiles('Assets/**/*.fbx', 'Assets/**/*.png', 'Assets/**/*.jpg', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-linux-
+
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: StandaloneLinux64
+          unityVersion: 6000.0.84f1
+          buildName: AshenCrown
+          buildMethod: AshenCrown.EditorTools.BuildScript.BuildCI
+          versioning: Custom
+          version: 0.0.0
+
+      - name: Run autotest
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-utils libgl1-mesa-dri > /dev/null
+          sudo chown -R "$USER" build
+          EXE=$(find build/StandaloneLinux64 -maxdepth 1 -type f -name 'AshenCrown*' ! -name '*.so' ! -name '*.pdb' | head -1)
+          echo "exe: $EXE"; chmod +x "$EXE"
+          mkdir -p screens
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 3000 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" \
+            -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -force-glcore \
+            -autotest "${{ github.event.inputs.scenario }}" -shots "$PWD/screens" -logFile "$PWD/screens/player.log" || echo "exit $?"
+          ls -la screens
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens

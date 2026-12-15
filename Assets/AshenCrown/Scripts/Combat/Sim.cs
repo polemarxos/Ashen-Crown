@@ -1,0 +1,817 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace AshenCrown
+{
+    /// <summary>Host-only simulation: rooms and waves, enemy AI, the boss, projectiles, zones and all damage.</summary>
+    public class Sim
+    {
+        readonly Game g;
+        readonly Castle c;
+        readonly Writer w = new Writer();
+        ushort nextEnemy = 1, nextZone = 1;
+        float flowT, wipeT, endT = -1;
+        int[,] dist;
+        readonly List<(float t, Action a)> timers = new List<(float, Action)>();
+        float now;
+
+        class RoomRun { public List<List<EnemyType>> waves = new List<List<EnemyType>>(); public int wave; public float nextT; }
+        readonly Dictionary<int, RoomRun> runs = new Dictionary<int, RoomRun>();
+
+        class HostProj
+        {
+            public Vector3 pos, dir; public float speed, left, radius, damage, blast; public PlayerInfo owner; public Enemy fromEnemy; public bool fire;
+        }
+        readonly List<HostProj> projs = new List<HostProj>();
+
+        public Sim(Game game)
+        {
+            g = game; c = game.castle;
+            dist = new int[c.W, c.H];
+        }
+
+        int N => Mathf.Max(1, g.players.Count);
+        float HpScale(bool boss) => (1f + 0.3f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1));
+        float DmgScale => 1f + 0.15f * g.floor;
+
+        void After(float delay, Action a) => timers.Add((now + delay, a));
+
+        public void Tick(float dt)
+        {
+            now += dt;
+            for (int i = timers.Count - 1; i >= 0; i--)
+                if (now >= timers[i].t) { var a = timers[i].a; timers.RemoveAt(i); a(); }
+            if (g.state != GameState.Play) return;
+
+            Rooms(dt);
+            flowT -= dt;
+            if (flowT <= 0) { flowT = 0.25f; Flow(); }
+            var list = new List<Enemy>(g.enemies.Values);
+            foreach (var e in list) if (e && e.Alive) Ai(e, dt);
+            Projectiles(dt);
+            Zones(dt);
+
+            bool anyone = false, allDown = true;
+            foreach (var p in g.players) if (p.hero) { anyone = true; if (!p.hero.down) allDown = false; }
+            if (anyone && allDown) { wipeT += dt; if (wipeT > 2.5f) g.HostGameEnd(false); }
+            else wipeT = 0;
+            if (endT > 0 && now >= endT) { endT = -1; g.HostGameEnd(true); }
+        }
+
+        // ------------------------------------------------------------ rooms and waves
+
+        void Rooms(float dt)
+        {
+            for (int i = 0; i < c.rooms.Count; i++)
+            {
+                var r = c.rooms[i];
+                if (!r.Fight) continue;
+                byte st = g.roomState[i];
+                if (st == 0)
+                {
+                    foreach (var p in g.players)
+                        if (p.hero && !p.hero.down && r.Contains(p.hero.Pos, 1.6f)) { Activate(r); break; }
+                }
+                else if (st == 1) Progress(r);
+            }
+        }
+
+        void Activate(Room r)
+        {
+            g.HostRoom(r.index, 1);
+            var run = new RoomRun { nextT = now + 0.8f };
+            int f = g.floor, extra = N - 1;
+            EnemyType Pick(bool late)
+            {
+                float roll = Random.value;
+                if (f == 0) return roll < 0.5f ? EnemyType.Hollow : roll < 0.82f ? EnemyType.Ghoul : EnemyType.Cultist;
+                if (f == 1) return roll < 0.38f ? EnemyType.Hollow : roll < 0.66f ? EnemyType.Ghoul : roll < (late ? 0.9f : 0.97f) ? EnemyType.Cultist : EnemyType.Brute;
+                return roll < 0.3f ? EnemyType.Hollow : roll < 0.58f ? EnemyType.Ghoul : roll < 0.85f ? EnemyType.Cultist : EnemyType.Brute;
+            }
+            switch (r.type)
+            {
+                case RoomType.Combat:
+                    {
+                        int waves = f == 0 ? 2 : 3;
+                        for (int wv = 0; wv < waves; wv++)
+                        {
+                            var l = new List<EnemyType>();
+                            int n = 3 + f + extra + (wv > 0 ? 1 : 0);
+                            for (int k = 0; k < n; k++) l.Add(Pick(wv > 0));
+                            run.waves.Add(l);
+                        }
+                        break;
+                    }
+                case RoomType.Elite:
+                    {
+                        var a = new List<EnemyType> { EnemyType.Brute, EnemyType.Hollow, EnemyType.Hollow };
+                        if (N > 2) a.Add(EnemyType.Brute);
+                        for (int k = 0; k < extra; k++) a.Add(EnemyType.Ghoul);
+                        var b = new List<EnemyType> { EnemyType.Cultist, EnemyType.Cultist, EnemyType.Ghoul, EnemyType.Ghoul };
+                        if (f >= 1) b.Add(EnemyType.Brute);
+                        for (int k = 0; k < extra; k++) b.Add(EnemyType.Hollow);
+                        run.waves.Add(a); run.waves.Add(b);
+                        break;
+                    }
+                case RoomType.Boss:
+                    run.waves.Add(new List<EnemyType> { EnemyType.AshenKing });
+                    run.nextT = now + 2.5f;
+                    break;
+            }
+            runs[r.index] = run;
+        }
+
+        void Progress(Room r)
+        {
+            if (!runs.TryGetValue(r.index, out var run)) return;
+            int alive = 0;
+            foreach (var e in g.enemies.Values) if (e && e.Alive && e.room == r.index) alive++;
+            if (run.wave < run.waves.Count)
+            {
+                if (now >= run.nextT && (alive <= 1 || run.wave == 0))
+                {
+                    foreach (var t in run.waves[run.wave]) SpawnEnemy(t, SpawnPoint(r, t == EnemyType.AshenKing), r.index);
+                    run.wave++;
+                    run.nextT = now + 2f;
+                }
+            }
+            else if (alive == 0 && now >= run.nextT)
+            {
+                g.HostRoom(r.index, 2);
+                RespawnDowned();
+                runs.Remove(r.index);
+            }
+        }
+
+        void RespawnDowned()
+        {
+            var down = new List<PlayerInfo>();
+            foreach (var p in g.players) if (p.hero && p.hero.down) down.Add(p);
+            if (down.Count == 0) return;
+            w.Reset(Msg.Respawn).U8(down.Count);
+            foreach (var p in down) w.U8(p.pid);
+            g.Broadcast(w, true);
+            foreach (var p in down) if (p.local) p.hero.Respawn();
+        }
+
+        Vector3 SpawnPoint(Room r, bool boss)
+        {
+            if (boss) return r.Center + new Vector3(0, 0, r.rect.height * 0.25f);
+            for (int tries = 0; tries < 60; tries++)
+            {
+                var p = new Vector3(Random.Range(r.rect.xMin + 2.5f, r.rect.xMax - 2.5f), 0, Random.Range(r.rect.yMin + 2.5f, r.rect.yMax - 2.5f));
+                if (!c.Walkable(p)) continue;
+                bool ok = true;
+                foreach (var pl in g.players) if (pl.hero && Hero.Flat(pl.hero.Pos - p).magnitude < 5.5f) ok = false;
+                if (ok) return p;
+            }
+            return r.Center;
+        }
+
+        public Enemy SpawnEnemy(EnemyType t, Vector3 pos, int room)
+        {
+            var def = EnemyDef.Get(t);
+            ushort id = nextEnemy++;
+            float hp = Mathf.Round(def.hp * HpScale(def.boss));
+            Vector3 face = Vector3.zero;
+            foreach (var p in g.players) if (p.hero) { face = p.hero.Pos - pos; break; }
+            float yaw = face.sqrMagnitude > 0.01f ? Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg : 180;
+            var e = Enemy.Spawn(id, t, pos, yaw, hp, room);
+            e.stateT = def.boss ? 2.2f : 0.9f;
+            e.damageMul = DmgScale;
+            e.attackCd = Random.Range(0.3f, 1.2f);
+            g.enemies[id] = e;
+            w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room);
+            g.Broadcast(w, true);
+            if (def.boss) Sfx.Play("roar", pos, 1f, 0.3f);
+            return e;
+        }
+
+        // ------------------------------------------------------------ flow field toward heroes
+
+        static readonly Vector2Int[] N8 = { new Vector2Int(1, 0), new Vector2Int(-1, 0), new Vector2Int(0, 1), new Vector2Int(0, -1), new Vector2Int(1, 1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(-1, -1) };
+
+        void Flow()
+        {
+            for (int x = 0; x < c.W; x++) for (int z = 0; z < c.H; z++) dist[x, z] = int.MaxValue;
+            var q = new Queue<Vector2Int>();
+            foreach (var p in g.players)
+            {
+                if (!p.hero || p.hero.down) continue;
+                var cell = c.Cell(p.hero.Pos);
+                if (!c.InGrid(cell.x, cell.y)) continue;
+                dist[cell.x, cell.y] = 0; q.Enqueue(cell);
+            }
+            while (q.Count > 0)
+            {
+                var cur = q.Dequeue();
+                int d = dist[cur.x, cur.y] + 1;
+                for (int i = 0; i < 4; i++)
+                {
+                    var n = cur + N8[i];
+                    if (!c.InGrid(n.x, n.y) || !c.walk[n.x, n.y] || dist[n.x, n.y] <= d) continue;
+                    dist[n.x, n.y] = d; q.Enqueue(n);
+                }
+            }
+        }
+
+        Vector3 FlowDir(Vector3 from)
+        {
+            var cell = c.Cell(from);
+            if (!c.InGrid(cell.x, cell.y)) return Vector3.zero;
+            int best = dist[cell.x, cell.y];
+            Vector2Int bc = cell;
+            for (int i = 0; i < 8; i++)
+            {
+                var n = cell + N8[i];
+                if (!c.InGrid(n.x, n.y) || !c.walk[n.x, n.y]) continue;
+                if (i >= 4 && (!c.walk[cell.x + N8[i].x, cell.y] || !c.walk[cell.x, cell.y + N8[i].y])) continue;
+                if (dist[n.x, n.y] < best) { best = dist[n.x, n.y]; bc = n; }
+            }
+            if (bc == cell) return Vector3.zero;
+            return Hero.Flat(c.CellCenter(bc.x, bc.y) - from).normalized;
+        }
+
+        // ------------------------------------------------------------ enemy AI
+
+        Hero Target(Enemy e)
+        {
+            Hero best = null; float bd = float.MaxValue;
+            foreach (var p in g.players)
+            {
+                var h = p.hero;
+                if (!h || h.down || h.Vanished) continue;
+                float d = Hero.Flat(h.Pos - e.transform.position).magnitude;
+                if (h.Taunting && d < 13f) d -= 100f;
+                if (p.pid == e.targetPid) d -= 1.5f; // stickiness
+                if (d < bd) { bd = d; best = h; }
+            }
+            e.targetPid = best ? best.info.pid : -1;
+            return best;
+        }
+
+        void Ai(Enemy e, float dt)
+        {
+            var def = e.def;
+            e.attackCd -= dt;
+            if (e.burnT > 0)
+            {
+                e.burnT -= dt;
+                e.hookT -= dt;
+                if (e.hookT <= 0) { e.hookT = 0.5f; HitEnemy(e, e.burnDps * 0.5f, null, true, 0, false); if (!e.Alive) return; }
+            }
+            if (e.state == 0) { e.stateT -= dt; if (e.stateT <= 0) e.state = 1; return; }
+            if (e.stunT > 0) { e.stunT -= dt; e.state = 4; if (e.stunT <= 0) e.state = 1; return; }
+            e.slowT -= dt;
+
+            float slow = 1f;
+            foreach (var z in g.zones.Values)
+            {
+                if ((z.kind == ZoneKind.Oil || z.kind == ZoneKind.Sanctuary) && Hero.Flat(z.pos - e.transform.position).magnitude < z.radius) slow = 0.5f;
+            }
+            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f);
+
+            var target = Target(e);
+            var pos = e.transform.position;
+
+            switch (e.state)
+            {
+                case 6:
+                case 1:
+                    {
+                        if (!target) { e.state = 6; return; }
+                        e.state = 1;
+                        var to = Hero.Flat(target.Pos - pos);
+                        float d = to.magnitude;
+                        if (def.boss) { BossThink(e, target, d); if (e.state != 1) return; }
+                        else if (e.attackCd <= 0 && d <= def.range && (!def.ranged || Clear(pos, target.Pos)))
+                        {
+                            StartAttack(e, target);
+                            return;
+                        }
+                        Vector3 dir;
+                        if (def.ranged && d < 6.5f) dir = -to.normalized;          // keep distance
+                        else if (def.ranged && d < def.range * 0.8f && Clear(pos, target.Pos)) dir = Vector3.Cross(Vector3.up, to.normalized) * (e.id % 2 == 0 ? 1 : -1) * 0.5f;
+                        else if (d < 4f && Clear(pos, target.Pos)) dir = to.normalized;
+                        else { dir = FlowDir(pos); if (dir == Vector3.zero) dir = to.normalized; }
+                        Move(e, dir, def.speed * speedMul, dt);
+                        Face(e, to, dt * 6f);
+                        break;
+                    }
+                case 2:
+                    e.stateT -= dt;
+                    if (e.stateT <= 0) Strike(e);
+                    break;
+                case 3:
+                    e.stateT -= dt;
+                    if (e.stateT <= 0) e.state = 1;
+                    break;
+                case 7: // charging (boss)
+                    {
+                        var to = Hero.Flat(e.attackAim - pos);
+                        float step = 16f * dt;
+                        if (to.magnitude <= step || !c.Walkable(pos + to.normalized * (step + e.def.radius)))
+                        {
+                            e.state = 3; e.stateT = 1.0f;
+                            HeroesInCircle(pos, 2.6f, (int)(22 * e.damageMul), pos);
+                            Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.55f, 0.45f, 0.35f), 2f, 40, 0.6f);
+                            return;
+                        }
+                        e.transform.position = pos + to.normalized * step;
+                        foreach (var p in g.players)
+                            if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - e.transform.position).magnitude < 1.6f && e.hookT <= 0)
+                            { HitPlayer(p, (int)(24 * e.damageMul), pos); e.hookT = 0.6f; }
+                        e.hookT -= dt;
+                        break;
+                    }
+            }
+        }
+
+        bool Clear(Vector3 a, Vector3 b)
+        {
+            var d = b - a; d.y = 0;
+            return !Physics.Raycast(a + Vector3.up * 1.2f, d.normalized, d.magnitude, Layers.WorldMask);
+        }
+
+        void Move(Enemy e, Vector3 dir, float speed, float dt)
+        {
+            var pos = e.transform.position;
+            // separation
+            foreach (var o in g.enemies.Values)
+            {
+                if (!o || o == e || !o.Alive) continue;
+                var d = Hero.Flat(pos - o.transform.position);
+                float min = e.def.radius + o.def.radius + 0.15f;
+                if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-5f) dir += d.normalized * (min - d.magnitude) * 2f;
+            }
+            foreach (var p in g.players)
+            {
+                if (!p.hero || p.hero.down) continue;
+                var d = Hero.Flat(pos - p.hero.Pos);
+                float min = e.def.radius + 0.4f;
+                if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-5f) dir += d.normalized * 1.5f;
+            }
+            if (dir.sqrMagnitude > 1) dir.Normalize();
+            var next = pos + dir * speed * dt;
+            float rad = Mathf.Min(e.def.radius, 0.6f);
+            if (c.Walkable(next + dir.normalized * rad)) e.transform.position = next;
+            else
+            {
+                var nx = pos + new Vector3(dir.x, 0, 0) * speed * dt;
+                var nz = pos + new Vector3(0, 0, dir.z) * speed * dt;
+                if (c.Walkable(nx + Vector3.right * Mathf.Sign(dir.x) * rad)) e.transform.position = nx;
+                else if (c.Walkable(nz + Vector3.forward * Mathf.Sign(dir.z) * rad)) e.transform.position = nz;
+            }
+            // enemies never leave a locked room
+            if (e.room >= 0 && g.roomState[e.room] == 1 && !c.rooms[e.room].Contains(e.transform.position, 0.4f)) e.transform.position = pos;
+        }
+
+        void Face(Enemy e, Vector3 to, float k)
+        {
+            if (to.sqrMagnitude < 0.01f) return;
+            e.transform.rotation = Quaternion.Slerp(e.transform.rotation, Quaternion.LookRotation(to), Mathf.Clamp01(k));
+        }
+
+        void StartAttack(Enemy e, Hero target)
+        {
+            var def = e.def;
+            var pos = e.transform.position;
+            var dir = Hero.Flat(target.Pos - pos).normalized;
+            e.transform.rotation = Quaternion.LookRotation(dir);
+            e.state = 2;
+            e.stateT = def.windup;
+            e.attackDir = dir;
+            switch (def.id)
+            {
+                case EnemyType.Cultist:
+                    e.attackKind = 1; e.attackAim = target.Pos; e.attackRadius = 0.3f; break;
+                case EnemyType.Brute:
+                    e.attackKind = 2; e.attackAim = pos + dir * 1.9f * def.scale * 0.8f; e.attackRadius = 3.1f; break;
+                default:
+                    e.attackKind = 0; e.attackAim = pos + dir * def.range * 0.55f; e.attackRadius = def.range * 0.6f; break;
+            }
+            Announce(e, e.attackKind, e.attackAim, e.stateT, e.attackRadius);
+        }
+
+        void Announce(Enemy e, int kind, Vector3 aim, float windup, float radius)
+        {
+            var pos = e.transform.position;
+            e.AttackVisual(kind, pos, e.attackDir, aim, windup, radius);
+            w.Reset(Msg.EnemyAttack).U16(e.id).U8(kind).V2(pos).V2(e.attackDir).V3(aim).F(windup).F(radius);
+            g.Broadcast(w, true);
+        }
+
+        void Strike(Enemy e)
+        {
+            var def = e.def;
+            e.state = 3;
+            e.stateT = def.recover * (def.boss && e.phase > 0 ? 0.75f : 1f);
+            e.attackCd = def.ranged ? Random.Range(1.2f, 2.2f) : Random.Range(0.4f, 1.1f);
+            int dmg = Mathf.RoundToInt(def.damage * e.damageMul);
+            switch (e.attackKind)
+            {
+                case 0:
+                case 2:
+                    HeroesInCircle(e.attackAim, e.attackRadius, e.attackKind == 2 && def.boss ? Mathf.RoundToInt(34 * e.damageMul) : dmg, e.transform.position);
+                    break;
+                case 1:
+                    {
+                        var from = e.transform.position + Vector3.up * 1.4f * def.scale;
+                        var d = Hero.Flat(e.attackAim - from).normalized;
+                        projs.Add(new HostProj { pos = from + d * 0.5f, dir = d, speed = 13f, left = def.range + 4, radius = 0.32f, damage = dmg, fromEnemy = e });
+                        break;
+                    }
+                case 4:
+                    e.state = 7; e.hookT = 0;
+                    break;
+            }
+        }
+
+        void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from)
+        {
+            foreach (var p in g.players)
+                if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f) HitPlayer(p, dmg, from);
+        }
+
+        void HitPlayer(PlayerInfo p, int amount, Vector3 from)
+        {
+            w.Reset(Msg.HitPlayer).U8(p.pid).U16(amount).V2(from);
+            g.SendTo(p, w, true);
+        }
+
+        // ------------------------------------------------------------ boss
+
+        void BossThink(Enemy e, Hero target, float d)
+        {
+            float hpFrac = e.hp / e.maxHp;
+            if (e.phase == 0 && hpFrac < 0.5f) { e.phase = 1; g.HostNotice("The Ashen King burns brighter!"); }
+            if ((e.summons == 0 && hpFrac < 0.7f) || (e.summons == 1 && hpFrac < 0.35f))
+            {
+                e.summons++;
+                e.state = 3; e.stateT = 1.6f;
+                e.attackDir = Hero.Flat(target.Pos - e.transform.position).normalized;
+                Announce(e, 5, e.transform.position, 1.2f, 0);
+                var r = c.rooms[e.room];
+                After(1.0f, () =>
+                {
+                    int n = 2 + N;
+                    for (int i = 0; i < n; i++) SpawnEnemy(i == 0 ? EnemyType.Cultist : (i % 2 == 0 ? EnemyType.Ghoul : EnemyType.Hollow), SpawnPoint(r, false), e.room);
+                });
+                return;
+            }
+            if (e.attackCd > 0) return;
+            float wmul = e.phase > 0 ? 0.8f : 1f;
+            var pos = e.transform.position;
+            e.attackDir = Hero.Flat(target.Pos - pos).normalized;
+            float roll = Random.value;
+            if (d < 5f)
+            {
+                e.state = 2;
+                if (roll < 0.6f)
+                {
+                    e.attackKind = 0; e.attackAim = pos + e.attackDir * 2.6f; e.attackRadius = 3.2f; e.stateT = 0.85f * wmul;
+                }
+                else
+                {
+                    e.attackKind = 2; e.attackAim = pos; e.attackRadius = 6.5f; e.stateT = 1.35f * wmul;
+                }
+                e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+                Announce(e, e.attackKind, e.attackAim, e.stateT, e.attackRadius);
+                e.attackCd = Random.Range(0.6f, 1.2f);
+            }
+            else if (roll < 0.45f)
+            {
+                // ember rain on every hero
+                e.state = 3; e.stateT = 1.8f * wmul;
+                float windup = 1.3f * wmul;
+                foreach (var p in g.players)
+                {
+                    if (!p.hero || p.hero.down) continue;
+                    var at = p.hero.Pos;
+                    Announce(e, 3, at, windup, 2.6f);
+                    int dmg = Mathf.RoundToInt(22 * e.damageMul);
+                    After(windup, () => HeroesInCircle(at, 2.6f, dmg, at));
+                }
+                e.attackCd = Random.Range(2.5f, 3.5f);
+            }
+            else if (roll < 0.75f)
+            {
+                e.state = 2; e.attackKind = 4; e.stateT = 0.7f * wmul;
+                e.attackAim = target.Pos; e.attackRadius = 1.6f;
+                e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+                Announce(e, 4, e.attackAim, e.stateT, e.attackRadius);
+                e.attackCd = Random.Range(2f, 3f);
+            }
+        }
+
+        // ------------------------------------------------------------ projectiles and zones
+
+        void Projectiles(float dt)
+        {
+            for (int i = projs.Count - 1; i >= 0; i--)
+            {
+                var p = projs[i];
+                float step = p.speed * dt;
+                bool end = false;
+                if (Physics.Raycast(p.pos, p.dir, out var hit, step + 0.1f, Layers.WorldMask)) { step = hit.distance; end = true; }
+                p.pos += p.dir * step;
+                p.left -= step;
+                if (p.left <= 0) end = true;
+
+                if (p.fire) foreach (var z in new List<Zone>(g.zones.Values))
+                        if (z.kind == ZoneKind.Oil && Hero.Flat(z.pos - p.pos).magnitude < z.radius) Explode(z);
+
+                if (p.fromEnemy != null)
+                {
+                    foreach (var pl in g.players)
+                        if (pl.hero && !pl.hero.down && Hero.Flat(pl.hero.Pos - p.pos).magnitude < 0.45f + p.radius)
+                        { HitPlayer(pl, (int)p.damage, p.pos); end = true; break; }
+                }
+                else if (!end)
+                {
+                    foreach (var e in g.enemies.Values)
+                        if (e && e.Alive && Hero.Flat(e.transform.position - p.pos).magnitude < e.def.radius + p.radius + 0.2f)
+                        {
+                            if (p.blast <= 0) HitEnemy(e, p.damage, p.owner, p.fire, 0);
+                            end = true; break;
+                        }
+                }
+                if (end)
+                {
+                    if (p.blast > 0) Blast(p.pos, p.blast, p.damage, p.owner, p.fire, 0);
+                    projs.RemoveAt(i);
+                }
+            }
+        }
+
+        void Zones(float dt)
+        {
+            foreach (var z in new List<Zone>(g.zones.Values))
+            {
+                z.tick -= dt;
+                if (z.tick > 0) continue;
+                var owner = g.Player(z.owner);
+                switch (z.kind)
+                {
+                    case ZoneKind.Burn:
+                        z.tick = 0.5f;
+                        foreach (var e in new List<Enemy>(g.enemies.Values))
+                            if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius + e.def.radius)
+                                HitEnemy(e, 14 * 0.5f, owner, true, 0);
+                        break;
+                    case ZoneKind.Sanctuary:
+                        z.tick = 1f;
+                        foreach (var e in new List<Enemy>(g.enemies.Values))
+                            if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius) HitEnemy(e, 12, owner, false, 0);
+                        foreach (var p in g.players)
+                            if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - z.pos).magnitude < z.radius) HealPlayer(p, 8);
+                        break;
+                    default:
+                        z.tick = 1f;
+                        break;
+                }
+            }
+        }
+
+        Zone AddZone(ZoneKind kind, Vector3 pos, float radius, float life, int owner)
+        {
+            ushort id = nextZone++;
+            var z = new Zone(id, kind, pos, radius, life, owner);
+            g.zones[id] = z;
+            w.Reset(Msg.Zone).U16(id).U8((byte)kind).V2(pos).F(radius).F(life).U8(owner);
+            g.Broadcast(w, true);
+            if (kind == ZoneKind.Burn) IgniteOil(pos, radius);
+            return z;
+        }
+
+        void Explode(Zone z)
+        {
+            if (!g.zones.ContainsKey(z.id)) return;
+            g.zones.Remove(z.id);
+            z.ExplodeVisual();
+            z.Destroy();
+            w.Reset(Msg.ZoneEnd).U16(z.id).Bool(true);
+            g.Broadcast(w, true);
+            var owner = g.Player(z.owner);
+            float dmg = ClassDef.Get(HeroClass.Rogue).abilities[1].damage;
+            foreach (var e in new List<Enemy>(g.enemies.Values))
+                if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius + 0.8f + e.def.radius) HitEnemy(e, dmg, owner, true, 0.6f);
+            AddZone(ZoneKind.Burn, z.pos, z.radius, 3f, z.owner);
+        }
+
+        void IgniteOil(Vector3 center, float radius)
+        {
+            foreach (var z in new List<Zone>(g.zones.Values))
+                if (z.kind == ZoneKind.Oil && Hero.Flat(z.pos - center).magnitude < radius + z.radius * 0.8f) Explode(z);
+        }
+
+        void HealPlayer(PlayerInfo p, int amount)
+        {
+            w.Reset(Msg.HealPlayer).U8(p.pid).U16(amount);
+            g.SendTo(p, w, true);
+        }
+
+        // ------------------------------------------------------------ hero abilities
+
+        public void ResolveCast(PlayerInfo p, int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
+        {
+            var hero = p.hero;
+            if (!hero || hero.down) return;
+            var ab = hero.Ability(slot);
+            pos.y = 0; aim.y = 0;
+            dir = Hero.Flat(dir); if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward; dir.Normalize();
+            float aimDist = Mathf.Min(Hero.Flat(aim - pos).magnitude, Mathf.Max(ab.range, 1f));
+            aim = pos + Hero.Flat(aim - pos).normalized * aimDist;
+            switch (ab.fx)
+            {
+                case Eff.Cone:
+                    foreach (var e in new List<Enemy>(g.enemies.Values))
+                    {
+                        if (!e || !e.Alive) continue;
+                        var to = Hero.Flat(e.transform.position - pos);
+                        if (to.magnitude > ab.range + e.def.radius) continue;
+                        if (to.magnitude > 0.6f && Vector3.Angle(dir, to) > ab.radius * 0.5f) continue;
+                        HitEnemy(e, ab.damage, p, false, 0);
+                    }
+                    break;
+                case Eff.Bolt:
+                    projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + dir * 0.5f, dir = dir, speed = 26, left = ab.range, radius = ab.radius, damage = ab.damage, owner = p, fire = ab.fire });
+                    break;
+                case Eff.Fireball:
+                    projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + dir * 0.5f, dir = Hero.Flat(aim - pos).normalized, speed = 20, left = Mathf.Max(1f, aimDist), radius = 0.6f, damage = ab.damage, blast = ab.radius, owner = p, fire = true });
+                    break;
+                case Eff.Dash:
+                    {
+                        var end = pos + dir * ab.range;
+                        foreach (var e in new List<Enemy>(g.enemies.Values))
+                            if (e && e.Alive && DistToSegment(e.transform.position, pos, end) < ab.radius + e.def.radius)
+                                HitEnemy(e, ab.damage, p, false, ab.stun);
+                        break;
+                    }
+                case Eff.Blink:
+                    Blast(pos, ab.radius, ab.damage, p, true, 0);
+                    break;
+                case Eff.Slam:
+                    Blast(pos, ab.radius, ab.damage, p, false, ab.stun);
+                    break;
+                case Eff.BurnZone:
+                    After(aimDist / 18f, () => AddZone(ZoneKind.Burn, aim, ab.radius, ab.duration, p.pid));
+                    break;
+                case Eff.OilZone:
+                    After(aimDist / 18f, () => AddZone(ZoneKind.Oil, aim, ab.radius, ab.duration, p.pid));
+                    break;
+                case Eff.Meteor:
+                    After(1.0f, () =>
+                    {
+                        Blast(aim, ab.radius, ab.damage, p, true, 0.8f);
+                        AddZone(ZoneKind.Burn, aim, ab.radius * 0.6f, ab.duration, p.pid);
+                    });
+                    break;
+                case Eff.Spin:
+                    {
+                        int ticks = Mathf.RoundToInt(ab.duration / 0.25f);
+                        for (int i = 0; i < ticks; i++)
+                            After(i * 0.25f, () =>
+                            {
+                                if (!hero || hero.down) return;
+                                foreach (var e in new List<Enemy>(g.enemies.Values))
+                                    if (e && e.Alive && Hero.Flat(e.transform.position - hero.Pos).magnitude < ab.radius + e.def.radius) HitEnemy(e, ab.damage, p, false, 0);
+                            });
+                        break;
+                    }
+                case Eff.Heal:
+                    foreach (var o in g.players)
+                        if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - pos).magnitude < ab.radius) HealPlayer(o, (int)ab.damage);
+                    break;
+                case Eff.Ward:
+                    AddZone(ZoneKind.Ward, pos, ab.radius, ab.duration, p.pid);
+                    break;
+                case Eff.Sanctuary:
+                    AddZone(ZoneKind.Sanctuary, pos, ab.radius, ab.duration, p.pid);
+                    break;
+                case Eff.Hook:
+                    {
+                        Enemy best = null;
+                        if (target != 0xFFFF && g.enemies.TryGetValue((ushort)target, out var t) && t && t.Alive && Hero.Flat(t.transform.position - pos).magnitude < ab.range + 2) best = t;
+                        if (!best)
+                        {
+                            float bd = float.MaxValue;
+                            foreach (var e in g.enemies.Values)
+                            {
+                                if (!e || !e.Alive) continue;
+                                var to = Hero.Flat(e.transform.position - pos);
+                                float along = Vector3.Dot(to, dir);
+                                if (along < 0 || along > ab.range) continue;
+                                if ((to - dir * along).magnitude > ab.radius + e.def.radius + 0.6f) continue;
+                                if (along < bd) { bd = along; best = e; }
+                            }
+                        }
+                        if (best)
+                        {
+                            if (!best.def.boss)
+                            {
+                                var to = Hero.Flat(best.transform.position - pos).normalized;
+                                var dest = pos + to * (1.2f + best.def.radius);
+                                if (c.Walkable(dest)) { best.transform.position = dest; w.Reset(Msg.Pull).U16(best.id).V2(dest); g.Broadcast(w, true); }
+                            }
+                            HitEnemy(best, ab.damage, p, false, ab.stun);
+                        }
+                        break;
+                    }
+            }
+        }
+
+        void Blast(Vector3 center, float radius, float damage, PlayerInfo owner, bool fire, float stun)
+        {
+            foreach (var e in new List<Enemy>(g.enemies.Values))
+                if (e && e.Alive && Hero.Flat(e.transform.position - center).magnitude < radius + e.def.radius) HitEnemy(e, damage, owner, fire, stun);
+            if (fire) IgniteOil(center, radius);
+        }
+
+        static float DistToSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            p.y = a.y = b.y = 0;
+            var ab = b - a;
+            float t = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0;
+            return (a + ab * t - p).magnitude;
+        }
+
+        public void HitEnemy(Enemy e, float dmg, PlayerInfo src, bool fire, float stun, bool scale = true)
+        {
+            if (!e || !e.Alive || e.state == 0) return;
+            float d = dmg;
+            bool crit = false;
+            if (scale)
+            {
+                d *= g.dmgMul;
+                if (src?.hero && src.hero.Vanished) d *= 2f;
+                crit = Random.value < 0.1f;
+                if (crit) d *= 1.5f;
+            }
+            int amount = Mathf.Max(1, Mathf.RoundToInt(d));
+            e.hp -= amount;
+            int flags = (crit ? 1 : 0) | (fire ? 2 : 0);
+            e.ShowDamage(amount, flags);
+            w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags);
+            g.Broadcast(w, true);
+            if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = 4; }
+            if (stun > 0 && e.hp > 0)
+            {
+                if (e.def.boss) { if (e.state != 2 && e.state != 7) e.stunT = Mathf.Max(e.stunT, stun * 0.3f); }
+                else { e.stunT = Mathf.Max(e.stunT, stun); e.state = 4; }
+            }
+            if (e.hp <= 0) Kill(e);
+        }
+
+        void Kill(Enemy e)
+        {
+            e.Die();
+            g.enemies.Remove(e.id);
+            w.Reset(Msg.EnemyDie).U16(e.id);
+            g.Broadcast(w, true);
+            if (e.def.boss)
+            {
+                foreach (var o in new List<Enemy>(g.enemies.Values)) if (o && o.Alive) Kill(o);
+                g.HostNotice("The Ashen King has fallen!");
+                endT = now + 4f;
+            }
+        }
+
+        // ------------------------------------------------------------ interactables
+
+        public void Interact(PlayerInfo p, int room)
+        {
+            if (room < 0 || room >= c.rooms.Count || !p.hero || p.hero.down) return;
+            var r = c.rooms[room];
+            if (g.roomState[room] == 3) return;
+            switch (r.type)
+            {
+                case RoomType.Shrine:
+                    foreach (var o in g.players) if (o.hero && !o.hero.down) HealPlayer(o, 999);
+                    g.HostRoom(room, 3);
+                    g.HostNotice(p.name + " prayed at the shrine: everyone is healed");
+                    break;
+                case RoomType.Treasure:
+                    {
+                        var b = (Blessing)Random.Range(0, 4);
+                        g.ApplyBlessing(b);
+                        w.Reset(Msg.Blessing).U8((byte)b);
+                        g.Broadcast(w, true);
+                        g.HostRoom(room, 3);
+                        break;
+                    }
+                case RoomType.Stairs:
+                    {
+                        bool all = true;
+                        foreach (var o in g.players)
+                            if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - r.Center).magnitude > 9f) all = false;
+                        if (!all) { g.HostNotice("Gather everyone at the stairs"); return; }
+                        g.HostNextFloor();
+                        break;
+                    }
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+/Library/
+/Temp/
+/Obj/
+/Build/
+/build/
+/Builds/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+*.csproj
+*.sln
+.vs/
+.idea/
+Tools/UnityCheck/bin/
+Tools/UnityCheck/obj/
+/screens/
