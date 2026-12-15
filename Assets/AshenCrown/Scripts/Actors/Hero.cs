@@ -351,8 +351,8 @@ namespace AshenCrown
                     if (!local) { spinT = ab.duration; spinTick = 0; }
                     break;
                 case Eff.Heal:
-                    Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.6f), 0.8f, true);
-                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.5f), 2f, 50, 1f, 0.4f);
+                    Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.35f), 0.8f, true);
+                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.85f, 0.45f), 1.2f, 40, 1f, 0.4f);
                     Sfx.Play("heal", pos, 0.8f);
                     break;
                 case Eff.Ward: case Eff.Sanctuary:

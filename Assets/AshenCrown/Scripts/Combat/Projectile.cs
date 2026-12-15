@@ -112,12 +112,12 @@ namespace AshenCrown
                         break;
                     }
                 case ZoneKind.Ward:
-                    Fx.Ring(pos, radius, new Color(0.5f, 0.75f, 1f, 0.3f), 0, false, go.transform);
+                    Fx.Ring(pos, radius, new Color(0.5f, 0.75f, 1f, 0.16f), 0, false, go.transform);
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(0.6f, 0.8f, 1f));
                     AddLight(new Color(0.55f, 0.75f, 1f), radius * 2.5f, 1.4f);
                     break;
                 case ZoneKind.Sanctuary:
-                    Fx.Ring(pos, radius, new Color(1f, 0.85f, 0.4f, 0.3f), 0, false, go.transform);
+                    Fx.Ring(pos, radius, new Color(1f, 0.85f, 0.4f, 0.16f), 0, false, go.transform);
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(1f, 0.9f, 0.5f));
                     AddLight(new Color(1f, 0.85f, 0.5f), radius * 2.2f, 2f);
                     break;

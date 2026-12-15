@@ -39,6 +39,7 @@ namespace AshenCrown
             {
                 var fm = r.type == RoomType.Boss ? bossFloor : floorM;
                 set[fm].Plane(r.rect, 0, true);
+                Collider(new Vector3(r.rect.center.x, -0.5f, r.rect.center.y), new Vector3(r.rect.width + 2, 1f, r.rect.height + 2));
                 set[ceil].Plane(r.rect, r.height, false);
                 RoomWalls(set[wall], r);
                 foreach (var p in r.pillars)
@@ -57,6 +58,7 @@ namespace AshenCrown
             foreach (var c in castle.corridors)
             {
                 set[floorM].Plane(c.rect, 0, true);
+                Collider(new Vector3(c.rect.center.x, -0.5f, c.rect.center.y), new Vector3(c.rect.width, 1f, c.rect.height));
                 // corridor parts stop at the room walls' outer faces (no coplanar faces = no z-fighting)
                 var rr = c.alongX ? Rect.MinMaxRect(c.rect.xMin + Thick, c.rect.yMin, c.rect.xMax - Thick, c.rect.yMax)
                                   : Rect.MinMaxRect(c.rect.xMin, c.rect.yMin + Thick, c.rect.xMax, c.rect.yMax - Thick);

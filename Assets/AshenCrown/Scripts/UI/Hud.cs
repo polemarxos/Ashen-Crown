@@ -144,17 +144,17 @@ namespace AshenCrown
             foreach (var p in g.players)
             {
                 var def = ClassDef.Get(p.cls);
-                Box(new Rect(px, py, 420 * k, 54 * k), Panel);
-                Box(new Rect(px, py, 8 * k, 54 * k), def.color);
-                GUI.Label(new Rect(px + 20 * k, py + 6 * k, 400 * k, 30 * k), $"<b>{p.name}</b>{(p.pid == 0 ? "  (host)" : "")}", label);
-                GUI.Label(new Rect(px + 20 * k, py + 30 * k, 400 * k, 24 * k), def.name + " · " + def.role, small);
-                py += 62 * k;
+                Box(new Rect(px, py, 420 * k, 64 * k), Panel);
+                Box(new Rect(px, py, 8 * k, 64 * k), def.color);
+                GUI.Label(new Rect(px + 20 * k, py + 4 * k, 400 * k, 30 * k), $"<b>{p.name}</b>{(p.pid == 0 ? "  (host)" : "")}", label);
+                GUI.Label(new Rect(px + 20 * k, py + 36 * k, 400 * k, 26 * k), def.name + " · " + def.role, small);
+                py += 72 * k;
             }
             for (int i = g.players.Count; i < 4; i++)
             {
-                Box(new Rect(px, py, 420 * k, 54 * k), new Color(0, 0, 0, 0.4f));
-                GUI.Label(new Rect(px + 20 * k, py + 14 * k, 400 * k, 30 * k), "<i>empty</i>", small);
-                py += 62 * k;
+                Box(new Rect(px, py, 420 * k, 64 * k), new Color(0, 0, 0, 0.4f));
+                GUI.Label(new Rect(px + 20 * k, py + 18 * k, 400 * k, 30 * k), "<i>empty</i>", small);
+                py += 72 * k;
             }
             py += 10 * k;
             if (g.IsHost && g.net is SteamTransport)
@@ -166,7 +166,7 @@ namespace AshenCrown
             }
             if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) g.StartRun(); py += 70 * k; }
             else { GUI.Label(new Rect(px, py, 420 * k, 40 * k), "Waiting for the host to start...", label); py += 50 * k; }
-            if (Button(new Rect(px, py, 205 * k, 48 * k), "Camp (" + Camp.souls + " souls)")) campOpen = true;
+            if (Button(new Rect(px, py, 205 * k, 48 * k), "Camp · " + Camp.souls)) campOpen = true;
             if (Button(new Rect(px + 215 * k, py, 205 * k, 48 * k), "Leave")) g.Leave();
             if (campOpen) { CampPanel(g); return; }
 
@@ -185,8 +185,8 @@ namespace AshenCrown
                 for (int a = 0; a < 4; a++)
                 {
                     var ab = def.abilities[a];
-                    GUI.Label(new Rect(r.x + 16 * k, ay, r.width - 32 * k, 48 * k), $"<b>{Controls.SlotKeys[a + 1]}</b>  <color=#eec777>{ab.name}</color>  {ab.desc}  <i>({ab.cooldown:0} s)</i>", small);
-                    ay += 44 * k;
+                    GUI.Label(new Rect(r.x + 16 * k, ay, r.width - 32 * k, 48 * k), $"<b>{Controls.SlotKeys[a + 1]}</b>  <color=#eec777>{ab.name}</color>  {ab.desc}  <i>({ab.cooldown:0}\u00a0s)</i>", small);
+                    ay += 50 * k;
                 }
                 if (!sel && Button(new Rect(r.xMax - 170 * k, r.yMax - 56 * k, 150 * k, 44 * k), "Choose")) g.SetClass(def.id);
             }
@@ -205,7 +205,8 @@ namespace AshenCrown
             {
                 int lv = Camp.Level(u.id), max = u.cost.Length;
                 Box(new Rect(r.x + 20 * k, y, r.width - 40 * k, rowH - 8 * k), new Color(0, 0, 0, 0.35f));
-                GUI.Label(new Rect(r.x + 36 * k, y + 6 * k, 520 * k, 30 * k), $"<b>{u.name}</b>  <size={Mathf.RoundToInt(16 * k)}>{u.desc}</size>", label);
+                GUI.Label(new Rect(r.x + 36 * k, y + 2 * k, 520 * k, 30 * k), $"<b>{u.name}</b>", label);
+                GUI.Label(new Rect(r.x + 36 * k, y + 30 * k, 600 * k, 26 * k), u.desc, small);
                 string pips = new string('■', lv) + new string('□', max - lv);
                 GUI.Label(new Rect(r.x + 560 * k, y + 6 * k, 200 * k, 30 * k), pips, new GUIStyle(label) { normal = { textColor = Gold } });
                 if (Camp.Maxed(u.id)) GUI.Label(new Rect(r.xMax - 240 * k, y + 6 * k, 200 * k, 30 * k), "maxed", new GUIStyle(small) { alignment = TextAnchor.MiddleRight });

@@ -127,7 +127,7 @@ namespace AshenCrown
             main.duration = 0.2f; main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.6f, life);
             main.startSpeed = new ParticleSystem.MinMaxCurve(radius * 1.2f, radius * 3f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.15f + radius * 0.08f, 0.35f + radius * 0.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.1f + radius * 0.05f, 0.25f + radius * 0.1f);
             main.startColor = col;
             main.gravityModifier = -up;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
