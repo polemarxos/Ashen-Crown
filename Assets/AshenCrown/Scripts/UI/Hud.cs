@@ -9,7 +9,8 @@ namespace AshenCrown
         public bool MenuOpen;
         string ipField;
         public bool settingsOpen;
-        public bool campOpen;
+        public bool campOpen, skillsOpen;
+        HeroClass skillView;
         Texture2D white;
         GUIStyle title, big, label, small, button, center, num, panel;
         float k = 1;
@@ -72,7 +73,7 @@ namespace AshenCrown
                 case GameState.Play: Play(g); if (MenuOpen) Pause(g); break;
                 case GameState.End: Play(g); End(g); break;
             }
-            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !settingsOpen)
+            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen)
             {
                 var c = GUI.color; GUI.color = new Color(1, 1, 1, Mathf.Clamp01(g.noticeT));
                 GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 60 * k), g.notice, big);
@@ -171,9 +172,12 @@ namespace AshenCrown
             }
             if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) g.StartRun(); py += 70 * k; }
             else { GUI.Label(new Rect(px, py, 420 * k, 40 * k), "Waiting for the host to start...", label); py += 50 * k; }
-            if (Button(new Rect(px, py, 205 * k, 48 * k), "Camp · " + Camp.souls)) campOpen = true;
-            if (Button(new Rect(px + 215 * k, py, 205 * k, 48 * k), "Leave")) g.Leave();
+            if (Button(new Rect(px, py, 135 * k, 48 * k), "Camp · " + Camp.souls)) campOpen = true;
+            int pts = Skills.Points(g.me.cls);
+            if (Button(new Rect(px + 142 * k, py, 135 * k, 48 * k), pts > 0 ? $"Skills ({pts})" : "Skills")) { skillsOpen = true; skillView = g.me.cls; }
+            if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), "Leave")) g.Leave();
             if (campOpen) { CampPanel(g); return; }
+            if (skillsOpen) { SkillsPanel(g); return; }
 
             // class cards
             float cx = 540 * k, cw = (w - cx - 60 * k) / 2 - 10 * k, ch = (h - 180 * k) / 2 - 10 * k;
@@ -185,6 +189,7 @@ namespace AshenCrown
                 Box(r, sel ? new Color(0.16f, 0.12f, 0.08f, 0.92f) : Panel);
                 Box(new Rect(r.x, r.y, r.width, 6 * k), sel ? def.color : def.color * 0.5f);
                 GUI.Label(new Rect(r.x + 16 * k, r.y + 14 * k, r.width, 40 * k), $"<size={Mathf.RoundToInt(30 * k)}><b>{def.name}</b></size>  {def.role} · {def.hp} health", label);
+                GUI.Label(new Rect(r.xMax - 176 * k, r.y + 18 * k, 160 * k, 30 * k), $"Level {Skills.Level(def.id)}", new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
                 float ay = r.y + 60 * k;
                 GUI.Label(new Rect(r.x + 16 * k, ay, r.width - 32 * k, 26 * k), $"<b>{Controls.SlotKeys[0]}</b>  {def.basic.name}", small); ay += 28 * k;
                 for (int a = 0; a < 4; a++)
@@ -195,6 +200,66 @@ namespace AshenCrown
                 }
                 if (!sel && Button(new Rect(r.xMax - 170 * k, r.yMax - 56 * k, 150 * k, 44 * k), "Choose")) g.SetClass(def.id);
             }
+        }
+
+        void SkillsPanel(Game g)
+        {
+            float w = Screen.width, h = Screen.height;
+            var r = new Rect(w / 2 - 640 * k, 60 * k, 1280 * k, h - 120 * k);
+            Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.55f));
+            Box(r, Panel);
+            var c = skillView;
+            var def = ClassDef.Get(c);
+            int lv = Skills.Level(c, out int into, out int need), pts = Skills.Points(c);
+            GUI.Label(new Rect(r.x, r.y + 12 * k, r.width, 50 * k), def.name + " skill tree", big);
+            // class tabs
+            for (int i = 0; i < 4; i++)
+            {
+                var cd = ClassDef.All[i];
+                var tr = new Rect(r.x + 24 * k + i * 150 * k, r.y + 70 * k, 140 * k, 40 * k);
+                if (cd.id == c) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), cd.color);
+                if (Button(tr, cd.name + " " + Skills.Level(cd.id))) skillView = cd.id;
+            }
+            // level and xp bar
+            var xb = new Rect(r.xMax - 520 * k, r.y + 74 * k, 360 * k, 18 * k);
+            Box(xb, new Color(0, 0, 0, 0.5f));
+            Box(new Rect(xb.x, xb.y, xb.width * into / Mathf.Max(1, need), xb.height), Gold * 0.8f);
+            GUI.Label(new Rect(xb.x, xb.yMax + 2 * k, xb.width, 24 * k), $"Level {lv}  ·  {into} / {need} XP  ·  <b>{pts}</b> point{(pts == 1 ? "" : "s")} to spend", small);
+            GUI.enabled = g.state != GameState.Play && Skills.Spent(c) > 0;
+            if (Button(new Rect(r.xMax - 140 * k, r.y + 70 * k, 116 * k, 40 * k), "Reset")) { Skills.Reset(c); g.SendLoadout(); Sfx.Ui("click"); }
+            GUI.enabled = true;
+
+            // three branches, four tiers each
+            var tree = Skills.Tree(c);
+            float top = r.y + 130 * k, colW = (r.width - 80 * k) / 3, rowH = (r.height - 230 * k) / 4;
+            for (int b = 0; b < 3; b++)
+            {
+                float x0 = r.x + 24 * k + b * (colW + 16 * k);
+                GUI.Label(new Rect(x0, top, colW, 30 * k), $"<b>{Skills.Branches[b]}</b>", new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = Gold } });
+                for (int t = 0; t < 4; t++)
+                {
+                    int idx = b * 4 + t;
+                    var n = tree[idx];
+                    int rk = Skills.Rank(c, idx);
+                    var nr = new Rect(x0, top + 36 * k + t * rowH, colW, rowH - 14 * k);
+                    bool open = t == 0 || Skills.Rank(c, idx - 1) > 0;
+                    Box(nr, rk > 0 ? new Color(0.2f, 0.15f, 0.07f, 0.95f) : open ? new Color(0, 0, 0, 0.45f) : new Color(0, 0, 0, 0.7f));
+                    if (rk > 0) Box(new Rect(nr.x, nr.y, 5 * k, nr.height), Gold);
+                    if (t > 0) Box(new Rect(nr.center.x - 2 * k, nr.y - 14 * k, 4 * k, 14 * k), Skills.Rank(c, idx - 1) > 0 ? Gold * 0.8f : new Color(0.3f, 0.3f, 0.3f, 0.6f));
+                    string kind = n.kind switch { SkillKind.Stat => "Stat", SkillKind.Upgrade => "Ability upgrade", SkillKind.Passive => "Passive", _ => "Ability swap" };
+                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 6 * k, nr.width - 120 * k, 28 * k), $"<b>{n.name}</b>  <color=#999999>{kind}</color>", open ? label : new GUIStyle(label) { normal = { textColor = new Color(0.55f, 0.55f, 0.55f) } });
+                    GUI.Label(new Rect(nr.xMax - 110 * k, nr.y + 8 * k, 96 * k, 26 * k), new string('■', rk) + new string('□', n.max - rk), new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
+                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 36 * k, nr.width - 28 * k, nr.height - 80 * k), Skills.Describe(c, n), new GUIStyle(small) { wordWrap = true });
+                    if (rk < n.max)
+                    {
+                        GUI.enabled = Skills.CanBuy(c, idx) && g.state != GameState.Play;
+                        if (Button(new Rect(nr.xMax - 130 * k, nr.yMax - 44 * k, 116 * k, 36 * k), rk == 0 ? "Learn" : "Improve")) { if (Skills.Buy(c, idx)) { Sfx.Ui("heal"); g.SendLoadout(); } }
+                        GUI.enabled = true;
+                    }
+                }
+            }
+            GUI.Label(new Rect(r.x + 24 * k, r.yMax - 60 * k, r.width - 380 * k, 50 * k), "Each class levels up on its own. XP is earned at the end of a run: every floor cleared, plus a big bonus for breaking the crown. One point per level.", new GUIStyle(small) { wordWrap = true });
+            if (Button(new Rect(r.xMax - 324 * k, r.yMax - 66 * k, 300 * k, 52 * k), "Back")) skillsOpen = false;
         }
 
         void CampPanel(Game g)
@@ -286,6 +351,12 @@ namespace AshenCrown
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
             GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {Castle.FloorsPerAct}).") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            if (g.me != null)
+            {
+                var cd = ClassDef.Get(g.me.cls);
+                string lvl = Skills.lastLevelsUp > 0 ? $"  ·  <color=#eec777><b>Level up! {cd.name} is now level {Skills.Level(g.me.cls)}</b></color> (spend points in Skills)" : $"  ·  {cd.name} level {Skills.Level(g.me.cls)}";
+                GUI.Label(new Rect(0, h * 0.3f + 196 * k, w, 34 * k), $"+{Skills.lastGain} XP{lvl}", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            }
             float bw = 420 * k, x = (w - bw) / 2, y = h * 0.6f;
             if (g.IsHost)
             {

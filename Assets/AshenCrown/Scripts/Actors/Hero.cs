@@ -50,12 +50,12 @@ namespace AshenCrown
         public void RecalcStats()
         {
             float oldMax = maxHp;
-            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0);
+            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0) + Skills.Sum(info, n => n.hp);
             if (info.Has(R.GlassCrown)) m *= 0.8f;
             maxHp = Mathf.Round(m);
             if (oldMax > 0 && local) hp = Mathf.Clamp(hp + (maxHp - oldMax), 1, maxHp);
-            maxStamina = 100 + Game.I.staminaBonus + 15 * Lv(Up.Endurance);
-            speedMul = (1f + 0.04f * Lv(Up.Swiftness)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f) * (info.gear[1].valid && info.gear[1].A == AMod.Shadow ? 1.08f : 1f);
+            maxStamina = 100 + Game.I.staminaBonus + 15 * Lv(Up.Endurance) + Skills.Sum(info, n => n.stamina);
+            speedMul = (1f + 0.04f * Lv(Up.Swiftness) + Skills.Sum(info, n => n.speed)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f) * (info.gear[1].valid && info.gear[1].A == AMod.Shadow ? 1.08f : 1f);
         }
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
@@ -81,7 +81,7 @@ namespace AshenCrown
             if (h.def.id == HeroClass.Pyromancer && h.rig.handR) h.handFlame = Fx.Flame(h.rig.handR, Vector3.zero, 0.3f);
             if (p.gear[0].valid || p.gear[1].valid) h.rig.ApplyGear(p.gear[0], p.gear[1], p.cls);
             h.yaw = 0;
-            for (int i = 0; i < 5; i++) h.cdMax[i] = i == 0 ? h.def.basic.cooldown : h.def.abilities[i - 1].cooldown;
+            for (int i = 0; i < 5; i++) h.cdMax[i] = h.Ability(i).cooldown;
             // a lantern light for everyone so dark corners stay readable
             var lg = new GameObject("HeroLight").AddComponent<Light>();
             lg.transform.SetParent(go.transform, false);
@@ -90,7 +90,12 @@ namespace AshenCrown
             return h;
         }
 
-        public AbilityDef Ability(int slot) => slot == 0 ? def.basic : def.abilities[slot - 1];
+        AbilityDef[] abil;   // after skill tree swaps and upgrades (the tree can't change during a run)
+        public AbilityDef Ability(int slot)
+        {
+            if (abil == null) { abil = new AbilityDef[5]; for (int i = 0; i < 5; i++) abil[i] = Skills.Ability(info, i == 0 ? def.basic : def.abilities[i - 1], i); }
+            return abil[slot];
+        }
 
         void Update()
         {
@@ -207,7 +212,7 @@ namespace AshenCrown
             if (dir.sqrMagnitude < 0.01f) dir = Flat(transform.forward);
             dir.Normalize();
             int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
-            float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
+            float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
             cd[slot] = ab.cooldown * mul;
             cdMax[slot] = cd[slot];
             castLock = ab.lockTime;
@@ -459,6 +464,7 @@ namespace AshenCrown
             foreach (var o in Game.I.players)
                 if (o != info && o.Has(R.GuardianAngel) && o.hero && !o.hero.down && Flat(o.hero.Pos - Pos).magnitude < 7f) { mul *= 0.88f; break; }
             if (tauntT > 0) mul *= 0.6f;
+            mul *= 1f - Skills.Sum(info, n => n.armor);
             foreach (var z in Game.I.zones.Values) if (z.kind == ZoneKind.Ward && Flat(z.pos - Pos).magnitude < z.radius) { mul *= 0.6f; break; }
             int dmg = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
             hp -= dmg;

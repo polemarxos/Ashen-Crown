@@ -74,6 +74,19 @@ namespace AshenCrown
             g.HostGame(false, true);
             yield return new WaitForSeconds(0.5f);
             yield return Shot("lobby");
+            if (scenario == "all" || scenario == "gui")
+            {
+                // skill tree: level the knight and the pyromancer, learn a few nodes (incl. ability swaps)
+                Skills.Gain(HeroClass.Knight, 2600); Skills.Gain(HeroClass.Pyromancer, 1200);
+                foreach (var n in new[] { 0, 0, 1, 2, 3, 4, 8 }) Skills.Buy(HeroClass.Knight, n);
+                foreach (var n in new[] { 4, 5, 8 }) Skills.Buy(HeroClass.Pyromancer, n);
+                g.SendLoadout();
+                g.hud.skillsOpen = true;
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("skills_knight");
+                g.hud.skillsOpen = false;
+                Log($"skills: knight level {Skills.Level(HeroClass.Knight)} spent {Skills.Spent(HeroClass.Knight)}, slot1 = {Skills.Ability(g.me, ClassDef.Get(HeroClass.Knight).abilities[0], 1).name}");
+            }
             g.godMode = true;
             g.StartRun();
             yield return new WaitForSeconds(2f);

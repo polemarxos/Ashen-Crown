@@ -860,7 +860,7 @@ namespace AshenCrown
                     Blast(pos, ab.radius * big, ab.damage, p, true, 0);
                     break;
                 case Eff.Slam:
-                    Blast(pos, ab.radius * big, ab.damage, p, false, ab.stun);
+                    Blast(pos, ab.radius * big, ab.damage, p, ab.fire, ab.stun);
                     break;
                 case Eff.BurnZone:
                     After(aimDist / 18f, () => AddZone(ZoneKind.Burn, aim, ab.radius * big, ab.duration, p.pid));
@@ -1033,6 +1033,7 @@ namespace AshenCrown
                 if (src != null)
                 {
                     d *= 1f + 0.06f * src.Lv(Up.Might);
+                    d *= 1f + Skills.Sum(src, n => n.dmg);
                     d *= 1f + src.GearDamage;
                     if (src.Has(R.GlassCrown)) d *= 1.35f;
                     if (curSlot == 0) d *= 1f + 0.25f * src.Count(R.Whetstone);

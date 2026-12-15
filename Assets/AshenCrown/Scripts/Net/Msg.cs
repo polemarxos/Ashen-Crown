@@ -46,7 +46,7 @@ namespace AshenCrown
 
     public static class Proto
     {
-        public const int Version = 4;
+        public const int Version = 5;
     }
 
     public class Writer

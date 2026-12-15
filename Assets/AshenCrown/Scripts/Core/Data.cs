@@ -35,6 +35,7 @@ namespace AshenCrown
         public string anim = "Sword_Attack";
         public string[] anims;        // basic attacks cycle through these (different swings, not a combo)
         public bool fullBody;         // dashes etc. play on the whole body even while moving
+        public AbilityDef Clone() => (AbilityDef)MemberwiseClone();
         public float lockTime = 0.45f;  // movement slowed while casting
     }
 

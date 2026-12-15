@@ -14,6 +14,8 @@ namespace AshenCrown
         public bool local;
         public readonly List<R> relics = new List<R>();
         public byte[] ups = new byte[(int)Up.Count];   // camp upgrade levels (sent with Hello / Loadout)
+        public readonly byte[][] skills = { new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes] };
+        public byte[] SkillRanks => skills[(int)cls];        // skill tree ranks of the class being played
         public int thunderCount;
         public bool secondLifeUsed;
         public readonly Gear[] gear = new Gear[2];     // equipped weapon / armour (Gear.valid false = starting gear)
@@ -73,6 +75,7 @@ namespace AshenCrown
             Application.targetFrameRate = 144;
             Settings.Load();
             Camp.Load();
+            Skills.Load();
             SteamService.Init();
             SteamService.OnJoinHost = id => JoinSteam(id);
             SteamService.CheckLaunchInvite();
@@ -162,6 +165,7 @@ namespace AshenCrown
             nextPid = 1;
             me = new PlayerInfo { pid = 0, conn = -1, name = Settings.PlayerName, cls = Settings.cls, local = true };
             for (int u = 0; u < (int)Up.Count; u++) me.ups[u] = (byte)Camp.level[u];
+            SyncSkills(me);
             players.Add(me);
             state = GameState.Lobby;
             if (net == null) StartRun(); // solo
@@ -213,7 +217,7 @@ namespace AshenCrown
         void BroadcastLobby()
         {
             w.Reset(Msg.Lobby).U8(players.Count);
-            foreach (var p in players) w.U8(p.pid).Str(p.name).U8((byte)p.cls);
+            foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); foreach (var b in p.SkillRanks) w.U8(b); }
             BroadcastW(true);
         }
 
@@ -345,6 +349,9 @@ namespace AshenCrown
             }
             state = GameState.Play;
             won = false;
+            if (IsHost && f == 0)
+                foreach (var p in players)
+                    foreach (var rel in AshenCrown.Skills.Passives(p)) sim.GrantRelic(p, rel);   // skill tree passives
             if (IsHost && f == 0)
                 foreach (var p in players)
                     if (p.Lv(Up.StartingRelic) > 0)

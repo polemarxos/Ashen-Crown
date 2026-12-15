@@ -166,6 +166,7 @@ namespace AshenCrown
             {
                 case Msg.Welcome:
                     me = new PlayerInfo { pid = r.U8(), name = Settings.PlayerName, cls = Settings.cls, local = true };
+                    SyncSkills(me);
                     break;
                 case Msg.Reject:
                     Notice("Host refused: " + r.Str(), 6);
@@ -180,7 +181,9 @@ namespace AshenCrown
                             int pid = r.U8(); string name = r.Str(); var cls = (HeroClass)r.U8();
                             var p = players.Find(x => x.pid == pid) ?? new PlayerInfo { pid = pid };
                             p.name = name; p.cls = cls;
+                            for (int k = 0; k < Skills.Nodes; k++) p.skills[(int)cls][k] = (byte)r.U8();
                             p.local = me != null && pid == me.pid;
+                            if (p.local) SyncSkills(p);
                             if (p.local) me = p;
                             list.Add(p);
                         }
@@ -452,14 +455,29 @@ namespace AshenCrown
             BeginFloor(seed, floor + 1, next);
         }
 
-        static void WriteUps(Writer o) { for (int i = 0; i < (int)Up.Count; i++) o.U8(Camp.level[i]); }
-        static void ReadUps(Reader r, PlayerInfo p) { for (int i = 0; i < (int)Up.Count; i++) p.ups[i] = (byte)r.U8(); }
+        static void WriteUps(Writer o)
+        {
+            for (int i = 0; i < (int)Up.Count; i++) o.U8(Camp.level[i]);
+            for (int c = 0; c < 4; c++) foreach (var b in Skills.Ranks((HeroClass)c)) o.U8(b);   // skill trees of every class
+        }
+        static void ReadUps(Reader r, PlayerInfo p)
+        {
+            for (int i = 0; i < (int)Up.Count; i++) p.ups[i] = (byte)r.U8();
+            for (int c = 0; c < 4; c++) for (int k = 0; k < Skills.Nodes; k++) p.skills[c][k] = (byte)r.U8();
+        }
+
+        /// <summary>Copy this PC's skill trees into the local player.</summary>
+        public static void SyncSkills(PlayerInfo p)
+        {
+            for (int c = 0; c < 4; c++) System.Array.Copy(Skills.Ranks((HeroClass)c), p.skills[c], Skills.Nodes);
+        }
 
         /// <summary>Camp upgrades changed in the lobby: tell the host (it applies Might on our damage).</summary>
         public void SendLoadout()
         {
-            if (me != null) for (int i = 0; i < (int)Up.Count; i++) me.ups[i] = (byte)Camp.level[i];
-            if (IsHost || net == null) return;
+            if (me != null) { for (int i = 0; i < (int)Up.Count; i++) me.ups[i] = (byte)Camp.level[i]; SyncSkills(me); }
+            if (IsHost) { if (state == GameState.Lobby) BroadcastLobby(); return; }
+            if (net == null) return;
             w.Reset(Msg.Loadout); WriteUps(w); Send(w, true);
         }
 
@@ -468,6 +486,12 @@ namespace AshenCrown
             Camp.bestFloor = Mathf.Max(Camp.bestFloor, floor + 1);
             if (won) Camp.wins++;
             Camp.Save();
+            // class XP: every floor cleared, plus the crown
+            if (me != null)
+            {
+                int cleared = won ? Castle.FloorsPerAct : floor;
+                Skills.Gain(me.cls, Skills.RunXp(cleared, won));
+            }
         }
 
         public void ShowCombo(string name, Vector3 at)
