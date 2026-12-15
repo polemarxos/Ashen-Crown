@@ -40,6 +40,24 @@ namespace AshenCrown
         public bool Taunting => local ? tauntT > 0 : (remoteFlags & 1) != 0;
         public bool Vanished => local ? vanishT > 0 : (remoteFlags & 2) != 0;
         public bool Alive => !down;
+        public bool Dodging => iframeT > 0 || rollT > 0.1f;
+        bool phoenixUsed;
+
+        int Lv(Up u) => local ? Camp.Level(u) : info.Lv(u);
+
+        /// <summary>Max health / stamina / speed from class, blessings, camp upgrades and relics.</summary>
+        public void RecalcStats()
+        {
+            float oldMax = maxHp;
+            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart);
+            if (info.Has(R.GlassCrown)) m *= 0.8f;
+            maxHp = Mathf.Round(m);
+            if (oldMax > 0 && local) hp = Mathf.Clamp(hp + (maxHp - oldMax), 1, maxHp);
+            maxStamina = 100 + Game.I.staminaBonus + 15 * Lv(Up.Endurance);
+            speedMul = (1f + 0.04f * Lv(Up.Swiftness)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f);
+        }
+        float speedMul = 1f;
+        float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
         public Vector3 Pos => transform.position;
 
         public static Hero Spawn(PlayerInfo p, Vector3 pos)
@@ -51,9 +69,8 @@ namespace AshenCrown
             h.info = p;
             h.local = p.local;
             h.def = ClassDef.Get(p.cls);
-            h.maxHp = h.def.hp + Game.I.hpBonus;
+            h.RecalcStats();
             h.hp = h.maxHp;
-            h.maxStamina = 100 + Game.I.staminaBonus;
             h.stamina = h.maxStamina;
             h.cc = go.AddComponent<CharacterController>();
             h.cc.height = 1.8f; h.cc.radius = 0.38f; h.cc.center = new Vector3(0, 0.9f, 0);
@@ -96,12 +113,13 @@ namespace AshenCrown
             if (input)
             {
                 move = Controls.Move(g.cam.Yaw);
-                if (Controls.Dodge && rollT <= 0 && stamina >= 22 && dashT <= 0)
+                if (Controls.Dodge && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
                 {
                     rollDir = move.sqrMagnitude > 0.01f ? move.normalized : -Flat(transform.forward);
                     if (move.sqrMagnitude < 0.01f) rollDir = Flat(transform.forward);
                     rollT = 0.55f; iframeT = 0.4f;
-                    stamina -= 22; staminaWait = 0.6f;
+                    stamina -= DodgeCost; staminaWait = 0.6f;
+                    if (info.Has(R.ShadowCloak)) vanishT = Mathf.Max(vanishT, 1f);
                     yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
                     rig.Play("Roll", 1.25f, 0.05f);
                     Sfx.Play("roll", Pos, 0.6f);
@@ -120,7 +138,7 @@ namespace AshenCrown
             else if (rollT > 0) vel = rollDir * 8.2f;
             else
             {
-                float speed = def.speed * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f);
+                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f);
                 vel = move * speed;
                 if (move.sqrMagnitude > 0.01f && castLock <= 0)
                 {
@@ -185,7 +203,7 @@ namespace AshenCrown
             if (dir.sqrMagnitude < 0.01f) dir = Flat(transform.forward);
             dir.Normalize();
             int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
-            float mul = slot == 0 ? 1f : g.cdMul;
+            float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
             cd[slot] = ab.cooldown * mul;
             cdMax[slot] = cd[slot];
             castLock = ab.lockTime;
@@ -240,6 +258,14 @@ namespace AshenCrown
 
         public static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
 
+        IEnumerable<Vector3> SplitDirs(Vector3 d)
+        {
+            yield return d;
+            if (!info.Has(R.SplitShot)) yield break;
+            yield return Quaternion.Euler(0, 12, 0) * d;
+            yield return Quaternion.Euler(0, -12, 0) * d;
+        }
+
         public void Teleport(Vector3 p)
         {
             p.y = 0;
@@ -261,15 +287,17 @@ namespace AshenCrown
             switch (ab.fx)
             {
                 case Eff.Cone:
-                    Fx.Slash(pos, dir, ab.range, ab.radius, new Color(col.r, col.g, col.b, 0.5f));
+                    Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
                     Sfx.Play("swing", pos, 0.7f);
                     break;
                 case Eff.Bolt:
-                    Projectile.Visual(pos + Vector3.up * 1.35f + dir * 0.5f, dir, 26f, ab.range, new Color(1f, 0.5f, 0.15f), 0.25f, null);
+                    foreach (var d in SplitDirs(dir))
+                        Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 26f, ab.range, new Color(1f, 0.5f, 0.15f), 0.25f, null);
                     Sfx.Play("fire", pos, 0.45f);
                     break;
                 case Eff.Fireball:
-                    Projectile.Visual(pos + Vector3.up * 1.35f + dir * 0.5f, dir, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
+                    foreach (var d in SplitDirs(Flat(aim - pos).normalized))
+                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
                         p => { Fx.Burst(p, new Color(1f, 0.5f, 0.15f), ab.radius, 60, 0.7f); Fx.Light(p, new Color(1, 0.5f, 0.2f), 12, 5, 0.4f); Sfx.Play("boom", p, 0.8f); });
                     Sfx.Play("fire", pos, 0.7f);
                     break;
@@ -350,6 +378,9 @@ namespace AshenCrown
             if (iframeT > 0 || rollT > 0.1f) { Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f); return; }
             float mul = 1f;
             if (guardT > 0) mul *= 0.3f;
+            if (info.Has(R.StoneSkin)) mul *= 0.88f;
+            foreach (var o in Game.I.players)
+                if (o != info && o.Has(R.GuardianAngel) && o.hero && !o.hero.down && Flat(o.hero.Pos - Pos).magnitude < 7f) { mul *= 0.88f; break; }
             if (tauntT > 0) mul *= 0.6f;
             foreach (var z in Game.I.zones.Values) if (z.kind == ZoneKind.Ward && Flat(z.pos - Pos).magnitude < z.radius) { mul *= 0.6f; break; }
             int dmg = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
@@ -359,6 +390,15 @@ namespace AshenCrown
             Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.5f, 0.05f, 0.03f), 0.8f, 14, 0.4f);
             Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
             Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
+            if (hp <= 0 && info.Has(R.PhoenixFeather) && !phoenixUsed)
+            {
+                phoenixUsed = true;
+                hp = maxHp * 0.3f;
+                Fx.Burst(Pos + Vector3.up, new Color(1f, 0.55f, 0.15f), 2.5f, 70, 1f, 0.4f);
+                Game.I.Notice("The Phoenix Feather burns away. You live!", 3);
+                Sfx.Play("fire", Pos, 1f);
+                return;
+            }
             if (hp <= 0) GoDown();
             else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Play("Hit_Chest", 1.4f, 0.05f);
         }
@@ -377,6 +417,13 @@ namespace AshenCrown
             hp = 0; down = true;
             rig.Hold("Death01");
             Sfx.Play("death", Pos, 0.9f);
+            if (Lv(Up.SecondLife) > 0 && !info.secondLifeUsed)
+            {
+                info.secondLifeUsed = true;
+                Game.I.Notice("Second Life: you will rise again...", 3);
+                Game.I.After(1.5f, () => { if (this && down) Respawn(); });
+                return;
+            }
             Game.I.Notice("You have fallen. You rise when the room is cleared.", 5);
         }
 

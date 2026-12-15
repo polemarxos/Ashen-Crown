@@ -200,6 +200,28 @@ namespace AshenCrown
             go.AddComponent<Fade>().Init(0.22f, m);
         }
 
+        /// <summary>Jagged lightning (kind 0) between two points.</summary>
+        public static void Line(int kind, Vector3 a, Vector3 b)
+        {
+            var go = new GameObject("Bolt Line");
+            var lr = go.AddComponent<LineRenderer>();
+            int n = 9;
+            lr.positionCount = n;
+            for (int i = 0; i < n; i++)
+            {
+                var p = Vector3.Lerp(a, b, i / (n - 1f));
+                if (i > 0 && i < n - 1) p += Random.insideUnitSphere * 0.35f;
+                lr.SetPosition(i, p);
+            }
+            lr.widthMultiplier = 0.12f;
+            var m = Art.Additive(new Color(0.55f, 0.75f, 1f, 0.9f)); m.mainTexture = Soft;
+            lr.sharedMaterial = m;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<Fade>().Init(0.25f, m);
+            Light(Vector3.Lerp(a, b, 0.5f), new Color(0.6f, 0.75f, 1f), 7, 3, 0.2f);
+            Sfx.Play("zap", b, 0.6f);
+        }
+
         // ---------------- floating damage numbers ----------------
         public struct Number { public Vector3 pos; public string text; public Color col; public float t; public float size; }
         public static readonly List<Number> numbers = new List<Number>();

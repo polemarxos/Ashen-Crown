@@ -12,6 +12,13 @@ namespace AshenCrown
         public HeroClass cls;
         public Hero hero;
         public bool local;
+        public readonly List<R> relics = new List<R>();
+        public byte[] ups = new byte[(int)Up.Count];   // camp upgrade levels (sent with Hello / Loadout)
+        public int thunderCount;
+        public bool secondLifeUsed;
+        public bool Has(R r) => relics.Contains(r);
+        public int Lv(Up u) => ups[(int)u];
+        public int Count(R r) { int n = 0; foreach (var x in relics) if (x == r) n++; return n; }
     }
 
     /// <summary>
@@ -62,9 +69,11 @@ namespace AshenCrown
             I = this;
             Application.targetFrameRate = 144;
             Settings.Load();
+            Camp.Load();
             SteamService.Init();
             SteamService.OnJoinHost = id => JoinSteam(id);
             SteamService.CheckLaunchInvite();
+            Updater.Begin(this);
             Physics.IgnoreLayerCollision(Layers.Hero, Layers.Hero);
             SetupAtmosphere();
             var camGo = new GameObject("Camera");
@@ -147,6 +156,7 @@ namespace AshenCrown
             players.Clear();
             nextPid = 1;
             me = new PlayerInfo { pid = 0, conn = -1, name = Settings.PlayerName, cls = Settings.cls, local = true };
+            for (int u = 0; u < (int)Up.Count; u++) me.ups[u] = (byte)Camp.level[u];
             players.Add(me);
             state = GameState.Lobby;
             if (net == null) StartRun(); // solo
@@ -241,6 +251,13 @@ namespace AshenCrown
             foreach (var p in players) if (p.hero && !p.hero.down) hp[p.pid] = p.hero.hp;
             ClearWorld();
             seed = s; floor = f;
+            if (f == 0)
+            {
+                foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; }
+                Camp.runSouls = 0; Camp.runs++;
+            }
+            else Camp.Gain(10, me);
+            Camp.Save();
             castle = Castle.Generate(s, f);
             view = CastleView.Build(castle);
             roomState = new byte[castle.rooms.Count];
@@ -254,6 +271,14 @@ namespace AshenCrown
             }
             state = GameState.Play;
             won = false;
+            if (IsHost && f == 0)
+                foreach (var p in players)
+                    if (p.Lv(Up.StartingRelic) > 0)
+                    {
+                        var pool = new List<R>();
+                        for (int k = 0; k < (int)R.Count; k++) if ((R)k != R.SplitShot || p.cls == HeroClass.Pyromancer) pool.Add((R)k);
+                        sim.GrantRelic(p, pool[Random.Range(0, pool.Count)]);
+                    }
             if (me?.hero) cam.Follow(me.hero);
             Notice(f >= Castle.FloorsPerAct - 1 ? "The Throne Floor" : $"Floor {f + 1}");
             Sfx.Ui("chime");

@@ -5,6 +5,8 @@ namespace AshenCrown
 {
     public partial class Game
     {
+        public static readonly int[] msgCount = new int[64];   // per message type, for tests
+
         // ------------------------------------------------------------ sending
 
         /// <summary>Client -> host (or straight into the host's handler when we are the host).</summary>
@@ -46,7 +48,7 @@ namespace AshenCrown
                 switch (e.type)
                 {
                     case NetEv.Connected:
-                        if (!IsHost) Send(w.Reset(Msg.Hello).Str(Settings.PlayerName).U8((byte)Settings.cls).U16(Proto.Version), true);
+                        if (!IsHost) { w.Reset(Msg.Hello).Str(Settings.PlayerName).U8((byte)Settings.cls).U16(Proto.Version); WriteUps(w); Send(w, true); }
                         break;
                     case NetEv.Disconnected:
                         if (IsHost)
@@ -96,6 +98,7 @@ namespace AshenCrown
             if (state != GameState.Lobby) { w.Reset(Msg.Reject).Str("The run already started"); net.Send(conn, w.buf, w.len, true); return; }
             if (players.Count >= 4) { w.Reset(Msg.Reject).Str("The party is full"); net.Send(conn, w.buf, w.len, true); return; }
             var p = new PlayerInfo { pid = nextPid++, conn = conn, name = string.IsNullOrWhiteSpace(name) ? "Player" : name, cls = cls };
+            ReadUps(r, p);
             players.Add(p);
             w.Reset(Msg.Welcome).U8(p.pid);
             net.Send(conn, w.buf, w.len, true);
@@ -108,6 +111,7 @@ namespace AshenCrown
         void OnHostMessage(PlayerInfo p, Reader r)
         {
             var m = (Msg)r.U8();
+            msgCount[(int)m & 63]++;
             switch (m)
             {
                 case Msg.SetClass:
@@ -133,6 +137,9 @@ namespace AshenCrown
                 case Msg.Interact:
                     if (state == GameState.Play) sim?.Interact(p, r.U8());
                     break;
+                case Msg.Loadout:
+                    ReadUps(r, p);
+                    break;
                 case Msg.Leave:
                     if (!p.local) Drop(p);
                     break;
@@ -143,6 +150,7 @@ namespace AshenCrown
         void OnClientMessage(Reader r)
         {
             var m = (Msg)r.U8();
+            msgCount[(int)m & 63]++;
             switch (m)
             {
                 case Msg.Welcome:
@@ -231,7 +239,7 @@ namespace AshenCrown
                 case Msg.EnemyDie:
                     {
                         ushort id = (ushort)r.U16();
-                        if (enemies.TryGetValue(id, out var e) && e) e.Die();
+                        if (enemies.TryGetValue(id, out var e) && e) { Camp.Gain(Camp.KillSouls(e.def.id), me); e.Die(); }
                         enemies.Remove(id);
                         break;
                     }
@@ -290,8 +298,27 @@ namespace AshenCrown
                 case Msg.GameEnd:
                     won = r.Bool();
                     state = GameState.End;
+                    RecordRun();
                     Sfx.Ui(won ? "chime" : "death");
                     break;
+                case Msg.Relic:
+                    {
+                        var p = Player(r.U8()); var rel = (R)r.U8();
+                        if (p != null) { p.relics.Add(rel); OnRelic(p, rel); }
+                        break;
+                    }
+                case Msg.Combo:
+                    {
+                        string name = r.Str(); var at = r.V2();
+                        ShowCombo(name, at);
+                        break;
+                    }
+                case Msg.FxLine:
+                    {
+                        int kind = r.U8(); var a = r.V3(); var b = r.V3();
+                        Fx.Line(kind, a, b);
+                        break;
+                    }
                 case Msg.Pull:
                     {
                         ushort id = (ushort)r.U16(); var pos = r.V2();
@@ -371,8 +398,10 @@ namespace AshenCrown
 
         public void HostGameEnd(bool victory)
         {
+            if (state == GameState.End) return;
             won = victory;
             state = GameState.End;
+            RecordRun();
             Sfx.Ui(won ? "chime" : "death");
             var mw = new Writer(); mw.Reset(Msg.GameEnd).Bool(victory);
             Broadcast(mw, true);
@@ -381,6 +410,42 @@ namespace AshenCrown
         public void HostNextFloor()
         {
             BeginFloor(seed, floor + 1);
+        }
+
+        static void WriteUps(Writer o) { for (int i = 0; i < (int)Up.Count; i++) o.U8(Camp.level[i]); }
+        static void ReadUps(Reader r, PlayerInfo p) { for (int i = 0; i < (int)Up.Count; i++) p.ups[i] = (byte)r.U8(); }
+
+        /// <summary>Camp upgrades changed in the lobby: tell the host (it applies Might on our damage).</summary>
+        public void SendLoadout()
+        {
+            if (me != null) for (int i = 0; i < (int)Up.Count; i++) me.ups[i] = (byte)Camp.level[i];
+            if (IsHost || net == null) return;
+            w.Reset(Msg.Loadout); WriteUps(w); Send(w, true);
+        }
+
+        void RecordRun()
+        {
+            Camp.bestFloor = Mathf.Max(Camp.bestFloor, floor + 1);
+            if (won) Camp.wins++;
+            Camp.Save();
+        }
+
+        public void ShowCombo(string name, Vector3 at)
+        {
+            Fx.Num(at + Vector3.up * 2.6f, name.ToUpperInvariant() + "!", new Color(1f, 0.78f, 0.25f), 1.5f);
+            Sfx.Play("chime", at, 0.5f);
+        }
+
+        public void OnRelic(PlayerInfo p, R r)
+        {
+            var d = RelicDef.Get(r);
+            if (p.local)
+            {
+                Notice($"Relic: {d.name} · {d.desc}", 4.5f);
+                Sfx.Ui("heal");
+                if (p.hero) p.hero.RecalcStats();
+            }
+            else if (p.hero) p.hero.RecalcStats();
         }
 
         public void SendInteract(int room) => Send(w.Reset(Msg.Interact).U8(room), true);

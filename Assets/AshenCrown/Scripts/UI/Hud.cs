@@ -9,6 +9,7 @@ namespace AshenCrown
         public bool MenuOpen;
         string ipField;
         bool settingsOpen;
+        public bool campOpen;
         Texture2D white;
         GUIStyle title, big, label, small, button, center, num, panel;
         float k = 1;
@@ -87,6 +88,7 @@ namespace AshenCrown
             GUI.Label(new Rect(0, h * 0.12f + 110 * k, w, 40 * k), "A co-op descent into the cursed castle", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter });
             float bw = 420 * k, bh = 58 * k, x = (w - bw) / 2, y = h * 0.42f;
             if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 360 * k)); return; }
+            if (campOpen) { CampPanel(g); return; }
             if (Button(new Rect(x, y, bw, bh), "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
             if (Button(new Rect(x, y, bw, bh), SteamService.Ready ? "Host Co-op (Steam invite)" : "Host Co-op (Steam not running)")) g.HostGame(true, false); y += bh + 12 * k;
@@ -95,8 +97,11 @@ namespace AshenCrown
             ipField = GUI.TextField(new Rect(x, y, bw * 0.58f, bh), ipField, new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * k), alignment = TextAnchor.MiddleCenter });
             if (Button(new Rect(x + bw * 0.6f, y, bw * 0.4f, bh), "Join IP")) { Settings.lastIp = ipField; Settings.Save(); g.JoinIp(ipField.Trim()); }
             y += bh + 12 * k;
-            if (Button(new Rect(x, y, bw * 0.49f, bh), "Settings")) settingsOpen = true;
-            if (Button(new Rect(x + bw * 0.51f, y, bw * 0.49f, bh), "Quit")) Application.Quit();
+            if (Button(new Rect(x, y, bw * 0.32f, bh), "Camp")) campOpen = true;
+            if (Button(new Rect(x + bw * 0.34f, y, bw * 0.32f, bh), "Settings")) settingsOpen = true;
+            if (Button(new Rect(x + bw * 0.68f, y, bw * 0.32f, bh), "Quit")) Application.Quit();
+            GUI.Label(new Rect(x, y + bh + 10 * k, bw, 30 * k), $"Souls: {Camp.souls}   ·   Best floor: {Camp.bestFloor}   ·   Wins: {Camp.wins}", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+            if (Updater.Status != null) GUI.Label(new Rect(0, h - 70 * k, w, 30 * k), Updater.Status, new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
             GUI.Label(new Rect(12 * k, h - 34 * k, w, 30 * k), "v" + Application.version + (SteamService.Ready ? "   ·   Steam: " + SteamService.Name : "   ·   " + SteamService.Error), small);
         }
 
@@ -159,7 +164,9 @@ namespace AshenCrown
             }
             if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) g.StartRun(); py += 70 * k; }
             else { GUI.Label(new Rect(px, py, 420 * k, 40 * k), "Waiting for the host to start...", label); py += 50 * k; }
-            if (Button(new Rect(px, py, 420 * k, 48 * k), "Leave")) g.Leave();
+            if (Button(new Rect(px, py, 205 * k, 48 * k), "Camp (" + Camp.souls + " souls)")) campOpen = true;
+            if (Button(new Rect(px + 215 * k, py, 205 * k, 48 * k), "Leave")) g.Leave();
+            if (campOpen) { CampPanel(g); return; }
 
             // class cards
             float cx = 540 * k, cw = (w - cx - 60 * k) / 2 - 10 * k, ch = (h - 180 * k) / 2 - 10 * k;
@@ -183,6 +190,35 @@ namespace AshenCrown
             }
         }
 
+        void CampPanel(Game g)
+        {
+            float w = Screen.width, h = Screen.height;
+            var r = new Rect(w / 2 - 520 * k, 90 * k, 1040 * k, h - 180 * k);
+            Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.5f));
+            Box(r, Panel);
+            GUI.Label(new Rect(r.x, r.y + 14 * k, r.width, 50 * k), "The Camp", big);
+            GUI.Label(new Rect(r.x, r.y + 60 * k, r.width, 30 * k), $"Souls: {Camp.souls}   ·   Upgrades last forever and apply to every run", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+            float y = r.y + 110 * k, rowH = (r.height - 190 * k) / UpgradeDef.All.Length;
+            foreach (var u in UpgradeDef.All)
+            {
+                int lv = Camp.Level(u.id), max = u.cost.Length;
+                Box(new Rect(r.x + 20 * k, y, r.width - 40 * k, rowH - 8 * k), new Color(0, 0, 0, 0.35f));
+                GUI.Label(new Rect(r.x + 36 * k, y + 6 * k, 520 * k, 30 * k), $"<b>{u.name}</b>  <size={Mathf.RoundToInt(16 * k)}>{u.desc}</size>", label);
+                string pips = new string('■', lv) + new string('□', max - lv);
+                GUI.Label(new Rect(r.x + 560 * k, y + 6 * k, 200 * k, 30 * k), pips, new GUIStyle(label) { normal = { textColor = Gold } });
+                if (Camp.Maxed(u.id)) GUI.Label(new Rect(r.xMax - 240 * k, y + 6 * k, 200 * k, 30 * k), "maxed", new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
+                else
+                {
+                    GUI.enabled = Camp.souls >= Camp.NextCost(u.id) && g.state != GameState.Play;
+                    if (Button(new Rect(r.xMax - 240 * k, y + 2 * k, 200 * k, rowH - 16 * k), $"Buy · {Camp.NextCost(u.id)}"))
+                    { if (Camp.Buy(u.id)) { Sfx.Ui("heal"); g.SendLoadout(); } }
+                    GUI.enabled = true;
+                }
+                y += rowH;
+            }
+            if (Button(new Rect(r.x + r.width / 2 - 150 * k, r.yMax - 70 * k, 300 * k, 52 * k), "Back")) campOpen = false;
+        }
+
         static string LocalIps()
         {
             try
@@ -200,6 +236,19 @@ namespace AshenCrown
             float bw = 420 * k, bh = 56 * k, x = (w - bw) / 2, y = h * 0.35f;
             if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 360 * k)); return; }
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
+            if (g.me != null && g.me.relics.Count > 0)
+            {
+                var rr = new Rect(40 * k, 120 * k, 520 * k, 40 * k + g.me.relics.Count * 30 * k);
+                Box(rr, Panel);
+                GUI.Label(new Rect(rr.x + 14 * k, rr.y + 8 * k, rr.width, 30 * k), "<b>Your relics</b>", label);
+                float ry = rr.y + 40 * k;
+                foreach (var rel in g.me.relics)
+                {
+                    var d = RelicDef.Get(rel);
+                    GUI.Label(new Rect(rr.x + 14 * k, ry, rr.width - 20 * k, 30 * k), $"<color=#eec777>{d.name}</color>  {d.desc}", small);
+                    ry += 30 * k;
+                }
+            }
             if (Button(new Rect(x, y, bw, bh), "Resume")) MenuOpen = false; y += bh + 12 * k;
             if (Button(new Rect(x, y, bw, bh), "Settings")) settingsOpen = true; y += bh + 12 * k;
             if (g.IsHost && Button(new Rect(x, y, bw, bh), "Abandon run")) { MenuOpen = false; g.HostGameEnd(false); }
@@ -215,7 +264,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
-            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 40 * k), g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You reached floor {g.floor + 1}.", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter });
+            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 40 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You reached floor {g.floor + 1}.") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             float bw = 420 * k, x = (w - bw) / 2, y = h * 0.6f;
             if (g.IsHost)
             {
@@ -308,6 +357,21 @@ namespace AshenCrown
             // health & stamina
             Bar(new Rect(40 * k, h - 110 * k, 420 * k, 30 * k), hero.hp / hero.maxHp, new Color(0.7f, 0.1f, 0.08f), $"{Mathf.CeilToInt(hero.hp)} / {Mathf.RoundToInt(hero.maxHp)}");
             Bar(new Rect(40 * k, h - 72 * k, 420 * k, 16 * k), hero.stamina / hero.maxStamina, new Color(0.75f, 0.68f, 0.25f));
+            if (g.me.relics.Count > 0)
+            {
+                float rx = 40 * k, ry = h - 186 * k;
+                foreach (var rel in g.me.relics)
+                {
+                    var d = RelicDef.Get(rel);
+                    var st = new GUIStyle(small) { fontSize = Mathf.RoundToInt(14 * k), alignment = TextAnchor.MiddleCenter };
+                    float tw = st.CalcSize(new GUIContent(d.name)).x + 14 * k;
+                    if (rx + tw > 470 * k) { rx = 40 * k; ry -= 26 * k; }
+                    Box(new Rect(rx, ry, tw, 22 * k), d.combo ? new Color(0.25f, 0.16f, 0.05f, 0.85f) : Panel);
+                    GUI.Label(new Rect(rx, ry, tw, 22 * k), d.name, st);
+                    rx += tw + 6 * k;
+                }
+            }
+            GUI.Label(new Rect(w - 220 * k, h - 40 * k, 200 * k, 30 * k), $"Souls {Camp.runSouls}", new GUIStyle(small) { alignment = TextAnchor.MiddleRight, normal = { textColor = Gold } });
             string buffs = (hero.guardT > 0 ? "Guard  " : "") + (hero.tauntT > 0 ? "Taunt  " : "") + (hero.vanishT > 0 ? "Vanished  " : "");
             if (buffs.Length > 0) GUI.Label(new Rect(40 * k, h - 150 * k, 420 * k, 30 * k), buffs, label);
 

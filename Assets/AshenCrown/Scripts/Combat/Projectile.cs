@@ -79,6 +79,7 @@ namespace AshenCrown
         public float radius, life, age;
         public int owner;
         public float tick;
+        public bool holy;
         GameObject go;
 
         public bool Expired => age >= life;

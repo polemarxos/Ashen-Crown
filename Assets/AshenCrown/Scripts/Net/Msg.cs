@@ -34,11 +34,15 @@ namespace AshenCrown
         GameEnd,          // S->C won flag
         Pull,             // S->C enemy id moved to pos (hook)
         Leave,            // C->S / S->C goodbye
+        Relic,            // S->C pid, relic
+        Combo,            // S->C name, pos
+        FxLine,           // S->C kind, from, to (lightning)
+        Loadout,          // C->S camp upgrade levels
     }
 
     public static class Proto
     {
-        public const int Version = 1;
+        public const int Version = 2;
     }
 
     public class Writer

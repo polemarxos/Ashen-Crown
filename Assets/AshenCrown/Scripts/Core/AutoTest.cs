@@ -62,7 +62,14 @@ namespace AshenCrown
         {
             var g = Game.I;
             yield return new WaitForSeconds(2.5f);
+            if (scenario == "coophost" || scenario == "coopclient")
+            {
+                yield return Coop(g, scenario == "coophost");
+                Finish();
+                yield break;
+            }
             yield return Shot("menu");
+            if (scenario == "all" || scenario == "gui") yield return GuiScreens(g);
 
             g.HostGame(false, true);
             yield return new WaitForSeconds(0.5f);
@@ -80,6 +87,15 @@ namespace AshenCrown
                 for (int i = 0; i < 4 && i < fights.Count; i++)
                 {
                     SwapClass(g, (HeroClass)i);
+                    // exercise relics and combos with each class
+                    var give = i switch
+                    {
+                        0 => new[] { R.WideArc, R.ThunderRing, R.TinderBox },
+                        1 => new[] { R.SplitShot, R.Kindling, R.BigBang },
+                        2 => new[] { R.OilPouch, R.VampireFang, R.Conductor },
+                        _ => new[] { R.WarBanner, R.FrostSigil, R.EmberCore },
+                    };
+                    foreach (var rel in give) g.sim.GrantRelic(g.me, rel);
                     yield return Fight(g, fights[i], ((HeroClass)i).ToString());
                 }
                 var treasure = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Treasure);
@@ -115,9 +131,109 @@ namespace AshenCrown
                 yield return Shot("end_screen");
             }
 
+            Finish();
+        }
+
+        void Finish()
+        {
+            Log($"messages received: " + string.Join(", ", Enumerable.Range(0, 64).Where(i => Game.msgCount[i] > 0).Select(i => $"{(Msg)i}={Game.msgCount[i]}")));
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
             Application.Quit();
+        }
+
+        /// <summary>Camp, settings and pause screens, plus relics and combos shown in the HUD.</summary>
+        IEnumerator GuiScreens(Game g)
+        {
+            Camp.souls += 500;
+            g.hud.campOpen = true;
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("camp");
+            Camp.Buy(Up.Vitality); Camp.Buy(Up.Might); Camp.Buy(Up.StartingRelic);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("camp_bought");
+            g.hud.campOpen = false;
+        }
+
+        /// <summary>Two processes on one machine: host (Knight) and client (Pyromancer) over UDP 127.0.0.1.</summary>
+        IEnumerator Coop(Game g, bool host)
+        {
+            string tag = host ? "host" : "client";
+            if (host)
+            {
+                Settings.cls = HeroClass.Knight;
+                g.HostGame(false, true);
+                float t = 0;
+                while (g.players.Count < 2 && t < 180f) { t += Time.deltaTime; yield return null; }
+                Log($"host: {g.players.Count} players after {t:0}s");
+                yield return new WaitForSeconds(3f);
+                yield return Shot("host_lobby");
+                if (g.players.Count < 2) { Log("ERROR: client never joined"); errors++; yield break; }
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(3f);
+                yield return Shot("host_start");
+                var room = g.castle.rooms.First(r => r.type == RoomType.Combat);
+                yield return Fight(g, room, "host", 60f);
+                // check the remote hero is alive and moving
+                var other = g.players.First(p => !p.local);
+                Log($"host: remote hero {(other.hero ? "present" : "MISSING")} at {other.hero?.Pos}, room state {g.roomState[room.index]}");
+                if (!other.hero) errors++;
+                yield return new WaitForSeconds(8f);
+                yield return Shot("host_end");
+            }
+            else
+            {
+                Settings.cls = HeroClass.Pyromancer;
+                yield return new WaitForSeconds(4f);
+                g.JoinIp("127.0.0.1");
+                float t = 0;
+                while (g.me == null && t < 120f) { t += Time.deltaTime; yield return null; }
+                Log($"client: welcome {(g.me != null ? "ok pid " + g.me.pid : "FAILED")} after {t:0}s");
+                if (g.me == null) { errors++; yield break; }
+                g.SetClass(HeroClass.Pyromancer);
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot("client_lobby");
+                t = 0;
+                while (g.state != GameState.Play && t < 240f) { t += Time.deltaTime; yield return null; }
+                Log($"client: run started {(g.state == GameState.Play ? "yes" : "NO")} after {t:0}s, players {g.players.Count}");
+                if (g.state != GameState.Play) { errors++; yield break; }
+                g.godMode = true;
+                yield return new WaitForSeconds(2f);
+                yield return Shot("client_start");
+                // follow the host into the fight and help
+                t = 0; int shots = 0; float next = 6f, castT = 0; int slot = 1;
+                int seenEnemies = 0;
+                var hero = g.me.hero;
+                while (t < 150f && g.state == GameState.Play)
+                {
+                    t += Time.deltaTime;
+                    seenEnemies = Mathf.Max(seenEnemies, g.enemies.Count);
+                    Enemy target = null; float bd = float.MaxValue;
+                    foreach (var e in g.enemies.Values) if (e && e.Alive && e.state != 0) { float d = (e.transform.position - hero.Pos).sqrMagnitude; if (d < bd) { bd = d; target = e; } }
+                    var hostHero = g.players.FirstOrDefault(p => !p.local)?.hero;
+                    g.cam.Locked = target;
+                    if (target)
+                    {
+                        float d = Mathf.Sqrt(bd);
+                        hero.autoMove = d > 9f ? Hero.Flat(target.transform.position - hero.Pos).normalized : Vector3.zero;
+                        castT -= Time.deltaTime;
+                        if (castT <= 0) { castT = 1f; if (hero.cd[slot] <= 0) hero.AutoCast(slot); slot = slot % 4 + 1; }
+                        hero.AutoCast(0);
+                    }
+                    else if (hostHero && (hostHero.Pos - hero.Pos).magnitude > 4f) hero.autoMove = Hero.Flat(hostHero.Pos - hero.Pos).normalized;
+                    else hero.autoMove = Vector3.zero;
+                    if (t > next && shots < 4) { next = t + 6f; shots++; yield return Shot($"client_fight{shots}"); }
+                    if (seenEnemies > 0 && g.enemies.Count == 0 && g.roomState.Any(st => st == 2)) break;
+                    yield return null;
+                }
+                hero.autoMove = null;
+                Log($"client: saw up to {seenEnemies} enemies, cleared rooms {g.roomState.Count(st => st == 2)}, my hp {hero.hp}/{hero.maxHp}");
+                if (seenEnemies == 0) { Log("ERROR: client never saw enemies"); errors++; }
+                yield return new WaitForSeconds(2f);
+                yield return Shot("client_after");
+            }
+            Log($"{tag} done");
         }
 
         void SwapClass(Game g, HeroClass c)

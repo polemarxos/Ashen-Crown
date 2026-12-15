@@ -22,7 +22,7 @@ namespace AshenCrown
 
         class HostProj
         {
-            public Vector3 pos, dir; public float speed, left, radius, damage, blast; public PlayerInfo owner; public Enemy fromEnemy; public bool fire;
+            public Vector3 pos, dir; public float speed, left, radius, damage, blast; public PlayerInfo owner; public Enemy fromEnemy; public bool fire; public int slot = -1;
         }
         readonly List<HostProj> projs = new List<HostProj>();
 
@@ -141,6 +141,7 @@ namespace AshenCrown
             {
                 g.HostRoom(r.index, 2);
                 RespawnDowned();
+                if (r.type == RoomType.Elite) GrantRandomRelics();
                 runs.Remove(r.index);
             }
         }
@@ -271,6 +272,7 @@ namespace AshenCrown
             {
                 if ((z.kind == ZoneKind.Oil || z.kind == ZoneKind.Sanctuary) && Hero.Flat(z.pos - e.transform.position).magnitude < z.radius) slow = 0.5f;
             }
+            if (e.slowT > 0) slow *= 0.65f;
             float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f);
 
             var target = Target(e);
@@ -414,7 +416,7 @@ namespace AshenCrown
             {
                 case 0:
                 case 2:
-                    HeroesInCircle(e.attackAim, e.attackRadius, e.attackKind == 2 && def.boss ? Mathf.RoundToInt(34 * e.damageMul) : dmg, e.transform.position);
+                    HeroesInCircle(e.attackAim, e.attackRadius, e.attackKind == 2 && def.boss ? Mathf.RoundToInt(34 * e.damageMul) : dmg, e.transform.position, e);
                     break;
                 case 1:
                     {
@@ -429,10 +431,15 @@ namespace AshenCrown
             }
         }
 
-        void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from)
+        void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from, Enemy attacker = null)
         {
             foreach (var p in g.players)
-                if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f) HitPlayer(p, dmg, from);
+                if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f)
+                {
+                    HitPlayer(p, dmg, from);
+                    if (attacker && attacker.Alive && p.Has(R.ThornedMail) && !p.hero.Dodging)
+                        HitEnemy(attacker, dmg * 0.4f * p.Count(R.ThornedMail), p, false, 0, false);
+                }
         }
 
         void HitPlayer(PlayerInfo p, int amount, Vector3 from)
@@ -534,13 +541,15 @@ namespace AshenCrown
                     foreach (var e in g.enemies.Values)
                         if (e && e.Alive && Hero.Flat(e.transform.position - p.pos).magnitude < e.def.radius + p.radius + 0.2f)
                         {
+                            curSlot = p.slot;
                             if (p.blast <= 0) HitEnemy(e, p.damage, p.owner, p.fire, 0);
+                            curSlot = -1;
                             end = true; break;
                         }
                 }
                 if (end)
                 {
-                    if (p.blast > 0) Blast(p.pos, p.blast, p.damage, p.owner, p.fire, 0);
+                    if (p.blast > 0) { curSlot = p.slot; Blast(p.pos, p.blast, p.damage, p.owner, p.fire, 0); curSlot = -1; }
                     projs.RemoveAt(i);
                 }
             }
@@ -557,6 +566,14 @@ namespace AshenCrown
                 {
                     case ZoneKind.Burn:
                         z.tick = 0.5f;
+                        foreach (var sz in g.zones.Values)
+                            if (sz.kind == ZoneKind.Sanctuary && Hero.Flat(sz.pos - z.pos).magnitude < sz.radius + z.radius * 0.5f)
+                            {
+                                if (!z.holy) { z.holy = true; Combo("Holy Fire", z.pos); }
+                                foreach (var hp in g.players)
+                                    if (hp.hero && !hp.hero.down && Hero.Flat(hp.hero.Pos - z.pos).magnitude < z.radius + 1f) HealPlayer(hp, 4);
+                                break;
+                            }
                         foreach (var e in new List<Enemy>(g.enemies.Values))
                             if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius + e.def.radius)
                                 HitEnemy(e, 14 * 0.5f, owner, true, 0);
@@ -596,8 +613,12 @@ namespace AshenCrown
             g.Broadcast(w, true);
             var owner = g.Player(z.owner);
             float dmg = ClassDef.Get(HeroClass.Rogue).abilities[1].damage;
+            bool kindle = AnyHas(R.Kindling);
+            float rad = z.radius + 0.8f + (kindle ? 1.2f : 0f);
+            if (kindle) dmg *= 1.5f;
+            Combo("Oil Explosion", z.pos);
             foreach (var e in new List<Enemy>(g.enemies.Values))
-                if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius + 0.8f + e.def.radius) HitEnemy(e, dmg, owner, true, 0.6f);
+                if (e && e.Alive && Hero.Flat(e.transform.position - z.pos).magnitude < rad + e.def.radius) HitEnemy(e, dmg, owner, true, 0.6f);
             AddZone(ZoneKind.Burn, z.pos, z.radius, 3f, z.owner);
         }
 
@@ -624,23 +645,36 @@ namespace AshenCrown
             dir = Hero.Flat(dir); if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward; dir.Normalize();
             float aimDist = Mathf.Min(Hero.Flat(aim - pos).magnitude, Mathf.Max(ab.range, 1f));
             aim = pos + Hero.Flat(aim - pos).normalized * aimDist;
+            float big = p.Has(R.BigBang) ? 1.3f : 1f;
+            curSlot = slot;
+            stunCombo = false;
+            try { Resolve(p, hero, ab, slot, pos, dir, aim, aimDist, big, target); } finally { curSlot = -1; }
+        }
+
+        void Resolve(PlayerInfo p, Hero hero, AbilityDef ab, int slot, Vector3 pos, Vector3 dir, Vector3 aim, float aimDist, float big, int target)
+        {
             switch (ab.fx)
             {
                 case Eff.Cone:
-                    foreach (var e in new List<Enemy>(g.enemies.Values))
                     {
-                        if (!e || !e.Alive) continue;
-                        var to = Hero.Flat(e.transform.position - pos);
-                        if (to.magnitude > ab.range + e.def.radius) continue;
-                        if (to.magnitude > 0.6f && Vector3.Angle(dir, to) > ab.radius * 0.5f) continue;
-                        HitEnemy(e, ab.damage, p, false, 0);
+                        float range = ab.range + (p.Has(R.WideArc) ? 0.6f : 0f), arc = ab.radius + (p.Has(R.WideArc) ? 40f : 0f);
+                        foreach (var e in new List<Enemy>(g.enemies.Values))
+                        {
+                            if (!e || !e.Alive) continue;
+                            var to = Hero.Flat(e.transform.position - pos);
+                            if (to.magnitude > range + e.def.radius) continue;
+                            if (to.magnitude > 0.6f && Vector3.Angle(dir, to) > arc * 0.5f) continue;
+                            HitEnemy(e, ab.damage, p, false, 0);
+                        }
+                        break;
                     }
-                    break;
                 case Eff.Bolt:
-                    projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + dir * 0.5f, dir = dir, speed = 26, left = ab.range, radius = ab.radius, damage = ab.damage, owner = p, fire = ab.fire });
+                    foreach (var d in Spread(dir, p))
+                        projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + d * 0.5f, dir = d, speed = 26, left = ab.range, radius = ab.radius, damage = ab.damage, owner = p, fire = ab.fire, slot = slot });
                     break;
                 case Eff.Fireball:
-                    projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + dir * 0.5f, dir = Hero.Flat(aim - pos).normalized, speed = 20, left = Mathf.Max(1f, aimDist), radius = 0.6f, damage = ab.damage, blast = ab.radius, owner = p, fire = true });
+                    foreach (var d in Spread(Hero.Flat(aim - pos).normalized, p))
+                        projs.Add(new HostProj { pos = pos + Vector3.up * 1.35f + d * 0.5f, dir = d, speed = 20, left = Mathf.Max(1f, aimDist), radius = 0.6f, damage = ab.damage, blast = ab.radius * big, owner = p, fire = true, slot = slot });
                     break;
                 case Eff.Dash:
                     {
@@ -651,21 +685,21 @@ namespace AshenCrown
                         break;
                     }
                 case Eff.Blink:
-                    Blast(pos, ab.radius, ab.damage, p, true, 0);
+                    Blast(pos, ab.radius * big, ab.damage, p, true, 0);
                     break;
                 case Eff.Slam:
-                    Blast(pos, ab.radius, ab.damage, p, false, ab.stun);
+                    Blast(pos, ab.radius * big, ab.damage, p, false, ab.stun);
                     break;
                 case Eff.BurnZone:
-                    After(aimDist / 18f, () => AddZone(ZoneKind.Burn, aim, ab.radius, ab.duration, p.pid));
+                    After(aimDist / 18f, () => AddZone(ZoneKind.Burn, aim, ab.radius * big, ab.duration, p.pid));
                     break;
                 case Eff.OilZone:
-                    After(aimDist / 18f, () => AddZone(ZoneKind.Oil, aim, ab.radius, ab.duration, p.pid));
+                    After(aimDist / 18f, () => AddZone(ZoneKind.Oil, aim, ab.radius * big, ab.duration, p.pid));
                     break;
                 case Eff.Meteor:
                     After(1.0f, () =>
                     {
-                        Blast(aim, ab.radius, ab.damage, p, true, 0.8f);
+                        Blast(aim, ab.radius * big, ab.damage, p, true, 0.8f);
                         AddZone(ZoneKind.Burn, aim, ab.radius * 0.6f, ab.duration, p.pid);
                     });
                     break;
@@ -686,10 +720,10 @@ namespace AshenCrown
                         if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - pos).magnitude < ab.radius) HealPlayer(o, (int)ab.damage);
                     break;
                 case Eff.Ward:
-                    AddZone(ZoneKind.Ward, pos, ab.radius, ab.duration, p.pid);
+                    AddZone(ZoneKind.Ward, pos, ab.radius * big, ab.duration, p.pid);
                     break;
                 case Eff.Sanctuary:
-                    AddZone(ZoneKind.Sanctuary, pos, ab.radius, ab.duration, p.pid);
+                    AddZone(ZoneKind.Sanctuary, pos, ab.radius * big, ab.duration, p.pid);
                     break;
                 case Eff.Hook:
                     {
@@ -716,10 +750,67 @@ namespace AshenCrown
                                 var dest = pos + to * (1.2f + best.def.radius);
                                 if (c.Walkable(dest)) { best.transform.position = dest; w.Reset(Msg.Pull).U16(best.id).V2(dest); g.Broadcast(w, true); }
                             }
+                            if (best.burnT > 0)
+                            {
+                                Combo("Chain Fire", best.transform.position);
+                                foreach (var o in new List<Enemy>(g.enemies.Values))
+                                    if (o && o.Alive && o != best && Hero.Flat(o.transform.position - best.transform.position).magnitude < 4.5f) { o.burnT = 4f; o.burnDps = 8; }
+                            }
                             HitEnemy(best, ab.damage, p, false, ab.stun);
                         }
                         break;
                     }
+            }
+        }
+
+        IEnumerable<Vector3> Spread(Vector3 d, PlayerInfo p)
+        {
+            yield return d;
+            if (!p.Has(R.SplitShot)) yield break;
+            yield return Quaternion.Euler(0, 12, 0) * d;
+            yield return Quaternion.Euler(0, -12, 0) * d;
+        }
+
+        bool AnyHas(R r) { foreach (var p in g.players) if (p.Has(r)) return true; return false; }
+
+        void Combo(string name, Vector3 at)
+        {
+            g.ShowCombo(name, at);
+            w.Reset(Msg.Combo).Str(name).V2(at);
+            g.Broadcast(w, true);
+        }
+
+        void FxLine(int kind, Vector3 a, Vector3 b)
+        {
+            Fx.Line(kind, a, b);
+            w.Reset(Msg.FxLine).U8(kind).V3(a).V3(b);
+            g.Broadcast(w, false);
+        }
+
+        int curSlot = -1;
+        bool stunCombo;
+
+        public void GrantRelic(PlayerInfo p, R r)
+        {
+            p.relics.Add(r);
+            g.OnRelic(p, r);
+            w.Reset(Msg.Relic).U8(p.pid).U8((byte)r);
+            g.Broadcast(w, true);
+        }
+
+        public void GrantRandomRelics()
+        {
+            foreach (var p in g.players)
+            {
+                var pool = new List<R>();
+                for (int i = 0; i < (int)R.Count; i++)
+                {
+                    var r = (R)i;
+                    bool stack = r == R.IronHeart || r == R.Whetstone || r == R.ThornedMail || r == R.LuckyCoin;
+                    if (!p.Has(r) || stack) pool.Add(r);
+                }
+                if (p.cls != HeroClass.Pyromancer) pool.Remove(R.SplitShot);
+                if (pool.Count > 0) GrantRelic(p, pool[Random.Range(0, pool.Count)]);
             }
         }
 
@@ -743,11 +834,33 @@ namespace AshenCrown
             if (!e || !e.Alive || e.state == 0) return;
             float d = dmg;
             bool crit = false;
+            string combo = null;
             if (scale)
             {
                 d *= g.dmgMul;
-                if (src?.hero && src.hero.Vanished) d *= 2f;
-                crit = Random.value < 0.1f;
+                if (src != null)
+                {
+                    d *= 1f + 0.06f * src.Lv(Up.Might);
+                    if (src.Has(R.GlassCrown)) d *= 1.35f;
+                    if (curSlot == 0) d *= 1f + 0.25f * src.Count(R.Whetstone);
+                    if (fire && src.Has(R.Kindling)) d *= 1.3f;
+                    if (src.Has(R.Executioner) && e.hp < e.maxHp * 0.3f) d *= 1.5f;
+                    foreach (var o in g.players)
+                        if (o != src && o.Has(R.WarBanner) && o.hero && src.hero && !o.hero.down && Hero.Flat(o.hero.Pos - src.hero.Pos).magnitude < 8f) d *= 1.12f;
+                    if (src.hero && src.hero.Vanished)
+                    {
+                        var tgt = e.targetPid >= 0 ? g.Player(e.targetPid) : null;
+                        if (tgt != null && tgt != src && tgt.hero && tgt.hero.Taunting) { d *= 2.5f; combo = "Backstab"; }
+                        else d *= 2f;
+                    }
+                }
+                if (e.stunT > 0)
+                {
+                    if (AnyHas(R.Conductor)) d *= 1.3f;
+                    if (fire) { d *= 1.5f; combo ??= "Melt"; }
+                }
+                float critChance = 0.1f + (src != null ? 0.15f * src.Count(R.LuckyCoin) : 0f);
+                crit = Random.value < critChance;
                 if (crit) d *= 1.5f;
             }
             int amount = Mathf.Max(1, Mathf.RoundToInt(d));
@@ -756,17 +869,75 @@ namespace AshenCrown
             e.ShowDamage(amount, flags);
             w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags);
             g.Broadcast(w, true);
-            if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = 4; }
+            if (combo != null) Combo(combo, e.transform.position);
+            if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = Mathf.Max(e.burnDps, 4); }
+
+            if (src != null && scale)
+            {
+                if (curSlot == 0 && src.Has(R.VampireFang)) HealPlayer(src, 2 * src.Count(R.VampireFang));
+                if (curSlot == 0 && src.Has(R.EmberCore) && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 3f); e.burnDps = Mathf.Max(e.burnDps, 6); }
+                if (src.Has(R.FrostSigil)) e.slowT = 2f;
+                if (src.Has(R.HeavyHand)) stun *= 1.5f;
+                if (stun > 0 && src.Has(R.TinderBox) && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 3f); e.burnDps = Mathf.Max(e.burnDps, 8); }
+                if (curSlot >= 0 && src.Has(R.OilPouch) && Random.value < 0.12f && !OilNear(e.transform.position))
+                    AddZone(ZoneKind.Oil, e.transform.position, 2.2f, 6f, src.pid);
+                if (curSlot == 0 && src.Has(R.ThunderRing) && ++src.thunderCount % 5 == 0) Thunder(e, src);
+                // Ember Burst: stunning blows on enemies standing in fire
+                if (stun > 0 && !stunCombo && InZone(e.transform.position, ZoneKind.Burn))
+                {
+                    stunCombo = true;
+                    Combo("Ember Burst", e.transform.position);
+                    var at = e.transform.position;
+                    foreach (var o in new List<Enemy>(g.enemies.Values))
+                        if (o && o.Alive && Hero.Flat(o.transform.position - at).magnitude < 3f + o.def.radius) HitEnemy(o, 40, src, true, 0, false);
+                }
+            }
+
             if (stun > 0 && e.hp > 0)
             {
                 if (e.def.boss) { if (e.state != 2 && e.state != 7) e.stunT = Mathf.Max(e.stunT, stun * 0.3f); }
                 else { e.stunT = Mathf.Max(e.stunT, stun); e.state = 4; }
             }
-            if (e.hp <= 0) Kill(e);
+            if (e.hp <= 0) Kill(e, src);
         }
 
-        void Kill(Enemy e)
+        bool InZone(Vector3 p, ZoneKind k)
         {
+            foreach (var z in g.zones.Values) if (z.kind == k && Hero.Flat(z.pos - p).magnitude < z.radius) return true;
+            return false;
+        }
+
+        bool OilNear(Vector3 p)
+        {
+            foreach (var z in g.zones.Values) if (z.kind == ZoneKind.Oil && Hero.Flat(z.pos - p).magnitude < z.radius + 1.5f) return true;
+            return false;
+        }
+
+        void Thunder(Enemy from, PlayerInfo src)
+        {
+            var hit = new List<Enemy>();
+            var cur = from;
+            for (int k = 0; k < 3; k++)
+            {
+                Enemy best = null; float bd = 8f;
+                foreach (var o in g.enemies.Values)
+                {
+                    if (!o || !o.Alive || o == from || hit.Contains(o)) continue;
+                    float dd = Hero.Flat(o.transform.position - cur.transform.position).magnitude;
+                    if (dd < bd) { bd = dd; best = o; }
+                }
+                if (!best) break;
+                FxLine(0, cur.transform.position + Vector3.up * 1.2f, best.transform.position + Vector3.up * 1.2f);
+                hit.Add(best);
+                cur = best;
+            }
+            foreach (var o in hit) HitEnemy(o, 20, src, false, 0, false);
+        }
+
+        void Kill(Enemy e, PlayerInfo src = null)
+        {
+            if (src != null && src.Has(R.Bloodlust)) HealPlayer(src, 6);
+            if (g.me != null) Camp.Gain(Camp.KillSouls(e.def.id), g.me);
             e.Die();
             g.enemies.Remove(e.id);
             w.Reset(Msg.EnemyDie).U16(e.id);
@@ -800,6 +971,7 @@ namespace AshenCrown
                         w.Reset(Msg.Blessing).U8((byte)b);
                         g.Broadcast(w, true);
                         g.HostRoom(room, 3);
+                        GrantRandomRelics();
                         break;
                     }
                 case RoomType.Stairs:
