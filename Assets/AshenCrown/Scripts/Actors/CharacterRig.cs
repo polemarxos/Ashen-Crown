@@ -407,6 +407,7 @@ namespace AshenCrown
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (c == null) { r.SetPropertyBlock(null, i); continue; }
+                    if (ms[i] && !ms[i].HasProperty("_Color")) continue;   // particles, additive glows
                     mpb.Clear();
                     var b = ms[i] ? ms[i].color : Color.white;
                     mpb.SetColor("_Color", Color.Lerp(b, c.Value, k));

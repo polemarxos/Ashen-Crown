@@ -94,6 +94,38 @@ namespace AshenCrown
             return ps;
         }
 
+        /// <summary>A tall column of dark smoke (burning buildings).</summary>
+        public static ParticleSystem Smoke(Transform parent, Vector3 lp, float size)
+        {
+            var go = new GameObject("Smoke");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = lp;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(9f, 14f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 2.6f);
+            main.startSize = new ParticleSystem.MinMaxCurve(2.5f * size, 4f * size);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+            main.startColor = new Color(0.08f, 0.07f, 0.065f, 0.55f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 120;
+            var em = ps.emission; em.rateOverTime = 5f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 12; sh.radius = 0.6f * size; sh.rotation = new Vector3(-90, 0, 0);
+            var vel = ps.velocityOverLifetime; vel.enabled = true; vel.x = new ParticleSystem.MinMaxCurve(1.2f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0.4f);
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.6f, 1, 2.2f));
+            var c = ps.colorOverLifetime; c.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                      new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.1f), new GradientAlphaKey(0.6f, 0.6f), new GradientAlphaKey(0, 1) });
+            c.color = g;
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = ParticleMat(Color.white, false);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            return ps;
+        }
+
         /// <summary>Status glow around a hero (burning, poisoned, chilled).</summary>
         public static ParticleSystem Aura(Transform parent, Color c, bool fire) => Embers(parent, Vector3.up * (fire ? 0.6f : 1f), 0.5f, c);
 

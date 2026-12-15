@@ -36,7 +36,7 @@ namespace AshenCrown
         }
 
         int N => Mathf.Max(1, g.players.Count);
-        float HpScale(bool boss) => (1f + 0.3f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1));
+        float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1));
         float DmgScale => (1f + 0.12f * g.floor) * (cursed ? 1.25f : 1f);
 
         void After(float delay, Action a) => timers.Add((now + delay, a));

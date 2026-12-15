@@ -32,7 +32,7 @@ namespace AshenCrown
             new Biome
             {
                 id = Area.Courtyard, ambience = "amb_fire", ambienceVolume = 0.35f, name = "The Ashen Courtyard", subtitle = "The castle grounds burn under siege", outdoor = true,
-                sky = "belfast_sunset_puresky", skyExposure = 0.55f, sun = new Color(1f, 0.55f, 0.3f), sunIntensity = 1.1f, sunEuler = new Vector3(14, 250, 0),
+                sky = "belfast_sunset_puresky", skyExposure = 0.55f, sun = new Color(1f, 0.72f, 0.52f), sunIntensity = 0.95f, sunEuler = new Vector3(16, 250, 0),
                 ambient = new Color(0.32f, 0.24f, 0.22f), fog = new Color(0.32f, 0.2f, 0.15f), fogDensity = 0.012f, weather = Weather.Ash,
                 floor = "T_cobblestone_floor_08", path = "T_grassy_cobblestone", hills = "T_brown_mud_leaves_01", wall = "T_castle_brick_07",
                 bigProps = new[] { "proc_tree", "dead_tree_trunk", "boulder_01", "rock_moss_set_01" },
@@ -56,8 +56,8 @@ namespace AshenCrown
             new Biome
             {
                 id = Area.Marsh, ambience = "amb_swamp", name = "The Drowned Marsh", subtitle = "Black water under a moonless sky", outdoor = true,
-                sky = "moonless_golf", skyExposure = 1.6f, sun = new Color(0.5f, 0.6f, 0.85f), sunIntensity = 0.35f, sunEuler = new Vector3(35, 30, 0),
-                ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.4f, fog = new Color(0.05f, 0.08f, 0.09f), fogDensity = 0.035f, weather = Weather.Mist, wet = 0.9f,
+                sky = "moonless_golf", skyExposure = 0.32f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.3f, sunEuler = new Vector3(35, 30, 0),
+                ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.25f, fog = new Color(0.06f, 0.09f, 0.1f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.5f,
                 floor = "T_mud_forest", path = "T_muddy_tracks", hills = "T_brown_mud_02", wall = "T_rock_pitted_mossy",
                 bigProps = new[] { "proc_tree", "proc_tree", "dead_tree_trunk_02", "root_cluster_01", "dead_tree_trunk" },
                 smallProps = new[] { "tree_stump_01", "moss_01", "rock_07" },

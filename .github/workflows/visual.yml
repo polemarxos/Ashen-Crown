@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: 'autotest scenario (all, gui, combat, boss, coop, world)'
+        description: 'autotest scenario (all, gui, combat, boss, coop, world, world1, world2)'
         default: 'all'
 
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 140
     steps:
       - uses: actions/checkout@v4
 

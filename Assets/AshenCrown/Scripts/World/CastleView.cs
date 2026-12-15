@@ -455,7 +455,7 @@ namespace AshenCrown
             {
                 var wp = c + offs[i];
                 var crate = Art.Prop("wooden_crate_01", 0.8f, root, wp, 15 * i);
-                if (i == 2) Art.Prop("ornate_medieval_mace", 0.7f, root, wp + Vector3.up * 0.8f, 30);
+                if (i == 2) Art.Prop("ornate_medieval_mace", 0.75f, root, wp + Vector3.up * 0.8f, 30, false);
                 else
                 {
                     var item = Prim(PrimitiveType.Sphere, root, Vector3.zero, Vector3.one * 0.26f, Art.Glow(cols[i], 2.2f));
@@ -574,12 +574,12 @@ namespace AshenCrown
                 var wall = new GameObject("SecretWall");
                 wall.transform.SetParent(transform, false); wall.transform.position = at;
                 var size = cor.alongX ? new Vector3(0.9f, CorrH, Castle.CorridorWidth + 0.2f) : new Vector3(Castle.CorridorWidth + 0.2f, CorrH, 0.9f);
-                if (outdoor)
+                if (outdoor && biome.id != Area.Courtyard)
                 {
-                    var rocks = Art.Prop("rock_moss_set_02", 2.6f, wall.transform, at, cor.alongX ? 90 : 0, false);
-                    var bnd = Art.Bounds(rocks);
-                    float w = Mathf.Max(bnd.size.x, bnd.size.z);
-                    if (w > 0.1f) rocks.transform.localScale = Vector3.one * (Castle.CorridorWidth + 1f) / w;
+                    // a rock fall across the path
+                    var across = cor.alongX ? Vector3.forward : Vector3.right;
+                    for (int i = -1; i <= 1; i++)
+                        Art.Prop(i == 0 ? "boulder_01" : "namaqualand_boulder_02", 2.6f, wall.transform, at + across * i * 1.7f, 40 * i + 20, false);
                 }
                 else
                 {

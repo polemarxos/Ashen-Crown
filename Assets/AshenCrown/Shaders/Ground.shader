@@ -46,7 +46,7 @@ Shader "AshenCrown/Ground"
             float wet = _Wet * saturate(1.2 - (ha * base + hb * hill + hc * path) * 1.5);
             o.Albedo = alb * _Tint.rgb * (1 - wet * 0.35);
             o.Normal = normalize(lerp(n, float3(0, 0, 1), wet * 0.5));
-            o.Smoothness = lerp(sm, 0.82, wet);
+            o.Smoothness = lerp(sm, 0.62, wet);
             o.Metallic = 0;
             o.Occlusion = 1;
         }

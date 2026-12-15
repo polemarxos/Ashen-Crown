@@ -27,14 +27,14 @@ Shader "Hidden/AshenCrown/Post"
         float3 P = ViewPos(i.uv, d);
         float3 N = normalize(cross(ddy(P), ddx(P)));
         if (N.z > 0) N = -N;
-        float noise = frac(sin(dot(i.uv * _ScreenParams.xy, float2(12.9898, 78.233))) * 43758.5453);
+        float jitter = frac(sin(dot(i.uv * _ScreenParams.xy, float2(12.9898, 78.233))) * 43758.5453);
         float rad = _AORadius * unity_CameraProjection._m11 * 0.5 / d;
         float occ = 0;
         const int K = 12;
         for (int k = 0; k < K; k++)
         {
-            float a = (k + noise) * 2.3999;
-            float rr = rad * (k + 1.0 + noise) / K;
+            float a = (k + jitter) * 2.3999;
+            float rr = rad * (k + 1.0 + jitter) / K;
             float2 o = float2(cos(a), sin(a)) * rr;
             o.x *= _ScreenParams.y / _ScreenParams.x;
             float2 suv = i.uv + o;
@@ -74,10 +74,10 @@ Shader "Hidden/AshenCrown/Post"
     }
     half4 fragShaftBlur (v2f i) : SV_Target
     {
-        float2 step = (_SunPos.xy - i.uv) / 24.0 * 0.9;
+        float2 delta = (_SunPos.xy - i.uv) / 24.0 * 0.9;
         float2 uv = i.uv;
         half3 acc = 0; float wgt = 1;
-        for (int k = 0; k < 24; k++) { acc += tex2D(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += step; }
+        for (int k = 0; k < 24; k++) { acc += tex2D(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += delta; }
         return half4(acc / 10.0, 1);
     }
     struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };

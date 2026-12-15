@@ -24,7 +24,7 @@ namespace AshenCrown
                 case HazardKind.SiegeStrike:
                     {
                         Fx.Telegraph(pos, rad, wind, new Color(1f, 0.45f, 0.15f, 0.8f));
-                        var rock = CastleView.Prim(PrimitiveType.Sphere, null, Vector3.zero, Vector3.one * 1.1f, Art.Mat("T_castle_brick_07"));
+                        var rock = Art.Prop("rock_07", 1.2f, null, Vector3.zero, Random.Range(0, 360), false).transform;
                         var f = rock.gameObject.AddComponent<Faller>();
                         f.Init(pos + new Vector3(-6f, 28f, -10f), pos + Vector3.up * 0.5f, wind, () =>
                         {

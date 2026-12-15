@@ -23,6 +23,7 @@ namespace AshenCrown
             var set = new MeshSet();
             var discard = new MeshB();
             var wallM = Art.Mat(b.wall);
+            if (walled) { wallM = new Material(wallM); wallM.color = new Color(0.7f, 0.66f, 0.64f); }   // weathered, smoke-stained brick
 
             Ground(b, rng);
             if (b.id == Area.Marsh) Water();
@@ -64,9 +65,33 @@ namespace AshenCrown
 
             Vegetation(b, rng);
             inst.Seal();
+            if (walled) SiegeFires(rng);
         }
 
-        float wallTop;   // outdoor walls: lower than the room's ceiling height (0 = room height)
+        float wallTop;
+
+        /// <summary>Courtyard: burning buildings beyond the walls, columns of smoke against the sky.</summary>
+        void SiegeFires(System.Random rng)
+        {
+            float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+            foreach (var r in castle.rooms) { minX = Mathf.Min(minX, r.rect.xMin); minZ = Mathf.Min(minZ, r.rect.yMin); maxX = Mathf.Max(maxX, r.rect.xMax); maxZ = Mathf.Max(maxZ, r.rect.yMax); }
+            for (int i = 0; i < 9; i++)
+            {
+                Vector3 p;
+                int tries = 0;
+                do
+                {
+                    p = new Vector3(Mathf.Lerp(minX - 30, maxX + 30, (float)rng.NextDouble()), 0, Mathf.Lerp(minZ - 30, maxZ + 30, (float)rng.NextDouble()));
+                    Dist(p.x, p.z, out var dr, out var dc);
+                    if (Mathf.Min(dr, dc) > 8f) break;
+                } while (++tries < 30);
+                var t = new GameObject("SiegeFire").transform; t.SetParent(transform, false); t.position = p;
+                Fx.Flame(t, Vector3.up * 0.5f, 4f + (float)rng.NextDouble() * 3f);
+                Fx.Smoke(t, Vector3.up * 3f, 3f);
+                var l = PointLight(t, Vector3.up * 3f, new Color(1f, 0.5f, 0.2f), 22, 2.2f);
+                l.gameObject.AddComponent<Flicker>();
+            }
+        }   // outdoor walls: lower than the room's ceiling height (0 = room height)
 
         /// <summary>Distance from a point to the nearest room and corridor (0 inside).</summary>
         void Dist(float x, float z, out float dRoom, out float dCor)

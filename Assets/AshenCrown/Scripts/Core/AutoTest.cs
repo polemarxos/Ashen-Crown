@@ -138,7 +138,7 @@ namespace AshenCrown
                 yield return Shot("end_screen");
             }
 
-            if (scenario == "world") yield return World(g);
+            if (scenario.StartsWith("world")) yield return World(g);
 
             Finish();
         }
@@ -147,18 +147,21 @@ namespace AshenCrown
         IEnumerator World(Game g)
         {
             Camp.souls += 400;
-            var tour = new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle };
-            for (int ai = 0; ai < tour.Length; ai++)
+            // world1: courtyard (with a real portal) and the outdoor areas; world2: the indoor areas and the throne
+            var tour = (scenario == "world2" ? new[] { Area.Catacombs, Area.Forge, Area.Castle }
+                     : scenario == "world1" ? new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak }
+                     : new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle }).ToList();
+            for (int ai = 0; ai < tour.Count; ai++)
             {
                 var area = tour[ai];
-                if (ai > 0 && g.area != area) { g.HostGoTo(Mathf.Min(ai, Castle.FloorsPerAct - 1), area); yield return new WaitForSeconds(2f); }
+                if (g.area != area) { g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai, 1, 3), area); yield return new WaitForSeconds(2f); }
                 string tag = area.ToString().ToLowerInvariant();
                 Log($"world: {area} floor {g.floor}, {g.castle.rooms.Count} rooms ({string.Join(",", g.castle.rooms.Select(r => r.type))}), {g.castle.hazards.Count} hazards, next [{string.Join(",", g.nextAreas)}]");
                 yield return Shot(tag + "_start");
                 yield return Overview(g, g.castle.rooms[0], tag + "_overview");
 
                 var fight = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Combat || r.type == RoomType.Elite);
-                if (fight != null) { SwapClass(g, (HeroClass)(ai % 4)); yield return Fight(g, fight, tag, 16f); }
+                if (fight != null) { SwapClass(g, (HeroClass)(ai % 4)); yield return Fight(g, fight, tag, 10f); }
 
                 foreach (var r in g.castle.rooms.Where(r => r.type >= RoomType.Ambush).ToList())
                     yield return Encounter(g, r, tag);
@@ -167,7 +170,7 @@ namespace AshenCrown
 
                 var boss = g.castle.rooms.First(r => r.type == RoomType.Boss);
                 SwapClass(g, HeroClass.Knight);
-                yield return Fight(g, boss, tag + "_boss", 22f);
+                yield return Fight(g, boss, tag + "_boss", 12f);
                 yield return new WaitForSeconds(2.5f);
                 if (area == Area.Castle) { yield return new WaitForSeconds(4f); yield return Shot("victory"); break; }
                 Log($"world: boss room state {g.roomState[boss.index]}, portals {g.view.points.Count(p => p.room == boss.index)}");
@@ -177,7 +180,7 @@ namespace AshenCrown
                 g.cam.Follow(g.me.hero);
                 yield return new WaitForSeconds(1.2f);
                 yield return Shot(tag + "_portals");
-                if (area == Area.Courtyard)
+                if (area == Area.Courtyard && tour.Count > 1)
                 {
                     // take a portal for real once
                     var want = g.nextAreas[portal.opt];
@@ -185,9 +188,9 @@ namespace AshenCrown
                     yield return new WaitForSeconds(2f);
                     Log($"world: portal to {want} -> now in {g.area} floor {g.floor}");
                     if (g.area != want) { Log("ERROR: portal went to the wrong area"); errors++; }
-                    tour[1] = g.area;   // keep touring from where the portal led
-                    var rest = new[] { Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge }.Where(a => a != g.area).ToArray();
-                    for (int k = 0; k < rest.Length; k++) tour[2 + k] = rest[k];
+                    // keep touring from where the portal led, then the rest of the list
+                    tour.Remove(g.area);
+                    tour.Insert(ai + 1, g.area);
                 }
             }
         }
@@ -268,7 +271,7 @@ namespace AshenCrown
                 case RoomType.Arena:
                 case RoomType.Ambush:
                     {
-                        yield return Fight(g, r, t, r.type == RoomType.Arena ? Sim.ArenaTime + 6f : 18f);
+                        yield return Fight(g, r, t, 9f);
                         Log($"{r.type}: state {g.roomState[r.index]}");
                         break;
                     }
