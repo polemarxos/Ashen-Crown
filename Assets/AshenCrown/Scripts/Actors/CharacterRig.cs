@@ -77,7 +77,7 @@ namespace AshenCrown
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;
-            Armor.Dress(transform, model, Armor.For(mat));
+            Armor.Dress(transform, model, Armor.For(mat), scale);
             renderers = model.GetComponentsInChildren<Renderer>();
 
             graph = PlayableGraph.Create("rig");
@@ -183,7 +183,7 @@ namespace AshenCrown
             if (flashT > 0)
             {
                 flashT -= Time.deltaTime;
-                Tint(flashT > 0 ? new Color(1f, 0.25f, 0.2f) : (Color?)null, 0.65f);
+                Tint(flashT > 0 ? new Color(1f, 0.45f, 0.38f) : (Color?)null, 0.3f);
             }
         }
 

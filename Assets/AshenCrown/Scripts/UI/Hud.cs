@@ -70,7 +70,7 @@ namespace AshenCrown
                 case GameState.Play: Play(g); if (MenuOpen) Pause(g); break;
                 case GameState.End: Play(g); End(g); break;
             }
-            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice))
+            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !settingsOpen)
             {
                 var c = GUI.color; GUI.color = new Color(1, 1, 1, Mathf.Clamp01(g.noticeT));
                 GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 60 * k), g.notice, big);
@@ -241,7 +241,7 @@ namespace AshenCrown
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
             if (g.me != null && g.me.relics.Count > 0)
             {
-                var rr = new Rect(40 * k, 120 * k, 520 * k, 40 * k + g.me.relics.Count * 30 * k);
+                var rr = new Rect(30 * k, 100 * k, 640 * k, 46 * k + g.me.relics.Count * 30 * k);
                 Box(rr, Panel);
                 GUI.Label(new Rect(rr.x + 14 * k, rr.y + 8 * k, rr.width, 30 * k), "<b>Your relics</b>", label);
                 float ry = rr.y + 40 * k;
@@ -267,7 +267,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
-            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 40 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You reached floor {g.floor + 1}.") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You reached floor {g.floor + 1}.") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             float bw = 420 * k, x = (w - bw) / 2, y = h * 0.6f;
             if (g.IsHost)
             {

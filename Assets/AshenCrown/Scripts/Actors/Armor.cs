@@ -17,6 +17,7 @@ namespace AshenCrown
             public Transform model, rig;
             public Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
             public Vector3 fwd;
+            public float scale = 1f;   // character scale (boss 2.1): pieces are authored for a 1.8 m person
             public Transform B(string n) => bones.TryGetValue(n, out var t) ? t : null;
         }
 
@@ -35,10 +36,11 @@ namespace AshenCrown
             _ => null,
         };
 
-        public static void Dress(Transform rig, Transform model, Kit kit)
+        public static void Dress(Transform rig, Transform model, Kit kit, float scale = 1f)
         {
             if (kit == Kit.None) return;
-            var c = new Ctx { model = model, rig = rig, fwd = rig.forward };
+            var c = new Ctx { model = model, rig = rig, fwd = rig.forward, scale = scale };
+            current = c;
             foreach (var t in model.GetComponentsInChildren<Transform>()) if (!c.bones.ContainsKey(t.name)) c.bones[t.name] = t;
             switch (kit)
             {
@@ -122,7 +124,7 @@ namespace AshenCrown
         {
             var a = c.B("spine_01"); var b = c.B("neck_01");
             if (!a || !b) return;
-            float len = Vector3.Distance(a.position, b.position);
+            float lenW = Vector3.Distance(a.position, b.position), len = lenW / c.scale;
             var m = new Mb();
             // an elliptical barrel: wider at the chest, narrower at the waist
             m.Tube(new[] { (0f, 0.135f), (0.35f, 0.15f), (0.7f, 0.165f), (0.92f, 0.14f), (1.0f, 0.09f) }, len, 1.3f * scale, 0.95f * scale, 18, front ? 0.5f : 1f);
@@ -143,7 +145,7 @@ namespace AshenCrown
             var t = c.B(bone);
             if (!t) return;
             var go = Make(m, mat, t, "pauldron");
-            go.transform.position = t.position + Vector3.up * r * 0.25f;
+            go.transform.position = t.position + Vector3.up * r * 0.25f * c.scale;
             var side = bone.EndsWith("_l") ? -c.rig.right : c.rig.right;
             go.transform.rotation = Quaternion.LookRotation(c.fwd, (Vector3.up + side * 0.55f).normalized);
             Unscale(go.transform, t);
@@ -153,10 +155,10 @@ namespace AshenCrown
         {
             var a = c.B(from); var b = c.B(to);
             if (!a || !b) return;
-            float len = Vector3.Distance(a.position, b.position);
+            float lenW = Vector3.Distance(a.position, b.position), len = lenW / c.scale;
             var m = new Mb();
             m.Tube(new[] { (0f, r0), (1f, r1) }, len * (end - start), 1f, 1f, 12, 1f);
-            Attach(c, from, to, m, mat, len * start);
+            Attach(c, from, to, m, mat, lenW * start);
         }
 
         static void Gauntlet(Ctx c, string hand, string mat)
@@ -164,10 +166,10 @@ namespace AshenCrown
             var t = c.B(hand);
             var mid = c.B(hand.Replace("hand", "middle_01"));
             if (!t || !mid) return;
-            float len = Vector3.Distance(t.position, mid.position);
+            float lenW = Vector3.Distance(t.position, mid.position), len = lenW / c.scale;
             var m = new Mb();
             m.Tube(new[] { (0f, 0.048f), (1f, 0.042f) }, len * 1.05f, 1.2f, 0.75f, 10, 1f);
-            Attach(c, hand, hand.Replace("hand", "middle_01"), m, mat, -len * 0.1f);
+            Attach(c, hand, hand.Replace("hand", "middle_01"), m, mat, -lenW * 0.1f);
         }
 
         static void Boots(Ctx c, string mat)
@@ -176,10 +178,10 @@ namespace AshenCrown
             {
                 var f = c.B("foot" + s); var ball = c.B("ball" + s);
                 if (!f || !ball) continue;
-                float len = Vector3.Distance(f.position, ball.position);
+                float lenW = Vector3.Distance(f.position, ball.position), len = lenW / c.scale;
                 var m = new Mb();
                 m.Tube(new[] { (0f, 0.062f), (0.7f, 0.058f), (1f, 0.045f) }, len * 1.25f, 1.1f, 0.85f, 10, 1f);
-                Attach(c, "foot" + s, "ball" + s, m, mat, -len * 0.15f);
+                Attach(c, "foot" + s, "ball" + s, m, mat, -lenW * 0.15f);
             }
         }
 
@@ -279,7 +281,7 @@ namespace AshenCrown
             var h = Head(c);
             if (!h) return null;
             var go = Make(m, mat, h, name);
-            go.transform.position = h.position + Vector3.up * lift;
+            go.transform.position = h.position + Vector3.up * lift * c.scale;
             go.transform.rotation = Quaternion.LookRotation(c.fwd, Vector3.up);
             Unscale(go.transform, h);
             return go;
@@ -379,7 +381,7 @@ namespace AshenCrown
             var f = Vector3.ProjectOnPlane(c.fwd, axis);
             if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(Vector3.up, axis);
             var go = Make(m, mat, a, from);
-            go.transform.position = a.position + axis * offset;
+            go.transform.position = a.position + axis * offset;   // offset is already a measured bone length
             go.transform.rotation = Quaternion.LookRotation(f.normalized, axis);
             Unscale(go.transform, a);
         }
@@ -390,15 +392,18 @@ namespace AshenCrown
             var a = c.B(bone);
             if (!a) return;
             var go = Make(m, mat, a, bone + " skirt");
-            go.transform.position = a.position + Vector3.up * lift;
+            go.transform.position = a.position + Vector3.up * lift * c.scale;
             go.transform.rotation = Quaternion.LookRotation(c.fwd, Vector3.up);
             Unscale(go.transform, a);
         }
 
+        static Ctx current;
+
         static void Unscale(Transform t, Transform bone)
         {
             var s = bone.lossyScale;
-            t.localScale = new Vector3(1f / Mathf.Max(1e-5f, s.x), 1f / Mathf.Max(1e-5f, s.y), 1f / Mathf.Max(1e-5f, s.z));
+            float k = current != null ? current.scale : 1f;
+            t.localScale = new Vector3(k / Mathf.Max(1e-5f, s.x), k / Mathf.Max(1e-5f, s.y), k / Mathf.Max(1e-5f, s.z));
         }
 
         static GameObject Make(Mb m, string mat, Transform parent, string name)
