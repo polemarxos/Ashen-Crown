@@ -16,6 +16,9 @@ namespace AshenCrown
         public byte[] ups = new byte[(int)Up.Count];   // camp upgrade levels (sent with Hello / Loadout)
         public int thunderCount;
         public bool secondLifeUsed;
+        public readonly Gear[] gear = new Gear[2];     // equipped weapon / armour (Gear.valid false = starting gear)
+        public readonly Gear[] offer = new Gear[2];    // found but not yet taken
+        public float GearDamage => gear[0].valid ? gear[0].DamageBonus : 0f;
         public bool Has(R r) => relics.Contains(r);
         public int Lv(Up u) => ups[(int)u];
         public int Count(R r) { int n = 0; foreach (var x in relics) if (x == r) n++; return n; }
@@ -254,7 +257,7 @@ namespace AshenCrown
             seed = s; floor = f;
             if (f == 0)
             {
-                foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; }
+                foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; p.gear[0] = p.gear[1] = p.offer[0] = p.offer[1] = default; }
                 Camp.runSouls = 0; Camp.runs++;
             }
             else Camp.Gain(10, me);
@@ -312,6 +315,20 @@ namespace AshenCrown
         {
             for (int i = later.Count - 1; i >= 0; i--)
                 if (Time.time >= later[i].t) { var a = later[i].a; later.RemoveAt(i); a(); }
+        }
+
+        float stopUntil;
+        /// <summary>A few frames of near-freeze on a solid hit (local feel only).</summary>
+        public void HitStop(float seconds)
+        {
+            if (AutoTest.Running || state != GameState.Play) return;
+            stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
+            Time.timeScale = 0.06f;
+        }
+
+        void LateUpdate()
+        {
+            if (Time.timeScale < 1f && Time.unscaledTime >= stopUntil) Time.timeScale = 1f;
         }
 
         public void BackToLobby()

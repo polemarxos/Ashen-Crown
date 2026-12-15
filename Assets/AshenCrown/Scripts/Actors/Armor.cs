@@ -47,17 +47,19 @@ namespace AshenCrown
                 case Kit.Knight:
                     Plate(c, "C_Knight", 1f);
                     GreatHelm(c, "C_Knight");
+                    Plume(c, "C_Cloth_Red");
                     Cape(c, "C_Cloth_Red", 0.95f);
                     Tassets(c, "C_Knight", 0.32f, 1f);
                     break;
                 case Kit.Warden:
                     Plate(c, "C_Warden", 0.9f);
                     OpenHelm(c, "C_Warden");
+                    Face(c, "C_Warden", null, lower: true);
                     Skirt(c, "C_Cloth_White", 0.58f, 1.15f);
                     Cape(c, "C_Cloth_Blue", 0.8f);
                     break;
                 case Kit.Pyromancer:
-                    Skirt(c, "C_Cloth_Red", 0.95f, 1.9f);
+                    Skirt(c, "C_Cloth_Red", 0.92f, 2.5f);
                     Torso(c, "C_Cloth_Red", 1.06f);
                     Mantle(c, "C_Cloth_Dark");
                     Hood(c, "C_Cloth_Red", false);
@@ -75,15 +77,18 @@ namespace AshenCrown
                     break;
                 case Kit.Hollow:
                     KettleHelm(c, "C_Rust");
+                    Face(c, "C_Bone", new Color(1f, 0.45f, 0.15f));
                     Torso(c, "C_Rust", 1.05f, front: true);
                     Skirt(c, "C_Cloth_Rag", 0.45f, 1.2f);
                     Pauldron(c, "upperarm_l", "C_Rust", 0.11f);
                     break;
                 case Kit.Ghoul:
                     Skirt(c, "C_Cloth_Rag", 0.25f, 1.1f);
+                    Face(c, "C_Bone", new Color(0.5f, 1f, 0.4f));
+                    Hood(c, "C_Cloth_Rag", false);
                     break;
                 case Kit.Cultist:
-                    Skirt(c, "C_Cloth_Purple", 0.95f, 1.8f);
+                    Skirt(c, "C_Cloth_Purple", 0.92f, 2.4f);
                     Torso(c, "C_Cloth_Purple", 1.06f);
                     Hood(c, "C_Cloth_Purple", false, glowEyes: true);
                     Belt(c, "C_Leather");
@@ -259,16 +264,38 @@ namespace AshenCrown
         public class Hang : MonoBehaviour
         {
             public Transform rig;
-            Vector3 lastPos; float sway;
+            Vector3 lastPos; float sway, phase;
+            Mesh mesh; Vector3[] baseV, v; float length;
+            void Start()
+            {
+                mesh = GetComponent<MeshFilter>().mesh;
+                baseV = mesh.vertices; v = (Vector3[])baseV.Clone();
+                foreach (var p in baseV) length = Mathf.Max(length, -p.y);
+                phase = Random.value * 10f;
+            }
             void LateUpdate()
             {
-                if (!rig) return;
+                if (!rig || mesh == null) return;
                 var f = Vector3.ProjectOnPlane(rig.forward, Vector3.up).normalized;
                 var vel = (transform.position - lastPos) / Mathf.Max(1e-4f, Time.deltaTime);
                 lastPos = transform.position;
-                float speed = Vector3.Dot(vel, f);
-                sway = Mathf.Lerp(sway, Mathf.Clamp(speed * 4f, 0, 35f), Time.deltaTime * 4f);   // flows back when running
-                transform.rotation = Quaternion.AngleAxis(sway, Vector3.Cross(Vector3.up, f)) * Quaternion.LookRotation(f, Vector3.up);
+                float speed = Mathf.Max(0, Vector3.Dot(vel, f));
+                sway = Mathf.Lerp(sway, Mathf.Clamp01(speed / 6f), Time.deltaTime * 3f);
+                transform.rotation = Quaternion.LookRotation(f, Vector3.up);       // hangs from the shoulders
+                // cloth: the lower part trails back when running and ripples a little
+                float t0 = Time.time * (2f + sway * 6f) + phase;
+                for (int i = 0; i < baseV.Length; i++)
+                {
+                    var p = baseV[i];
+                    float k = length > 0 ? Mathf.Clamp01(-p.y / length) : 0;
+                    float back = (0.08f + 0.9f * sway) * k * k * length;
+                    float ripple = Mathf.Sin(t0 + p.x * 9f + k * 5f) * (0.015f + 0.05f * sway) * k;
+                    float lift = sway * 0.45f * k * k * length;
+                    v[i] = new Vector3(p.x, p.y + lift, p.z - back + ripple);
+                }
+                mesh.vertices = v;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
             }
         }
 
@@ -287,11 +314,45 @@ namespace AshenCrown
             return go;
         }
 
+        /// <summary>Covers the mannequin's face: a skull with glowing sockets, or (lower) a mail bevor.</summary>
+        static void Face(Ctx c, string mat, Color? eyes, bool lower = false)
+        {
+            var m = new Mb();
+            if (lower) m.Tube(new[] { (0f, 0.1f), (1f, 0.112f) }, 0.09f, 0.98f, 1.12f, 14, 0.5f, startY: -0.07f);
+            else
+            {
+                m.Dome(0.098f, 0.16f, 0.118f, 14, 7, 0.5f, y0: -0.06f);        // brow to jaw, front half
+                m.Box(new Vector3(-0.03f, -0.1f, 0.075f), new Vector3(0.03f, -0.05f, 0.11f));   // jaw
+            }
+            var go = HeadPiece(c, m, mat, "face");
+            if (!go || eyes == null) return;
+            foreach (var x in new[] { -0.035f, 0.035f })
+            {
+                var sock = CastleView.Prim(PrimitiveType.Sphere, go.transform, new Vector3(x, 0.03f, 0.105f), new Vector3(0.032f, 0.026f, 0.02f), Art.Mat("C_Black"));
+
+                var eye = CastleView.Prim(PrimitiveType.Sphere, go.transform, new Vector3(x, 0.03f, 0.113f), Vector3.one * 0.011f, Art.Glow(eyes.Value, 5f));
+                eye.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        static void Plume(Ctx c, string mat)
+        {
+            var m = new Mb();
+            for (int i = 0; i < 7; i++)
+            {
+                float a = (i - 3) * 0.16f;
+                m.Cone(new Vector3(0, 0.24f, -0.02f + i * 0.012f), 0.022f, 0.16f + 0.03f * (3 - Mathf.Abs(i - 3)), 6, new Vector3(0, 1f, -0.9f + i * 0.25f + a));
+            }
+            HeadPiece(c, m, mat, "plume");
+        }
+
         static void GreatHelm(Ctx c, string mat)
         {
             var m = new Mb();
             m.Tube(new[] { (0f, 0.118f), (0.6f, 0.122f), (1f, 0.112f) }, 0.24f, 0.92f, 1.02f, 18, 1f, startY: -0.06f);
             m.Dome(0.112f * 0.92f, 0.07f, 0.112f * 1.02f, 18, 6, 1f, y0: 0.18f);
+            m.Tube(new[] { (0f, 0.125f), (1f, 0.125f) }, 0.022f, 0.93f, 1.03f, 18, 1f, startY: 0.12f);     // riveted band
+            m.Box(new Vector3(-0.012f, -0.05f, 0.112f), new Vector3(0.012f, 0.2f, 0.128f));                 // ridge down the face
             var go = HeadPiece(c, m, mat, "helm");
             if (!go) return;
             // eye slit and breaths

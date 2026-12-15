@@ -55,6 +55,8 @@ namespace AshenCrown
         {
             var g = Game.I;
             if (Controls.Pause && g.state == GameState.Play) MenuOpen = !MenuOpen;
+            if (g.offerT > 0) g.offerT -= Time.deltaTime;
+            if (g.state == GameState.Play && !MenuOpen && Input.GetKeyDown(KeyCode.G)) g.TakeOffer();
             if (g.state != GameState.Play) MenuOpen = false;
         }
 
@@ -122,7 +124,8 @@ namespace AshenCrown
             Settings.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Settings.volume, 0f, 1f); y += 42 * k;
             GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Music " + Mathf.RoundToInt(Music.volume * 100), label);
             Music.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Music.volume, 0f, 1f); y += 42 * k;
-            bool fs = GUI.Toggle(new Rect(x, y, w, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            PostFx.enabledByUser = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), PostFx.enabledByUser, " Bloom", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            bool fs = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (fs != Screen.fullScreen) Screen.fullScreen = fs;
             y += 50 * k;
             if (Button(new Rect(x, y, w, 50 * k), "Back")) { Settings.Save(); settingsOpen = false; }
@@ -239,6 +242,19 @@ namespace AshenCrown
             float bw = 420 * k, bh = 56 * k, x = (w - bw) / 2, y = h * 0.35f;
             if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 410 * k)); return; }
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
+            if (g.me != null)
+            {
+                float gy = 100 * k + (g.me.relics.Count > 0 ? 56 * k + g.me.relics.Count * 30 * k : 0);
+                var gr = new Rect(30 * k, gy, 640 * k, 110 * k);
+                Box(gr, Panel);
+                GUI.Label(new Rect(gr.x + 14 * k, gr.y + 8 * k, gr.width, 30 * k), "<b>Your gear</b>", label);
+                for (int sl = 0; sl < 2; sl++)
+                {
+                    var it = g.me.gear[sl];
+                    string line = it.valid ? $"<color=#{ColorUtility.ToHtmlStringRGB(Gear.RarityColor(it.rarity))}>{it.Name(g.me.cls)}</color>  {it.Describe()}" : (sl == 0 ? "Starting weapon" : "Starting armour");
+                    GUI.Label(new Rect(gr.x + 14 * k, gr.y + 40 * k + sl * 32 * k, gr.width - 20 * k, 30 * k), line, small);
+                }
+            }
             if (g.me != null && g.me.relics.Count > 0)
             {
                 var rr = new Rect(30 * k, 100 * k, 640 * k, 46 * k + g.me.relics.Count * 30 * k);
@@ -259,7 +275,7 @@ namespace AshenCrown
             if (Button(new Rect(x, y, bw, bh), "Leave to menu")) { MenuOpen = false; g.Leave(); }
             y += bh + 30 * k;
             GUI.Label(new Rect(x - 100 * k, y, bw + 200 * k, 200 * k),
-                "WASD move · Mouse look · Space/Shift dodge · LMB attack · Q/RMB, E, C abilities · R ultimate · F use · Tab lock on", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+                "WASD move · Mouse look · Space/Shift dodge · LMB attack · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
         }
 
         void End(Game g)
@@ -404,6 +420,19 @@ namespace AshenCrown
                 GUI.Label(new Rect(0, h * 0.62f, w, 40 * k), "<b>F</b>  " + what, center);
             }
             if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
+            if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid)
+            {
+                var off = g.me.offer[g.offerSlot];
+                var cur = g.me.gear[g.offerSlot];
+                var pr = new Rect(w / 2 - 330 * k, h - 250 * k, 660 * k, 92 * k);
+                Box(pr, Panel);
+                Box(new Rect(pr.x, pr.y, 6 * k, pr.height), Gear.RarityColor(off.rarity));
+                string hex = ColorUtility.ToHtmlStringRGB(Gear.RarityColor(off.rarity));
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 6 * k, pr.width - 30 * k, 30 * k), $"Found: <b><color=#{hex}>{off.Name(g.me.cls)}</color></b>", label);
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 36 * k, pr.width - 30 * k, 26 * k), off.Describe(), small);
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 62 * k, pr.width - 30 * k, 26 * k),
+                    $"<b><color=#eec777>[G] Equip</color></b>   ·   now: {(cur.valid ? cur.Name(g.me.cls) : "starting gear")}   ·   {Mathf.CeilToInt(g.offerT)} s", small);
+            }
         }
 
         string Objective(Game g, Hero hero)

@@ -15,12 +15,22 @@ namespace AshenCrown
         public Transform model, handR, handL, lowerArmL, head;
         Transform indexR, pinkyR, middleR, indexL, pinkyL, middleL;
         PlayableGraph graph;
-        AnimationMixerPlayable mixer;
-        readonly Dictionary<string, int> inputs = new Dictionary<string, int>();
-        readonly List<float> weights = new List<float>();
-        readonly List<AnimationClipPlayable> players = new List<AnimationClipPlayable>();
+        AnimationLayerMixerPlayable layers;
+        // two mixers: looping base (locomotion/idle) and one-shot actions on a layer above it
+        class Mix
+        {
+            public AnimationMixerPlayable mixer;
+            public readonly Dictionary<string, int> inputs = new Dictionary<string, int>();
+            public readonly List<float> weights = new List<float>();
+            public readonly List<AnimationClipPlayable> players = new List<AnimationClipPlayable>();
+        }
+        Mix baseMix, actMix;
         string baseClip, oneShot;
-        float oneShotEnd, fade = 0.12f;
+        float oneShotEnd, fade = 0.12f, actWeight;
+        bool oneShotFull, held, upperMaskOn;
+        AvatarMask upperMask, fullMask;
+        Transform rootBone; Vector3 rootBind;
+        public bool moving;          // set every frame by Hero / Enemy: attacks then play on the upper body only
         Transform weaponR, weaponL;
         string weaponRName, weaponLName;
         Renderer[] renderers;
@@ -82,10 +92,20 @@ namespace AshenCrown
 
             graph = PlayableGraph.Create("rig");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
-            mixer = AnimationMixerPlayable.Create(graph, 0);
+            baseMix = new Mix { mixer = AnimationMixerPlayable.Create(graph, 0) };
+            actMix = new Mix { mixer = AnimationMixerPlayable.Create(graph, 0) };
+            layers = AnimationLayerMixerPlayable.Create(graph, 2);
+            graph.Connect(baseMix.mixer, 0, layers, 0);
+            graph.Connect(actMix.mixer, 0, layers, 1);
+            layers.SetInputWeight(0, 1f);
+            layers.SetInputWeight(1, 0f);
+            BuildMasks();
+            layers.SetLayerMaskFromAvatarMask(1, fullMask);
             var output = AnimationPlayableOutput.Create(graph, "anim", animator);
-            output.SetSourcePlayable(mixer);
+            output.SetSourcePlayable(layers);
             graph.Play();
+            rootBone = Find(model, "root");
+            if (rootBone) rootBind = rootBone.localPosition;
             Loop("Idle_Loop");
 
             weaponRName = wR; weaponLName = wL;
@@ -99,86 +119,106 @@ namespace AshenCrown
             mpb = new MaterialPropertyBlock();
         }
 
-        int Input(string clip)
+        void BuildMasks()
         {
-            if (inputs.TryGetValue(clip, out int i)) return i;
+            upperMask = new AvatarMask(); fullMask = new AvatarMask();
+            upperMask.AddTransformPath(model, true);
+            fullMask.AddTransformPath(model, true);
+            for (int k = 0; k < upperMask.transformCount; k++)
+            {
+                string path = upperMask.GetTransformPath(k);
+                upperMask.SetTransformActive(k, path.Contains("spine_02"));
+                fullMask.SetTransformActive(k, true);
+            }
+        }
+
+        int Input(Mix mx, string clip)
+        {
+            if (mx.inputs.TryGetValue(clip, out int i)) return i;
             var c = Art.Clip(clip);
-            if (c == null) { if (clip != "Idle_Loop") return Input("Idle_Loop"); return -1; }
+            if (c == null) { if (clip != "Idle_Loop") return Input(mx, "Idle_Loop"); return -1; }
             var p = AnimationClipPlayable.Create(graph, c);
             p.SetApplyFootIK(false);
-            i = mixer.GetInputCount();
-            mixer.SetInputCount(i + 1);
-            graph.Connect(p, 0, mixer, i);
-            mixer.SetInputWeight(i, 0);
-            inputs[clip] = i;
-            weights.Add(0);
-            players.Add(p);
+            i = mx.mixer.GetInputCount();
+            mx.mixer.SetInputCount(i + 1);
+            graph.Connect(p, 0, mx.mixer, i);
+            mx.mixer.SetInputWeight(i, 0);
+            mx.inputs[clip] = i;
+            mx.weights.Add(0);
+            mx.players.Add(p);
             return i;
         }
 
         /// <summary>Set the looping base animation (idle, run...).</summary>
         public void Loop(string clip, float speed = 1f)
         {
-            int i = Input(clip);
+            int i = Input(baseMix, clip);
             if (i < 0) return;
-            players[i].SetSpeed(speed);
+            baseMix.players[i].SetSpeed(speed);
             if (baseClip == clip) return;
+            if (!clip.Contains("Loop") && clip != "Sword_Idle") baseMix.players[i].SetTime(0);
             baseClip = clip;
         }
 
-        /// <summary>Play an action once over the base, then fade back.</summary>
-        public void Play(string clip, float speed = 1f, float fadeTime = 0.08f)
+        /// <summary>
+        /// Play an action once, then fade back. While the character moves, actions play on the upper body only
+        /// (legs keep running) unless fullBody (rolls, hits, deaths, dashes).
+        /// </summary>
+        public void Play(string clip, float speed = 1f, float fadeTime = 0.08f, bool fullBody = false)
         {
-            int i = Input(clip);
+            int i = Input(actMix, clip);
             if (i < 0) return;
-            var p = players[i];
+            var p = actMix.players[i];
             p.SetTime(0); p.SetTime(0);
             p.SetSpeed(speed);
+            // snap: a new action replaces the old one at once
+            for (int k = 0; k < actMix.weights.Count; k++) actMix.weights[k] = k == i ? Mathf.Max(actMix.weights[k], 0.6f) : 0f;
             oneShot = clip;
+            oneShotFull = fullBody;
+            held = false;
             fade = fadeTime;
             var c = p.GetAnimationClip();
             oneShotEnd = Time.time + (c.length / Mathf.Max(0.05f, speed)) * 0.92f;
+            lastSpeed = speed;
         }
+        float lastSpeed = 1f;
 
         /// <summary>Hold an action pose (down / dead) until Clear.</summary>
         public void Hold(string clip)
         {
-            Play(clip, 1f, 0.15f);
+            Play(clip, 1f, 0.15f, true);
+            held = true;
             oneShotEnd = float.MaxValue;
         }
 
-        public void Clear() { oneShot = null; }
+        public void Clear() { oneShot = null; held = false; }
+
+        public bool Busy => oneShot != null;
 
         public void Flash() { flashT = 0.12f; }
 
         void Update()
         {
-            if (oneShot != null && Time.time > oneShotEnd)
+            if (oneShot != null && !held && Time.time > oneShotEnd)
             {
-                if (oneShotEnd != float.MaxValue) oneShot = null;
+                // chain the recovery clip of heavy swings when standing still
+                string rec = oneShot + "_Rec";
+                if (!moving && Art.HasClip(rec) && !oneShot.EndsWith("_Rec")) Play(rec, lastSpeed * 1.2f, 0.06f);
+                else oneShot = null;
             }
-            if (oneShot != null && oneShotEnd == float.MaxValue)
+            if (oneShot != null && held)
             {
-                // freeze held pose at the end
-                int hi = inputs[oneShot];
-                var c = players[hi].GetAnimationClip();
-                if (players[hi].GetTime() >= c.length * 0.98f) players[hi].SetSpeed(0);
+                int hi = actMix.inputs[oneShot];
+                var c = actMix.players[hi].GetAnimationClip();
+                if (actMix.players[hi].GetTime() >= c.length * 0.98f) actMix.players[hi].SetSpeed(0);
             }
-            string active = oneShot ?? baseClip;
             float rate = Time.deltaTime / Mathf.Max(0.01f, fade);
-            float total = 0;
-            foreach (var kv in inputs)
-            {
-                int i = kv.Value;
-                float target = kv.Key == active ? 1 : 0;
-                weights[i] = Mathf.MoveTowards(weights[i], target, rate);
-                total += weights[i];
-            }
-            foreach (var kv in inputs)
-            {
-                int i = kv.Value;
-                mixer.SetInputWeight(i, total > 0 ? weights[i] / total : 0);
-            }
+            Blend(baseMix, baseClip, rate);
+            Blend(actMix, oneShot, rate * 1.5f);
+            actWeight = Mathf.MoveTowards(actWeight, oneShot != null ? 1f : 0f, rate);
+            layers.SetInputWeight(1, actWeight);
+            bool wantUpper = moving && !oneShotFull && !held;
+            if (wantUpper != upperMaskOn) { upperMaskOn = wantUpper; layers.SetLayerMaskFromAvatarMask(1, wantUpper ? upperMask : fullMask); }
 
             if (flashT > 0)
             {
@@ -187,8 +227,22 @@ namespace AshenCrown
             }
         }
 
+        void Blend(Mix mx, string active, float rate)
+        {
+            float total = 0;
+            foreach (var kv in mx.inputs)
+            {
+                float target = kv.Key == active ? 1 : 0;
+                mx.weights[kv.Value] = Mathf.MoveTowards(mx.weights[kv.Value], target, rate);
+                total += mx.weights[kv.Value];
+            }
+            foreach (var kv in mx.inputs) mx.mixer.SetInputWeight(kv.Value, total > 0 ? mx.weights[kv.Value] / total : 0);
+        }
+
         void LateUpdate()
         {
+            // keep dashes and lunges in place: the game moves the character, not the clip
+            if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
             if (weaponR && handR && indexR && pinkyR && middleR) Grip(weaponR, handR, indexR, pinkyR, middleR, weaponRName);
             if (weaponL && handL && indexL && pinkyL && middleL)
@@ -232,6 +286,76 @@ namespace AshenCrown
             var up = Vector3.ProjectOnPlane(Vector3.up + across * 0.3f, face).normalized;
             weaponL.rotation = Quaternion.LookRotation(face, up);
             weaponL.position = forearm + face * 0.1f * transform.lossyScale.y;
+        }
+
+        readonly List<GameObject> gearFx = new List<GameObject>();
+        readonly Dictionary<Renderer, Material> armourBase = new Dictionary<Renderer, Material>();
+
+        /// <summary>Show equipped gear: a glowing, smoking weapon and a re-coloured (or spiked) armour set.</summary>
+        public void ApplyGear(Gear w, Gear a, HeroClass cls)
+        {
+            foreach (var g in gearFx) if (g) Destroy(g);
+            gearFx.Clear();
+
+            if (w.valid && w.W != WMod.Plain)
+            {
+                var col = Gear.WeaponGlow(w.W);
+                var holder = weaponR ? weaponR : handR;
+                if (holder)
+                {
+                    float r = 1f + 0.25f * (int)w.rarity;
+                    var at = weaponR ? Vector3.up * 0.55f * height / 1.8f : Vector3.zero;
+                    var emb = Fx.Embers(holder, at, 0.08f * r, col);
+                    var em = emb.emission; em.rateOverTime = 18 * r;
+                    var main = emb.main; main.startSize = new ParticleSystem.MinMaxCurve(0.03f * r, 0.08f * r);
+                    gearFx.Add(emb.gameObject);
+                    if (w.W == WMod.Flame || w.W == WMod.Blood || w.rarity >= Rarity.Epic)
+                        gearFx.Add(Fx.Flame(holder, at, 0.35f * r, col).gameObject);
+                    var l = new GameObject("WeaponGlow").AddComponent<Light>();
+                    l.transform.SetParent(holder, false);
+                    l.transform.localPosition = at;
+                    l.type = LightType.Point; l.color = col; l.range = 2.5f + r; l.intensity = 0.8f + 0.4f * (int)w.rarity; l.shadows = LightShadows.None;
+                    gearFx.Add(l.gameObject);
+                }
+            }
+
+            // armour: remember the kit's own materials once, then re-skin
+            foreach (var rr in model.GetComponentsInChildren<Renderer>())
+                if (rr.name.StartsWith("armor ") && !armourBase.ContainsKey(rr)) armourBase[rr] = rr.sharedMaterial;
+            string skin = !a.valid ? null : a.A switch
+            {
+                AMod.Gilded => "C_Gold", AMod.Shadow => "C_Shadow", AMod.Warded => "C_Warded", AMod.Bone => "C_Bone", _ => null,
+            };
+            foreach (var kv in armourBase)
+            {
+                if (!kv.Key) continue;
+                string n = kv.Key.name;
+                bool detail = n.Contains("face") || n.Contains("slit") || n.Contains("shade") || n.Contains("mask") || n.Contains("cape") || n.Contains("plume") || n.Contains("crown");
+                kv.Key.sharedMaterial = skin != null && !detail ? Art.Mat(skin) : kv.Value;
+            }
+            if (a.valid && a.A == AMod.Spiked)
+            {
+                foreach (var kv in armourBase)
+                {
+                    if (!kv.Key || !kv.Key.name.Contains("pauldron")) continue;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var sp = CastleView.Prim(PrimitiveType.Capsule, kv.Key.transform, new Vector3(-0.06f + i * 0.06f, 0.09f, 0), new Vector3(0.025f, 0.07f, 0.025f), Art.Mat("C_Rust"));
+                        sp.localRotation = Quaternion.Euler(0, 0, (i - 1) * 25f);
+                        gearFx.Add(sp.gameObject);
+                    }
+                }
+            }
+            if (a.valid && a.rarity == Rarity.Legendary)
+            {
+                var spine = Find(model, "spine_03");
+                if (spine)
+                {
+                    var aura = Fx.Embers(spine, Vector3.zero, 0.25f, Gear.RarityColor(a.rarity));
+                    gearFx.Add(aura.gameObject);
+                }
+            }
+            renderers = model.GetComponentsInChildren<Renderer>();
         }
 
         public void SetVisible(bool v)

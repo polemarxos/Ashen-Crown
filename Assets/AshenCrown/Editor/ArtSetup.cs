@@ -27,6 +27,8 @@ namespace AshenCrown.EditorTools
             Plain("Base_Metal", Color.gray, 0.55f, 0.85f, false);
             Particle("Base_Add", "Legacy Shaders/Particles/Additive", "Particles/Additive", "Mobile/Particles/Additive");
             Particle("Base_Alpha", "Legacy Shaders/Particles/Alpha Blended", "Particles/Alpha Blended", "Mobile/Particles/Alpha Blended");
+            var post = Shader.Find("Hidden/AshenCrown/Post");
+            if (post) Save(Load("Post", post), "Post"); else Debug.LogError("[AshenCrown] post shader not found");
             var unlit = Load("Base_Unlit", Shader.Find("Unlit/Color"));
             Save(unlit, "Base_Unlit");
 
@@ -78,6 +80,8 @@ namespace AshenCrown.EditorTools
             Char("C_Cloth_Rag", "rough_linen", new Color(0.33f, 0.29f, 0.23f), 0f, 1f);
             Char("C_Bone", "castle_wall_slates", new Color(0.78f, 0.74f, 0.64f), 0f, 1f);
             Char("C_Gold", "metal_plate", new Color(1f, 0.75f, 0.35f), 1f, 0.6f);
+            Char("C_Shadow", "metal_plate", new Color(0.16f, 0.15f, 0.18f), 0.8f, 0.7f);
+            Char("C_Warded", "metal_plate", new Color(0.55f, 0.7f, 0.95f), 0.8f, 0.75f);
             Plain("C_Black", new Color(0.01f, 0.01f, 0.012f), 0.1f, 0f, false);
 
             AssetDatabase.SaveAssets();

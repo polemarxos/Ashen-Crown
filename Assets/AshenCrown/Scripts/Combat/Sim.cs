@@ -141,7 +141,8 @@ namespace AshenCrown
             {
                 g.HostRoom(r.index, 2);
                 RespawnDowned();
-                if (r.type == RoomType.Elite) GrantRandomRelics();
+                if (r.type == RoomType.Elite) { GrantRandomRelics(); foreach (var p in g.players) OfferGear(p); }
+                else if (r.type == RoomType.Combat) foreach (var p in g.players) if (Random.value < 0.4f) OfferGear(p);
                 runs.Remove(r.index);
             }
         }
@@ -180,7 +181,7 @@ namespace AshenCrown
             foreach (var p in g.players) if (p.hero) { face = p.hero.Pos - pos; break; }
             float yaw = face.sqrMagnitude > 0.01f ? Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg : 180;
             var e = Enemy.Spawn(id, t, pos, yaw, hp, room);
-            e.stateT = def.boss ? 2.2f : 0.9f;
+            e.stateT = Enemy.SpawnTime(t);
             e.damageMul = DmgScale;
             e.attackCd = Random.Range(0.3f, 1.2f);
             g.enemies[id] = e;
@@ -264,6 +265,13 @@ namespace AshenCrown
                 if (e.hookT <= 0) { e.hookT = 0.5f; HitEnemy(e, e.burnDps * 0.5f, null, true, 0, false); if (!e.Alive) return; }
             }
             if (e.state == 0) { e.stateT -= dt; if (e.stateT <= 0) e.state = 1; return; }
+            if (e.knockVel.sqrMagnitude > 0.05f)
+            {
+                var np = e.transform.position + e.knockVel * dt;
+                bool inRoom = e.room < 0 || g.roomState[e.room] != 1 || c.rooms[e.room].Contains(np, 0.5f);
+                if (c.Walkable(np) && inRoom) e.transform.position = np;
+                e.knockVel = Vector3.MoveTowards(e.knockVel, Vector3.zero, 40f * dt);
+            }
             if (e.stunT > 0) { e.stunT -= dt; e.state = 4; if (e.stunT <= 0) e.state = 1; return; }
             e.slowT -= dt;
 
@@ -439,6 +447,8 @@ namespace AshenCrown
                     HitPlayer(p, dmg, from);
                     if (attacker && attacker.Alive && p.Has(R.ThornedMail) && !p.hero.Dodging)
                         HitEnemy(attacker, dmg * 0.4f * p.Count(R.ThornedMail), p, false, 0, false);
+                    if (attacker && attacker.Alive && p.gear[1].valid && p.gear[1].A == AMod.Spiked && !p.hero.Dodging)
+                        HitEnemy(attacker, dmg * 0.15f, p, false, 0, false);
                 }
         }
 
@@ -648,7 +658,9 @@ namespace AshenCrown
             float big = p.Has(R.BigBang) ? 1.3f : 1f;
             curSlot = slot;
             stunCombo = false;
-            try { Resolve(p, hero, ab, slot, pos, dir, aim, aimDist, big, target); } finally { curSlot = -1; }
+            curFrom = pos;
+            curKnock = ab.fx == Eff.Cone ? 0.6f : ab.fx == Eff.Dash ? 1.2f : 0f;
+            try { Resolve(p, hero, ab, slot, pos, dir, aim, aimDist, big, target); } finally { curSlot = -1; curKnock = 0; }
         }
 
         void Resolve(PlayerInfo p, Hero hero, AbilityDef ab, int slot, Vector3 pos, Vector3 dir, Vector3 aim, float aimDist, float big, int target)
@@ -788,6 +800,7 @@ namespace AshenCrown
         }
 
         int curSlot = -1;
+        Vector3 curFrom; float curKnock;   // knockback for the hits being resolved
         bool stunCombo;
 
         static bool Stacks(R r) => r == R.IronHeart || r == R.Whetstone || r == R.ThornedMail || r == R.LuckyCoin;
@@ -799,6 +812,16 @@ namespace AshenCrown
             g.OnRelic(p, r);
             w.Reset(Msg.Relic).U8(p.pid).U8((byte)r);
             g.Broadcast(w, true);
+        }
+
+        /// <summary>Offer a random weapon or armour piece to a player (they take it with G).</summary>
+        public void OfferGear(PlayerInfo p, GearSlot? slot = null)
+        {
+            var sl = slot ?? (Random.value < 0.5f ? GearSlot.Weapon : GearSlot.Armor);
+            var gr = Gear.Random(sl, g.floor);
+            p.offer[(int)sl] = gr;
+            w.Reset(Msg.GearOffer); gr.Write(w);
+            g.SendTo(p, w, true);
         }
 
         public void GrantRandomRelics()
@@ -817,6 +840,13 @@ namespace AshenCrown
         }
 
         void Blast(Vector3 center, float radius, float damage, PlayerInfo owner, bool fire, float stun)
+        {
+            var pf = curFrom; var pk = curKnock;
+            curFrom = center; curKnock = stun > 0 ? 2.4f : 1.4f;
+            try { BlastHits(center, radius, damage, owner, fire, stun); } finally { curFrom = pf; curKnock = pk; }
+        }
+
+        void BlastHits(Vector3 center, float radius, float damage, PlayerInfo owner, bool fire, float stun)
         {
             foreach (var e in new List<Enemy>(g.enemies.Values))
                 if (e && e.Alive && Hero.Flat(e.transform.position - center).magnitude < radius + e.def.radius) HitEnemy(e, damage, owner, fire, stun);
@@ -843,6 +873,7 @@ namespace AshenCrown
                 if (src != null)
                 {
                     d *= 1f + 0.06f * src.Lv(Up.Might);
+                    d *= 1f + src.GearDamage;
                     if (src.Has(R.GlassCrown)) d *= 1.35f;
                     if (curSlot == 0) d *= 1f + 0.25f * src.Count(R.Whetstone);
                     if (fire && src.Has(R.Kindling)) d *= 1.3f;
@@ -862,6 +893,7 @@ namespace AshenCrown
                     if (fire) { d *= 1.5f; combo ??= "Melt"; }
                 }
                 float critChance = 0.1f + (src != null ? 0.15f * src.Count(R.LuckyCoin) : 0f);
+                if (src != null && src.gear[0].valid && src.gear[0].W == WMod.Ashen) critChance += 0.06f * src.gear[0].Power;
                 crit = Random.value < critChance;
                 if (crit) d *= 1.5f;
             }
@@ -877,6 +909,17 @@ namespace AshenCrown
             if (src != null && scale)
             {
                 if (curSlot == 0 && src.Has(R.VampireFang)) HealPlayer(src, 2 * src.Count(R.VampireFang));
+                var wpn = src.gear[0];
+                if (wpn.valid && curSlot >= 0)
+                {
+                    switch (wpn.W)
+                    {
+                        case WMod.Flame: if (!e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2.5f); e.burnDps = Mathf.Max(e.burnDps, 3f * wpn.Power); } break;
+                        case WMod.Frost: e.slowT = Mathf.Max(e.slowT, 1.5f); break;
+                        case WMod.Storm: if (Random.value < 0.12f * wpn.Power) Thunder(e, src); break;
+                        case WMod.Blood: if (curSlot == 0) HealPlayer(src, Mathf.RoundToInt(1 + wpn.Power)); break;
+                    }
+                }
                 if (curSlot == 0 && src.Has(R.EmberCore) && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 3f); e.burnDps = Mathf.Max(e.burnDps, 6); }
                 if (src.Has(R.FrostSigil)) e.slowT = 2f;
                 if (src.Has(R.HeavyHand)) stun *= 1.5f;
@@ -895,6 +938,13 @@ namespace AshenCrown
                 }
             }
 
+            if (curKnock > 0 && e.hp > 0)
+            {
+                var away = Hero.Flat(e.transform.position - curFrom);
+                if (away.sqrMagnitude < 0.01f) away = Hero.Flat(Random.insideUnitSphere);
+                float resist = e.def.boss ? 0.12f : e.def.id == EnemyType.Brute ? 0.4f : 1f;
+                e.knockVel = away.normalized * curKnock * resist * 7f;
+            }
             if (stun > 0 && e.hp > 0)
             {
                 if (e.def.boss) { if (e.state != 2 && e.state != 7) e.stunT = Mathf.Max(e.stunT, stun * 0.3f); }
@@ -939,6 +989,7 @@ namespace AshenCrown
         void Kill(Enemy e, PlayerInfo src = null)
         {
             if (src != null && src.Has(R.Bloodlust)) HealPlayer(src, 6);
+            if (src != null && src.gear[1].valid && src.gear[1].A == AMod.Bone) HealPlayer(src, 4);
             if (g.me != null) Camp.Gain(Camp.KillSouls(e.def.id), g.me);
             e.Die();
             g.enemies.Remove(e.id);
@@ -974,6 +1025,7 @@ namespace AshenCrown
                         g.Broadcast(w, true);
                         g.HostRoom(room, 3);
                         GrantRandomRelics();
+                        foreach (var op in g.players) OfferGear(op);
                         break;
                     }
                 case RoomType.Stairs:

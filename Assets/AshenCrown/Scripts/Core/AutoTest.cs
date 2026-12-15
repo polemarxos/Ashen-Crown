@@ -96,6 +96,12 @@ namespace AshenCrown
                         _ => new[] { R.WarBanner, R.FrostSigil, R.EmberCore },
                     };
                     foreach (var rel in give) g.sim.GrantRelic(g.me, rel);
+                    // gear visuals per class: weapon element + armour style
+                    var wm = new[] { WMod.Flame, WMod.Frost, WMod.Storm, WMod.Blood }[i];
+                    var am = new[] { AMod.Gilded, AMod.Warded, AMod.Shadow, AMod.Spiked }[i];
+                    g.me.gear[0] = Gear.Weapon(wm, (Rarity)(i % 4));
+                    g.me.gear[1] = Gear.Armour(am, Rarity.Legendary);
+                    g.OnGear(g.me, 0); g.OnGear(g.me, 1);
                     yield return Fight(g, fights[i], ((HeroClass)i).ToString());
                 }
                 var treasure = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Treasure);
@@ -254,6 +260,8 @@ namespace AshenCrown
             g.cam.Follow(me.hero);
         }
 
+        readonly CharacterRig[] lineup = new CharacterRig[4];
+
         IEnumerator ClassLineup(Game g)
         {
             var start = g.castle.rooms[0];
@@ -267,7 +275,8 @@ namespace AshenCrown
                 h.position = center + new Vector3((i - 1.5f) * 1.5f, 0, 0);
                 h.rotation = Quaternion.Euler(0, 180, 0);
                 var rig = CharacterRig.Create(h, def.mat, 1f, def.weaponR, def.weaponL);
-                rig.Loop(def.id == HeroClass.Pyromancer ? "Spell_Simple_Idle_Loop" : "Sword_Idle");
+                rig.Loop(def.idle);
+                lineup[i] = rig;
             }
             var hp = g.me.hero.Pos; g.me.hero.Teleport(start.Center + new Vector3(5, 0, -5));
             g.cam.useShot = true;
@@ -275,6 +284,11 @@ namespace AshenCrown
             g.cam.shotRot = Quaternion.LookRotation(center + Vector3.up * 1.0f - g.cam.shotOverride);
             yield return new WaitForSeconds(1.2f);
             yield return Shot("classes");
+            for (int i = 0; i < 4; i++)
+                lineup[i].ApplyGear(Gear.Weapon(new[] { WMod.Flame, WMod.Frost, WMod.Storm, WMod.Blood }[i], Rarity.Legendary),
+                                    Gear.Armour(new[] { AMod.Gilded, AMod.Warded, AMod.Shadow, AMod.Spiked }[i], Rarity.Epic), ClassDef.All[i].id);
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("classes_gear");
             g.cam.shotOverride = center + new Vector3(-2.25f, 1.3f, -1.6f);
             g.cam.shotRot = Quaternion.LookRotation(center + new Vector3(-2.25f, 1.0f, 0) - g.cam.shotOverride);
             yield return Shot("knight_close");
@@ -325,12 +339,14 @@ namespace AshenCrown
                     nextShot = t + 3.5f; shots++;
                     yield return Shot($"{tag}_fight{shots}");
                 }
+                if (g.offerT > 0 && g.offerSlot >= 0 && shots >= 1) { yield return Shot($"{tag}_gear_offer"); g.TakeOffer(); }
                 if (g.roomState[room.index] == 2 || g.state == GameState.End) break;
                 yield return null;
             }
             hero.autoMove = null;
             Log($"fight {tag} ended after {t:0.0}s, room state {g.roomState[room.index]}, enemies left {g.enemies.Count}");
             yield return Shot($"{tag}_after");
+            if (g.offerT > 0 && g.offerSlot >= 0) g.TakeOffer();
             // clear leftovers so the next test starts clean
             foreach (var e in g.enemies.Values.ToList()) if (e && e.Alive && g.sim != null) g.sim.HitEnemy(e, 99999, null, false, 0, false);
             yield return new WaitForSeconds(1.5f);

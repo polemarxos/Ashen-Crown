@@ -23,6 +23,7 @@ namespace AshenCrown
         public float[] cd = new float[5];
         public float[] cdMax = new float[5];
         float staminaWait, dashT, spinT, spinTick;
+        int swing;
         public Vector3? autoMove;     // autotest pilot
         public void AutoCast(int slot) { if (!down && rollT <= 0) TryCast(slot); }
         Vector3 dashDir, rollDir;
@@ -49,12 +50,12 @@ namespace AshenCrown
         public void RecalcStats()
         {
             float oldMax = maxHp;
-            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart);
+            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0);
             if (info.Has(R.GlassCrown)) m *= 0.8f;
             maxHp = Mathf.Round(m);
             if (oldMax > 0 && local) hp = Mathf.Clamp(hp + (maxHp - oldMax), 1, maxHp);
             maxStamina = 100 + Game.I.staminaBonus + 15 * Lv(Up.Endurance);
-            speedMul = (1f + 0.04f * Lv(Up.Swiftness)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f);
+            speedMul = (1f + 0.04f * Lv(Up.Swiftness)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f) * (info.gear[1].valid && info.gear[1].A == AMod.Shadow ? 1.08f : 1f);
         }
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
@@ -78,6 +79,7 @@ namespace AshenCrown
             h.cc.enabled = h.local;
             h.rig = CharacterRig.Create(go.transform, h.def.mat, 1f, h.def.weaponR, h.def.weaponL);
             if (h.def.id == HeroClass.Pyromancer && h.rig.handR) h.handFlame = Fx.Flame(h.rig.handR, Vector3.zero, 0.3f);
+            if (p.gear[0].valid || p.gear[1].valid) h.rig.ApplyGear(p.gear[0], p.gear[1], p.cls);
             h.yaw = 0;
             for (int i = 0; i < 5; i++) h.cdMax[i] = i == 0 ? h.def.basic.cooldown : h.def.abilities[i - 1].cooldown;
             // a lantern light for everyone so dark corners stay readable
@@ -121,7 +123,7 @@ namespace AshenCrown
                     stamina -= DodgeCost; staminaWait = 0.6f;
                     if (info.Has(R.ShadowCloak)) vanishT = Mathf.Max(vanishT, 1f);
                     yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
-                    rig.Play("Roll", 1.25f, 0.05f);
+                    rig.Play("Roll", 1.25f, 0.05f, true);
                     Sfx.Play("roll", Pos, 0.6f);
                     castLock = 0;
                 }
@@ -186,8 +188,9 @@ namespace AshenCrown
         {
             if (down) return;
             bool caster = def.id == HeroClass.Pyromancer;
-            if (moving) rig.Loop(speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / 4.2f, 0.6f, 1.6f));
-            else rig.Loop(guardT > 0 || Game.I.enemiesNear(Pos, 14f) ? (caster ? "Spell_Simple_Idle_Loop" : "Sword_Idle") : "Idle_Loop");
+            rig.moving = moving;
+            if (moving) rig.Loop(def.id == HeroClass.Knight && guardT > 0 ? "Sprint_Shield_Loop" : speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / 4.2f, 0.6f, 1.6f));
+            else rig.Loop(guardT > 0 && def.id == HeroClass.Knight ? "Idle_Shield_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop");
             rig.SetGhost(vanishT > 0);
         }
 
@@ -239,7 +242,7 @@ namespace AshenCrown
         {
             spinT -= dt;
             spinTick -= dt;
-            if (spinTick <= 0) { spinTick = 0.5f; rig.Play("Sword_Attack", 2.2f, 0.05f); Fx.Slash(Pos, Flat(transform.forward), 4f, 360, new Color(0.6f, 0.9f, 0.6f, 0.5f)); Sfx.Play("swing", Pos, 0.6f); }
+            if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Light_C" : "Sword_Light_D", 2.2f, 0.05f); Fx.Slash(Pos, Flat(transform.forward), 4f, 360, new Color(0.6f, 0.9f, 0.6f, 0.5f)); Sfx.Play("swing", Pos, 0.6f); }
             yaw += 900 * dt;
         }
 
@@ -257,6 +260,17 @@ namespace AshenCrown
         }
 
         public static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
+
+        bool ConeHits(Vector3 pos, Vector3 dir, AbilityDef ab)
+        {
+            foreach (var e in Game.I.enemies.Values)
+            {
+                if (!e || !e.Alive) continue;
+                var to = Flat(e.transform.position - pos);
+                if (to.magnitude < ab.range + e.def.radius && (to.magnitude < 0.6f || Vector3.Angle(dir, to) < ab.radius * 0.5f + 10f)) return true;
+            }
+            return false;
+        }
 
         IEnumerable<Vector3> SplitDirs(Vector3 d)
         {
@@ -282,11 +296,18 @@ namespace AshenCrown
             var ab = Ability(slot);
             float spd = slot == 0 ? Mathf.Clamp(1.1f / Mathf.Max(0.2f, ab.cooldown), 1f, 2.4f) : 1.2f;
             if (!local) { yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
-            if (ab.anim == "Crouch_Idle_Loop") rig.Play("Interact", 1.5f); else rig.Play(ab.anim, spd, 0.06f);
+            string clip = ab.anim;
+            if (ab.anims != null && ab.anims.Length > 0) clip = ab.anims[swing++ % ab.anims.Length];
+            if (clip == "Crouch_Idle_Loop") clip = "Interact";
+            var cl = Art.Clip(clip);
+            // fit the swing into the attack time so a fast weapon swings fast
+            if (slot == 0 && cl) spd = Mathf.Clamp(cl.length * 0.55f / Mathf.Max(0.2f, ab.cooldown), 0.9f, 2.6f);
+            rig.Play(clip, spd, 0.06f, ab.fullBody);
             var col = def.color;
             switch (ab.fx)
             {
                 case Eff.Cone:
+                    if (local && ConeHits(pos, dir, ab)) { Game.I.HitStop(0.045f); Game.I.cam.Shake(0.06f); }
                     Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
                     Sfx.Play("swing", pos, 0.7f);
                     break;
@@ -323,7 +344,7 @@ namespace AshenCrown
                     Fx.Burst(pos + Vector3.up * 0.3f, new Color(1f, 0.8f, 0.5f), ab.radius * 0.6f, 90, 0.8f);
                     Fx.Light(pos + Vector3.up, new Color(1, 0.8f, 0.5f), 14, 5, 0.5f);
                     Sfx.Play("boom", pos, 1f);
-                    if (local) Game.I.cam.Shake(0.35f);
+                    if (local) { Game.I.cam.Shake(0.35f); Game.I.HitStop(0.09f); }
                     break;
                 case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
                     Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
@@ -367,7 +388,7 @@ namespace AshenCrown
 
         void LateUpdate()
         {
-            if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play("Sword_Attack", 2.2f, 0.05f); } }
+            if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Light_C" : "Sword_Light_D", 2.2f, 0.05f); } }
         }
 
         // ------------------------------------------------------------ health (owner)
@@ -379,6 +400,7 @@ namespace AshenCrown
             float mul = 1f;
             if (guardT > 0) mul *= 0.3f;
             if (info.Has(R.StoneSkin)) mul *= 0.88f;
+            if (info.gear[1].valid) mul *= info.gear[1].DamageTaken;
             foreach (var o in Game.I.players)
                 if (o != info && o.Has(R.GuardianAngel) && o.hero && !o.hero.down && Flat(o.hero.Pos - Pos).magnitude < 7f) { mul *= 0.88f; break; }
             if (tauntT > 0) mul *= 0.6f;
@@ -390,6 +412,7 @@ namespace AshenCrown
             Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.5f, 0.05f, 0.03f), 0.8f, 14, 0.4f);
             Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
             Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
+            if (dmg >= 20) Game.I.HitStop(0.06f);
             if (hp <= 0 && info.Has(R.PhoenixFeather) && !phoenixUsed)
             {
                 phoenixUsed = true;
@@ -400,7 +423,8 @@ namespace AshenCrown
                 return;
             }
             if (hp <= 0) GoDown();
-            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Play("Hit_Chest", 1.4f, 0.05f);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 25) rig.Play("Hit_Knockback", 1.3f, 0.05f, true);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Play(Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.4f, 0.05f);
         }
 
         public void Heal(int amount)
@@ -478,7 +502,7 @@ namespace AshenCrown
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             float speed = (transform.position - prev).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
             byte an = k < 0.5f ? a.anim : b.anim;
-            if (an == 2 && anim != 2) rig.Play("Roll", 1.25f, 0.05f);
+            if (an == 2 && anim != 2) rig.Play("Roll", 1.25f, 0.05f, true);
             anim = an;
             if (!down) BaseAnim(an == 1 && speed > 0.3f, speed);
             rig.SetGhost(Vanished);

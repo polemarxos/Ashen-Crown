@@ -38,11 +38,14 @@ namespace AshenCrown
         Combo,            // S->C name, pos
         FxLine,           // S->C kind, from, to (lightning)
         Loadout,          // C->S camp upgrade levels
+        GearOffer,        // S->owner gear found (slot, mod, rarity)
+        Equip,            // C->S take the offered gear in slot
+        GearSet,          // S->C pid now wears gear
     }
 
     public static class Proto
     {
-        public const int Version = 2;
+        public const int Version = 3;
     }
 
     public class Writer

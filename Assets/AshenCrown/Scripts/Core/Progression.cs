@@ -114,6 +114,7 @@ namespace AshenCrown
         {
             float mul = 1f + 0.2f * Level(Up.Fortune);
             if (me != null && me.Has(R.SoulHarvest)) mul += 0.5f;
+            if (me != null && me.gear[1].valid && me.gear[1].A == AMod.Gilded) mul += 0.25f;
             int n = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
             runSouls += n;
             souls += n;

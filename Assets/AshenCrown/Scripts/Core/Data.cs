@@ -33,6 +33,8 @@ namespace AshenCrown
         public float cooldown, damage, range, radius, duration, stun;
         public bool fire;          // counts as fire (ignites oil)
         public string anim = "Sword_Attack";
+        public string[] anims;        // basic attacks cycle through these (different swings, not a combo)
+        public bool fullBody;         // dashes etc. play on the whole body even while moving
         public float lockTime = 0.45f;  // movement slowed while casting
     }
 
@@ -40,6 +42,7 @@ namespace AshenCrown
     {
         public HeroClass id;
         public string name, role, mat, weaponR, weaponL;
+        public string idle = "Sword_Idle";
         public float hp, speed;
         public Color color;
         public AbilityDef basic;
@@ -50,29 +53,29 @@ namespace AshenCrown
             new ClassDef
             {
                 id = HeroClass.Knight, name = "Knight", role = "Tank", mat = "C_Knight",
-                weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 160, speed = 5.2f,
+                weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 160, speed = 5.2f, idle = "Idle_Shield_Loop",
                 color = new Color(0.75f, 0.8f, 0.9f),
-                basic = new AbilityDef { name = "Mace", fx = Eff.Cone, cooldown = 0.75f, damage = 18, range = 2.7f, radius = 100 },
+                basic = new AbilityDef { name = "Mace", fx = Eff.Cone, cooldown = 0.75f, damage = 18, range = 2.7f, radius = 100, anims = new[] { "Sword_Heavy_A", "Sword_Heavy_B", "Sword_Heavy_C" } },
                 abilities = new[]
                 {
-                    new AbilityDef { name = "Shield Bash", desc = "Charge forward, stun what you hit.", fx = Eff.Dash, cooldown = 6, damage = 22, range = 5, radius = 1.6f, stun = 1.4f, anim = "Punch_Cross" },
-                    new AbilityDef { name = "Taunt", desc = "Enemies nearby attack you. Take 40% less damage for 5 s.", fx = Eff.Taunt, cooldown = 14, range = 11, duration = 5, anim = "Spell_Simple_Shoot" },
-                    new AbilityDef { name = "Guard", desc = "Raise your shield: 70% less damage for 3 s.", fx = Eff.Guard, cooldown = 10, duration = 3, anim = "Sword_Idle", lockTime = 0.2f },
-                    new AbilityDef { name = "Judgement", desc = "Slam the ground: huge damage and stun around you.", fx = Eff.Slam, cooldown = 45, damage = 90, radius = 6.5f, stun = 2f, lockTime = 0.8f },
+                    new AbilityDef { name = "Shield Bash", desc = "Charge forward, stun what you hit.", fx = Eff.Dash, cooldown = 6, damage = 22, range = 5, radius = 1.6f, stun = 1.4f, anim = "Shield_Dash", fullBody = true },
+                    new AbilityDef { name = "Taunt", desc = "Enemies nearby attack you. Take 40% less damage for 5 s.", fx = Eff.Taunt, cooldown = 14, range = 11, duration = 5, anim = "Shield_OneShot" },
+                    new AbilityDef { name = "Guard", desc = "Raise your shield: 70% less damage for 3 s.", fx = Eff.Guard, cooldown = 10, duration = 3, anim = "Sword_Block", lockTime = 0.2f },
+                    new AbilityDef { name = "Judgement", desc = "Slam the ground: huge damage and stun around you.", fx = Eff.Slam, cooldown = 45, damage = 90, radius = 6.5f, stun = 2f, anim = "Sword_GroundPound", fullBody = true, lockTime = 0.8f },
                 },
             },
             new ClassDef
             {
                 id = HeroClass.Pyromancer, name = "Pyromancer", role = "Ranged damage", mat = "C_Pyro",
-                weaponR = null, weaponL = null, hp = 100, speed = 5.4f,
+                weaponR = null, weaponL = null, hp = 100, speed = 5.4f, idle = "Spell_Simple_Idle_Loop",
                 color = new Color(1f, 0.45f, 0.15f),
                 basic = new AbilityDef { name = "Firebolt", fx = Eff.Bolt, cooldown = 0.55f, damage = 13, range = 28, radius = 0.5f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.25f },
                 abilities = new[]
                 {
                     new AbilityDef { name = "Fireball", desc = "Exploding fireball.", fx = Eff.Fireball, cooldown = 5, damage = 38, range = 30, radius = 3.2f, fire = true, anim = "Spell_Simple_Shoot" },
-                    new AbilityDef { name = "Burning Ground", desc = "Set the floor on fire for 5 s.", fx = Eff.BurnZone, cooldown = 12, damage = 14, range = 16, radius = 3.2f, duration = 5, fire = true, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Burning Ground", desc = "Set the floor on fire for 5 s.", fx = Eff.BurnZone, cooldown = 12, damage = 14, range = 16, radius = 3.2f, duration = 5, fire = true, anim = "OverhandThrow" },
                     new AbilityDef { name = "Blink", desc = "Teleport where you move, leaving a fire burst.", fx = Eff.Blink, cooldown = 9, damage = 18, range = 7.5f, radius = 3f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.1f },
-                    new AbilityDef { name = "Meteor", desc = "Call down a meteor after 1 s.", fx = Eff.Meteor, cooldown = 50, damage = 160, range = 24, radius = 6, duration = 4, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.7f },
+                    new AbilityDef { name = "Meteor", desc = "Call down a meteor after 1 s.", fx = Eff.Meteor, cooldown = 50, damage = 160, range = 24, radius = 6, duration = 4, fire = true, anim = "Sword_UpperCut", lockTime = 0.7f },
                 },
             },
             new ClassDef
@@ -80,26 +83,26 @@ namespace AshenCrown
                 id = HeroClass.Rogue, name = "Rogue", role = "Melee damage", mat = "C_Rogue",
                 weaponR = "ornate_medieval_dagger", weaponL = "ornate_medieval_dagger", hp = 110, speed = 6.0f,
                 color = new Color(0.55f, 0.85f, 0.45f),
-                basic = new AbilityDef { name = "Daggers", fx = Eff.Cone, cooldown = 0.42f, damage = 11, range = 2.3f, radius = 90, anim = "Punch_Jab", lockTime = 0.25f },
+                basic = new AbilityDef { name = "Daggers", fx = Eff.Cone, cooldown = 0.42f, damage = 11, range = 2.3f, radius = 90, anim = "Punch_Jab", anims = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C", "Sword_Light_D" }, lockTime = 0.25f },
                 abilities = new[]
                 {
-                    new AbilityDef { name = "Shadow Step", desc = "Dash through enemies, cutting them.", fx = Eff.Dash, cooldown = 6, damage = 28, range = 7.5f, radius = 1.6f, anim = "Roll", lockTime = 0.3f },
-                    new AbilityDef { name = "Oil Flask", desc = "Oil slows enemies. Fire makes it explode.", fx = Eff.OilZone, cooldown = 10, damage = 65, range = 14, radius = 3.6f, duration = 8, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Shadow Step", desc = "Dash through enemies, cutting them.", fx = Eff.Dash, cooldown = 6, damage = 28, range = 7.5f, radius = 1.6f, anim = "Sword_Dash", fullBody = true, lockTime = 0.3f },
+                    new AbilityDef { name = "Oil Flask", desc = "Oil slows enemies. Fire makes it explode.", fx = Eff.OilZone, cooldown = 10, damage = 65, range = 14, radius = 3.6f, duration = 8, anim = "OverhandThrow" },
                     new AbilityDef { name = "Vanish", desc = "Enemies lose you for 3 s. Next hit deals double.", fx = Eff.Vanish, cooldown = 16, duration = 3, anim = "Crouch_Idle_Loop", lockTime = 0.2f },
-                    new AbilityDef { name = "Death Blossom", desc = "Spin for 2.5 s cutting everything around you.", fx = Eff.Spin, cooldown = 40, damage = 11, radius = 4, duration = 2.5f, anim = "Sword_Attack", lockTime = 0.2f },
+                    new AbilityDef { name = "Death Blossom", desc = "Spin for 2.5 s cutting everything around you.", fx = Eff.Spin, cooldown = 40, damage = 11, radius = 4, duration = 2.5f, anim = "Sword_Light_Combo", lockTime = 0.2f },
                 },
             },
             new ClassDef
             {
                 id = HeroClass.Warden, name = "Warden", role = "Support", mat = "C_Warden",
-                weaponR = "wooden_axe", weaponL = "Lantern_01", hp = 130, speed = 5.3f,
+                weaponR = "wooden_axe", weaponL = "Lantern_01", hp = 130, speed = 5.3f, idle = "Idle_Lantern_Loop",
                 color = new Color(1f, 0.85f, 0.45f),
-                basic = new AbilityDef { name = "Axe", fx = Eff.Cone, cooldown = 0.7f, damage = 15, range = 2.7f, radius = 100 },
+                basic = new AbilityDef { name = "Axe", fx = Eff.Cone, cooldown = 0.7f, damage = 15, range = 2.7f, radius = 100, anims = new[] { "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C" } },
                 abilities = new[]
                 {
                     new AbilityDef { name = "Mending Light", desc = "Heal allies around you.", fx = Eff.Heal, cooldown = 10, damage = 35, radius = 9, anim = "Spell_Simple_Shoot" },
                     new AbilityDef { name = "Ward", desc = "Allies in the circle take 40% less damage for 6 s.", fx = Eff.Ward, cooldown = 16, radius = 4.5f, duration = 6, anim = "Spell_Simple_Shoot" },
-                    new AbilityDef { name = "Chain Hook", desc = "Pull an enemy to you and stun it.", fx = Eff.Hook, cooldown = 8, damage = 16, range = 14, radius = 1.2f, stun = 1f, anim = "Punch_Cross" },
+                    new AbilityDef { name = "Chain Hook", desc = "Pull an enemy to you and stun it.", fx = Eff.Hook, cooldown = 8, damage = 16, range = 14, radius = 1.2f, stun = 1f, anim = "OverhandThrow" },
                     new AbilityDef { name = "Sanctuary", desc = "Holy ground for 6 s: heals allies, burns enemies.", fx = Eff.Sanctuary, cooldown = 50, damage = 12, radius = 9, duration = 6, anim = "Spell_Simple_Shoot", lockTime = 0.6f },
                 },
             },

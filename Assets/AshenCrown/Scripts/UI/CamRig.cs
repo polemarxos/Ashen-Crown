@@ -21,6 +21,7 @@ namespace AshenCrown
             cam.backgroundColor = new Color(0.012f, 0.01f, 0.01f);
             cam.allowHDR = true; cam.allowMSAA = true;
             gameObject.AddComponent<AudioListener>();
+            gameObject.AddComponent<PostFx>();
             gameObject.tag = "MainCamera";
         }
 

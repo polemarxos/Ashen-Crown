@@ -253,17 +253,24 @@ namespace AshenCrown
             if (clips == null)
             {
                 clips = new Dictionary<string, AnimationClip>();
-                foreach (var c in Resources.LoadAll<AnimationClip>("Art/UAL/UAL1_Standard"))
-                {
-                    string n = c.name;
-                    int bar = n.LastIndexOf('|');
-                    if (bar >= 0) n = n.Substring(bar + 1);
-                    if (!n.StartsWith("__preview")) clips[n] = c;
-                }
+                foreach (var file in new[] { "Art/UAL/UAL1_Standard", "Art/UAL/UAL2" })
+                    foreach (var c in Resources.LoadAll<AnimationClip>(file))
+                    {
+                        string n = c.name;
+                        int bar = n.LastIndexOf('|');
+                        if (bar >= 0) n = n.Substring(bar + 1);
+                        if (!n.StartsWith("__preview") && !clips.ContainsKey(n)) clips[n] = c;
+                    }
                 Debug.Log("[Art] clips: " + string.Join(",", clips.Keys));
             }
             clips.TryGetValue(name, out var clip);
             return clip;
+        }
+
+        public static bool HasClip(string name)
+        {
+            Clip("Idle_Loop");
+            return clips.ContainsKey(name);
         }
     }
 }

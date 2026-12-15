@@ -26,6 +26,7 @@ namespace AshenCrown
         public float attackRadius;
         public int phase, summons;
         public float damageMul = 1f;
+        public Vector3 knockVel;
 
         // client interpolation
         struct Snap { public float t; public Vector3 pos; public float yaw; }
@@ -33,6 +34,12 @@ namespace AshenCrown
         float riseT, deadT;
         Transform modelRoot;
         ParticleSystem handGlow;
+
+        public static float SpawnTime(EnemyType t)
+        {
+            if (t == EnemyType.Ghoul || t == EnemyType.Hollow) { var c = Art.Clip("Zombie_Spawn"); return c ? c.length / 1.2f * 0.85f : 0.9f; }
+            return t == EnemyType.AshenKing ? 2.2f : 0.9f;
+        }
 
         public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room)
         {
@@ -63,6 +70,13 @@ namespace AshenCrown
             }
             Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.25f, 0.22f, 0.2f), 1.2f * def.scale, 40, 1.0f, 0.4f);
             Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.6f), 1f);
+            // the undead claw their way out of the floor
+            if (type == EnemyType.Ghoul || type == EnemyType.Hollow)
+            {
+                e.rig.Play("Zombie_Spawn", 1.2f, 0.02f, true);
+                e.riseT = 1f; e.modelRoot.localPosition = Vector3.zero;   // the clip climbs out of the floor itself
+            }
+            else if (def.boss) e.rig.Play("MonsterTransformation", 1f, 0.05f, true);
             Sfx.Play("boom", pos, 0.25f);
             return e;
         }
@@ -94,19 +108,22 @@ namespace AshenCrown
         {
             float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
             lastPos = transform.position;
-            if (state == 7) { rig.Loop("Sprint_Loop", 1.3f); return; }
+            rig.moving = state == 1 && speed > 0.2f;
+            if (state == 7) { rig.Loop(def.boss ? "Sprint_Shield_Loop" : "Sprint_Loop", 1.3f); return; }
             if (state == 1 && speed > 0.2f)
             {
                 switch (def.id)
                 {
-                    case EnemyType.Ghoul: rig.Loop("Crouch_Fwd_Loop", Mathf.Clamp(speed / 2.2f, 0.6f, 2.2f)); break;
-                    case EnemyType.Brute: case EnemyType.Cultist: rig.Loop("Walk_Loop", Mathf.Clamp(speed / (1.4f * def.scale), 0.5f, 2f)); break;
-                    case EnemyType.AshenKing: rig.Loop(speed > 5 ? "Jog_Fwd_Loop" : "Walk_Formal_Loop", Mathf.Clamp(speed / (1.5f * def.scale), 0.5f, 2f)); break;
-                    default: rig.Loop(speed > 2.6f ? "Jog_Fwd_Loop" : "Walk_Loop", Mathf.Clamp(speed / (speed > 2.6f ? 3.6f : 1.4f), 0.5f, 1.8f)); break;
+                    case EnemyType.Ghoul: rig.Loop("Zombie_Run_Fwd_Loop", Mathf.Clamp(speed / 3.6f, 0.6f, 2f)); break;
+                    case EnemyType.Hollow: rig.Loop("Zombie_Walk_Fwd_Loop", Mathf.Clamp(speed / 1.6f, 0.6f, 2.2f)); break;
+                    case EnemyType.Cultist: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / 1.4f, 0.5f, 2f)); break;
+                    case EnemyType.Brute: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / (1.4f * def.scale), 0.5f, 2f)); break;
+                    case EnemyType.AshenKing: rig.Loop(speed > 5 ? "Sprint_Shield_Loop" : "Walk_Formal_Loop", Mathf.Clamp(speed / (1.5f * def.scale), 0.5f, 2f)); break;
+                    default: rig.Loop("Walk_Loop", 1f); break;
                 }
             }
-            else if (state == 4) rig.Loop("Crouch_Idle_Loop");
-            else rig.Loop(def.id == EnemyType.Ghoul ? "Crouch_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : "Sword_Idle");
+            else if (state == 4) rig.Loop(def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop");
+            else rig.Loop(def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle");
         }
 
         // ------------------------------------------------------------ client snapshots
@@ -115,7 +132,7 @@ namespace AshenCrown
         {
             if (Game.I.IsHost) return;
             if (state == 5) return;
-            if (st == 4 && state != 4) rig.Play("Hit_Head", 1f);
+            if (st == 4 && state != 4) rig.Play("Hit_Head", 1f, 0.05f, true);
             state = st;
             hp = hpFrac * maxHp;
             snaps.Add(new Snap { t = Time.time, pos = pos, yaw = yaw });
@@ -152,7 +169,13 @@ namespace AshenCrown
             {
                 case 0: // melee
                     {
-                        string clip = def.id == EnemyType.Ghoul ? "Punch_Cross" : "Sword_Attack";
+                        string clip = def.id switch
+                        {
+                            EnemyType.Ghoul => Random.value < 0.5f ? "Zombie_Scratch" : "Zombie_Bite",
+                            EnemyType.Hollow => Random.value < 0.5f ? "Sword_Regular_A" : "Sword_Regular_B",
+                            EnemyType.AshenKing => Random.value < 0.5f ? "Sword_Heavy_A" : "Sword_Heavy_B",
+                            _ => "Sword_Attack",
+                        };
                         var c = Art.Clip(clip);
                         float hitAt = (c ? c.length : 1f) * 0.42f;
                         rig.Play(clip, Mathf.Clamp(hitAt / Mathf.Max(0.1f, windup), 0.3f, 2.5f), 0.08f);
@@ -175,8 +198,8 @@ namespace AshenCrown
                     }
                 case 2: // slam around a point
                     {
-                        var c = Art.Clip("Sword_Attack");
-                        rig.Play("Sword_Attack", Mathf.Clamp((c ? c.length : 1f) * 0.42f / Mathf.Max(0.1f, windup), 0.25f, 2f), 0.1f);
+                        var c = Art.Clip("Sword_GroundPound");
+                        rig.Play("Sword_GroundPound", Mathf.Clamp((c ? c.length : 1f) * 0.5f / Mathf.Max(0.1f, windup), 0.25f, 2f), 0.1f, true);
                         Fx.Telegraph(aim, radius, windup, red);
                         Pending(windup, () =>
                         {
@@ -201,11 +224,11 @@ namespace AshenCrown
                         break;
                     }
                 case 4: // charge
-                    rig.Play("Sprint_Loop", 1.4f, 0.1f);
+                    rig.Play("Sword_Dash", 0.7f, 0.1f, true);
                     Fx.Telegraph(aim, radius, windup, red);
                     break;
                 case 5: // summon
-                    rig.Play("Spell_Simple_Shoot", 0.5f, 0.1f);
+                    rig.Play("MonsterTransformation", 1.2f, 0.1f, true);
                     Sfx.Play("roar", transform.position, 0.8f, 0.5f);
                     break;
             }
@@ -227,7 +250,12 @@ namespace AshenCrown
             Fx.Num(transform.position + Vector3.up * (rig.height + 0.3f), amount.ToString(), col, crit ? 1.3f : 1f);
             rig.Flash();
             hpShowT = 4f;
-            Sfx.Play("hit", transform.position, 0.55f);
+            Sfx.Play((flags & 2) != 0 ? "fire" : "hit", transform.position, 0.55f);
+            // sparks where the blow lands, and a flinch when not mid-attack
+            var at = transform.position + Vector3.up * rig.height * 0.6f;
+            Fx.Burst(at, (flags & 2) != 0 ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.85f, 0.6f), 0.5f + amount * 0.01f, 10 + Mathf.Min(20, amount / 2), 0.3f);
+            if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
+                rig.Play(amount >= 35 ? "Hit_Knockback" : Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.5f, 0.04f, amount >= 35);
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
         }
 

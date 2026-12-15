@@ -140,6 +140,17 @@ namespace AshenCrown
                 case Msg.Loadout:
                     ReadUps(r, p);
                     break;
+                case Msg.Equip:
+                    {
+                        int slot = r.U8() & 1;
+                        if (!p.offer[slot].valid) break;
+                        p.gear[slot] = p.offer[slot];
+                        p.offer[slot] = default;
+                        var gw = new Writer(); gw.Reset(Msg.GearSet).U8(p.pid); p.gear[slot].Write(gw);
+                        Broadcast(gw, true);
+                        OnGear(p, slot);
+                        break;
+                    }
                 case Msg.Leave:
                     if (!p.local) Drop(p);
                     break;
@@ -301,6 +312,18 @@ namespace AshenCrown
                     RecordRun();
                     Sfx.Ui(won ? "chime" : "death");
                     break;
+                case Msg.GearOffer:
+                    {
+                        var gr = Gear.Read(r);
+                        if (me != null) { me.offer[(int)gr.slot] = gr; offerSlot = (int)gr.slot; offerT = 15f; Sfx.Ui("chime"); }
+                        break;
+                    }
+                case Msg.GearSet:
+                    {
+                        var p = Player(r.U8()); var gr = Gear.Read(r);
+                        if (p != null) { p.gear[(int)gr.slot] = gr; p.offer[(int)gr.slot] = default; OnGear(p, (int)gr.slot); }
+                        break;
+                    }
                 case Msg.Relic:
                     {
                         var p = Player(r.U8()); var rel = (R)r.U8();
@@ -434,6 +457,28 @@ namespace AshenCrown
         {
             Fx.Num(at + Vector3.up * 2.6f, name.ToUpperInvariant() + "!", new Color(1f, 0.78f, 0.25f), 1.5f);
             Sfx.Play("chime", at, 0.5f);
+        }
+
+        public int offerSlot = -1;
+        public float offerT;
+
+        public void TakeOffer()
+        {
+            if (me == null || offerSlot < 0 || !me.offer[offerSlot].valid) return;
+            Send(w.Reset(Msg.Equip).U8(offerSlot), true);
+            offerT = 0;
+        }
+
+        public void OnGear(PlayerInfo p, int slot)
+        {
+            if (p.hero) { p.hero.rig.ApplyGear(p.gear[0], p.gear[1], p.cls); p.hero.RecalcStats(); }
+            if (p.local)
+            {
+                var gr = p.gear[slot];
+                Notice($"Equipped {gr.Name(p.cls)}", 3f);
+                Sfx.Ui("heal");
+                if (offerSlot == slot) offerSlot = -1;
+            }
         }
 
         public void OnRelic(PlayerInfo p, R r)
