@@ -327,7 +327,12 @@ namespace AshenCrown
             mb.Box(c + new Vector3(-2.85f, 0, -2.35f), c + new Vector3(-2.35f, 0.9f, 2.35f));
             mb.Box(c + new Vector3(2.35f, 0, -2.35f), c + new Vector3(2.85f, 0.9f, 2.35f));
             MeshB.Make("StairWall", mb.ToMesh("stairwall"), Art.Mat("T_castle_brick_07"), transform);
-            Collider(c + new Vector3(0, 0.45f, 0), new Vector3(5.7f, 0.9f, 5.7f));
+            // low wall: blocks walking, but cameras and bolts pass over it (Ignore Raycast layer)
+            var low = new GameObject("StairCol");
+            low.layer = 2;
+            low.transform.SetParent(transform, false);
+            low.transform.position = c + new Vector3(0, 0.45f, 0);
+            low.AddComponent<BoxCollider>().size = new Vector3(5.7f, 0.9f, 5.7f);
             var hole = Prim(PrimitiveType.Cube, t, new Vector3(0, 0.02f, 0), new Vector3(4.7f, 0.04f, 4.7f), Art.Color(new Color(0.005f, 0.005f, 0.008f), 0f));
             var rune = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.06f, 0), new Vector3(3.2f, 0.005f, 3.2f), Art.Glow(new Color(0.9f, 0.35f, 0.1f), 2.5f));
             var l = PointLight(t, new Vector3(0, 1.2f, 0), new Color(1f, 0.45f, 0.15f), 9, 2f);
