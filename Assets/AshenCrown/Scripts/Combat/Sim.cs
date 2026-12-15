@@ -17,7 +17,10 @@ namespace AshenCrown
         readonly List<(float t, Action a)> timers = new List<(float, Action)>();
         float now;
 
-        class RoomRun { public List<List<EnemyType>> waves = new List<List<EnemyType>>(); public int wave; public float nextT; }
+        class RoomRun { public List<List<EnemyType>> waves = new List<List<EnemyType>>(); public int wave; public float nextT, arenaEnd; }
+        public const float ArenaTime = 40f;
+        public static readonly int[] MerchantCost = { 20, 50, 35 };   // heal, relic, gear
+        bool cursed;                                                    // altar: enemies hit harder this floor
         readonly Dictionary<int, RoomRun> runs = new Dictionary<int, RoomRun>();
 
         class HostProj
@@ -34,7 +37,7 @@ namespace AshenCrown
 
         int N => Mathf.Max(1, g.players.Count);
         float HpScale(bool boss) => (1f + 0.3f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1));
-        float DmgScale => 1f + 0.15f * g.floor;
+        float DmgScale => (1f + 0.12f * g.floor) * (cursed ? 1.25f : 1f);
 
         void After(float delay, Action a) => timers.Add((now + delay, a));
 
@@ -62,12 +65,66 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ rooms and waves
 
+        float hazardT = 3f;
+
+        /// <summary>Area hazards while a fight is on.</summary>
+        void AreaHazards(float dt)
+        {
+            float every = Hazards.Interval(c.area);
+            if (every <= 0) return;
+            int active = -1;
+            for (int i = 0; i < c.rooms.Count; i++) if (g.roomState[i] == 1) active = i;
+            if (active < 0) return;
+            hazardT -= dt;
+            if (hazardT > 0) return;
+            hazardT = every * Random.Range(0.8f, 1.2f);
+            var r = c.rooms[active];
+            if (c.area == Area.Catacombs)
+            {
+                var plates = c.spikes.FindAll(p => r.Contains(p, 0.5f));
+                for (int k = 0; k < 2 && plates.Count > 0; k++)
+                {
+                    int i = Random.Range(0, plates.Count);
+                    Hazard(HazardKind.Spikes, plates[i]); plates.RemoveAt(i);
+                }
+                return;
+            }
+            var kind = c.area == Area.Courtyard ? HazardKind.SiegeStrike : HazardKind.Icicle;
+            int n = kind == HazardKind.Icicle ? 1 + N / 2 : 1;
+            for (int k = 0; k < n; k++)
+            {
+                var heroes = g.players.FindAll(p => p.hero && !p.hero.down && r.Contains(p.hero.Pos, 0f));
+                if (heroes.Count == 0) return;
+                var at = heroes[Random.Range(0, heroes.Count)].hero.Pos + new Vector3(Random.Range(-2f, 2f), 0, Random.Range(-2f, 2f));
+                if (!c.Walkable(at)) continue;
+                Hazard(kind, at);
+            }
+        }
+
+        void Hazard(HazardKind kind, Vector3 pos)
+        {
+            pos.y = 0;
+            Hazards.Show(kind, pos);
+            w.Reset(Msg.Hazard).U8((byte)kind).V2(pos);
+            g.Broadcast(w, true);
+            float rad = Hazards.Radius(kind);
+            int dmg = Mathf.RoundToInt(Hazards.Damage(kind) * DmgScale);
+            After(Hazards.Windup(kind), () =>
+            {
+                if (g.state != GameState.Play) return;
+                HeroesInCircle(pos, rad, dmg, pos, null, Hazards.Effect(kind));
+                foreach (var e in new List<Enemy>(g.enemies.Values))
+                        if (e && e.Alive && !e.def.boss && Hero.Flat(e.transform.position - pos).magnitude < rad + e.def.radius) HitEnemy(e, dmg * 1.5f, null, false, 0, false);
+            });
+        }
+
         void Rooms(float dt)
         {
+            AreaHazards(dt);
             for (int i = 0; i < c.rooms.Count; i++)
             {
                 var r = c.rooms[i];
-                if (!r.Fight) continue;
+                if (!r.Gated) continue;
                 byte st = g.roomState[i];
                 if (st == 0)
                 {
@@ -83,15 +140,29 @@ namespace AshenCrown
             g.HostRoom(r.index, 1);
             var run = new RoomRun { nextT = now + 0.8f };
             int f = g.floor, extra = N - 1;
+            var bio = c.biome;
+            var ae = bio.enemies;   // [0],[1] regulars, [2] ranged or third, [3] heavy
             EnemyType Pick(bool late)
             {
                 float roll = Random.value;
-                if (f == 0) return roll < 0.5f ? EnemyType.Hollow : roll < 0.82f ? EnemyType.Ghoul : EnemyType.Cultist;
-                if (f == 1) return roll < 0.38f ? EnemyType.Hollow : roll < 0.66f ? EnemyType.Ghoul : roll < (late ? 0.9f : 0.97f) ? EnemyType.Cultist : EnemyType.Brute;
-                return roll < 0.3f ? EnemyType.Hollow : roll < 0.58f ? EnemyType.Ghoul : roll < 0.85f ? EnemyType.Cultist : EnemyType.Brute;
+                if (f == 0) return roll < 0.5f ? ae[0] : roll < 0.82f ? ae[1] : ae[2];
+                return roll < 0.36f ? ae[0] : roll < 0.64f ? ae[1] : roll < (late ? 0.88f : 0.95f) ? ae[2] : ae[3];
             }
             switch (r.type)
             {
+                case RoomType.Ambush:
+                    {
+                        g.HostNotice("Ambush!");
+                        var a = new List<EnemyType>(); for (int k = 0; k < 4 + f + extra; k++) a.Add(Pick(true));
+                        var b = new List<EnemyType>(); for (int k = 0; k < 3 + f + extra; k++) b.Add(Pick(true));
+                        run.waves.Add(a); run.waves.Add(b);
+                        run.nextT = now + 0.3f;
+                        break;
+                    }
+                case RoomType.Arena:
+                    run.arenaEnd = now + ArenaTime;
+                    g.HostNotice($"Survive for {ArenaTime:0} seconds!");
+                    break;
                 case RoomType.Combat:
                     {
                         int waves = f == 0 ? 2 : 3;
@@ -106,17 +177,17 @@ namespace AshenCrown
                     }
                 case RoomType.Elite:
                     {
-                        var a = new List<EnemyType> { EnemyType.Brute, EnemyType.Hollow, EnemyType.Hollow };
-                        if (N > 2) a.Add(EnemyType.Brute);
-                        for (int k = 0; k < extra; k++) a.Add(EnemyType.Ghoul);
-                        var b = new List<EnemyType> { EnemyType.Cultist, EnemyType.Cultist, EnemyType.Ghoul, EnemyType.Ghoul };
-                        if (f >= 1) b.Add(EnemyType.Brute);
-                        for (int k = 0; k < extra; k++) b.Add(EnemyType.Hollow);
+                        var a = new List<EnemyType> { ae[3], ae[0], ae[0] };
+                        if (N > 2) a.Add(ae[3]);
+                        for (int k = 0; k < extra; k++) a.Add(ae[1]);
+                        var b = new List<EnemyType> { ae[2], ae[2], ae[1], ae[1] };
+                        if (f >= 1) b.Add(ae[3]);
+                        for (int k = 0; k < extra; k++) b.Add(ae[0]);
                         run.waves.Add(a); run.waves.Add(b);
                         break;
                     }
                 case RoomType.Boss:
-                    run.waves.Add(new List<EnemyType> { EnemyType.AshenKing });
+                    run.waves.Add(new List<EnemyType> { bio.boss });
                     run.nextT = now + 2.5f;
                     break;
             }
@@ -128,11 +199,34 @@ namespace AshenCrown
             if (!runs.TryGetValue(r.index, out var run)) return;
             int alive = 0;
             foreach (var e in g.enemies.Values) if (e && e.Alive && e.room == r.index) alive++;
+            if (r.type == RoomType.Arena)
+            {
+                if (now < run.arenaEnd)
+                {
+                    // a steady stream of enemies until the time runs out
+                    if (now >= run.nextT && alive < 5 + 2 * N)
+                    {
+                        var ae = c.biome.enemies;
+                        int n = 2 + N / 2;
+                        for (int k = 0; k < n; k++) { float roll = Random.value; SpawnEnemy(roll < 0.4f ? ae[0] : roll < 0.75f ? ae[1] : roll < 0.93f ? ae[2] : ae[3], SpawnPoint(r, false), r.index); }
+                        run.nextT = now + 4.5f;
+                    }
+                    return;
+                }
+                foreach (var e in new List<Enemy>(g.enemies.Values)) if (e && e.Alive && e.room == r.index) Kill(e);
+                g.HostRoom(r.index, 2);
+                g.HostNotice("You survived the arena!");
+                RespawnDowned();
+                GrantRandomRelics();
+                foreach (var p in g.players) OfferGear(p);
+                runs.Remove(r.index);
+                return;
+            }
             if (run.wave < run.waves.Count)
             {
                 if (now >= run.nextT && (alive <= 1 || run.wave == 0))
                 {
-                    foreach (var t in run.waves[run.wave]) SpawnEnemy(t, SpawnPoint(r, t == EnemyType.AshenKing), r.index);
+                    foreach (var t in run.waves[run.wave]) SpawnEnemy(t, SpawnPoint(r, EnemyDef.Get(t).boss), r.index);
                     run.wave++;
                     run.nextT = now + 2f;
                 }
@@ -141,7 +235,13 @@ namespace AshenCrown
             {
                 g.HostRoom(r.index, 2);
                 RespawnDowned();
-                if (r.type == RoomType.Elite) { GrantRandomRelics(); foreach (var p in g.players) OfferGear(p); }
+                if (r.type == RoomType.Elite || r.type == RoomType.Boss) { GrantRandomRelics(); foreach (var p in g.players) OfferGear(p); }
+                else if (r.type == RoomType.Ambush)
+                {
+                    GrantRandomRelics();
+                    foreach (var p in g.players) if (Random.value < 0.6f) OfferGear(p);
+                    After(0.6f, () => g.HostRoom(r.index, 3));   // the bait chest opens
+                }
                 else if (r.type == RoomType.Combat) foreach (var p in g.players) if (Random.value < 0.4f) OfferGear(p);
                 runs.Remove(r.index);
             }
@@ -393,15 +493,9 @@ namespace AshenCrown
             e.state = 2;
             e.stateT = def.windup;
             e.attackDir = dir;
-            switch (def.id)
-            {
-                case EnemyType.Cultist:
-                    e.attackKind = 1; e.attackAim = target.Pos; e.attackRadius = 0.3f; break;
-                case EnemyType.Brute:
-                    e.attackKind = 2; e.attackAim = pos + dir * 1.9f * def.scale * 0.8f; e.attackRadius = 3.1f; break;
-                default:
-                    e.attackKind = 0; e.attackAim = pos + dir * def.range * 0.55f; e.attackRadius = def.range * 0.6f; break;
-            }
+            if (def.ranged) { e.attackKind = 1; e.attackAim = target.Pos; e.attackRadius = 0.3f; }
+            else if (def.scale >= 1.4f) { e.attackKind = 2; e.attackAim = pos + dir * 1.9f * def.scale * 0.8f; e.attackRadius = 3.1f; }
+            else { e.attackKind = 0; e.attackAim = pos + dir * def.range * 0.55f; e.attackRadius = def.range * 0.6f; }
             Announce(e, e.attackKind, e.attackAim, e.stateT, e.attackRadius);
         }
 
@@ -436,15 +530,28 @@ namespace AshenCrown
                 case 4:
                     e.state = 7; e.hookT = 0;
                     break;
+                case 6:
+                    {
+                        var from = e.transform.position + Vector3.up * 1.4f * def.scale;
+                        var d0 = Hero.Flat(e.attackAim - from).normalized;
+                        int n = e.phase > 0 ? 7 : 5;
+                        for (int k = 0; k < n; k++)
+                        {
+                            var d = Quaternion.Euler(0, (k - (n - 1) / 2f) * 12f, 0) * d0;
+                            projs.Add(new HostProj { pos = from + d * 0.8f, dir = d, speed = 14f, left = 22f, radius = 0.35f, damage = Mathf.RoundToInt(16 * e.damageMul), fromEnemy = e });
+                        }
+                        break;
+                    }
             }
         }
 
-        void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from, Enemy attacker = null)
+        void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from, Enemy attacker = null, HitFx fx = HitFx.None)
         {
+            if (attacker && fx == HitFx.None) fx = attacker.def.effect;
             foreach (var p in g.players)
                 if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f)
                 {
-                    HitPlayer(p, dmg, from);
+                    HitPlayer(p, dmg, from, fx);
                     if (attacker && attacker.Alive && p.Has(R.ThornedMail) && !p.hero.Dodging)
                         HitEnemy(attacker, dmg * 0.4f * p.Count(R.ThornedMail), p, false, 0, false);
                     if (attacker && attacker.Alive && p.gear[1].valid && p.gear[1].A == AMod.Spiked && !p.hero.Dodging)
@@ -452,9 +559,9 @@ namespace AshenCrown
                 }
         }
 
-        void HitPlayer(PlayerInfo p, int amount, Vector3 from)
+        void HitPlayer(PlayerInfo p, int amount, Vector3 from, HitFx fx = HitFx.None)
         {
-            w.Reset(Msg.HitPlayer).U8(p.pid).U16(amount).V2(from);
+            w.Reset(Msg.HitPlayer).U8(p.pid).U16(amount).V2(from).U8((byte)fx);
             g.SendTo(p, w, true);
         }
 
@@ -462,19 +569,22 @@ namespace AshenCrown
 
         void BossThink(Enemy e, Hero target, float d)
         {
+            var def = e.def;
             float hpFrac = e.hp / e.maxHp;
-            if (e.phase == 0 && hpFrac < 0.5f) { e.phase = 1; g.HostNotice("The Ashen King burns brighter!"); }
-            if ((e.summons == 0 && hpFrac < 0.7f) || (e.summons == 1 && hpFrac < 0.35f))
+            if (e.phase == 0 && hpFrac < 0.5f) { e.phase = 1; g.HostNotice(def.name + " grows furious!"); }
+            if (def.summons != null && def.summons.Length > 0 && ((e.summons == 0 && hpFrac < 0.7f) || (e.summons == 1 && hpFrac < 0.35f)))
             {
                 e.summons++;
                 e.state = 3; e.stateT = 1.6f;
                 e.attackDir = Hero.Flat(target.Pos - e.transform.position).normalized;
                 Announce(e, 5, e.transform.position, 1.2f, 0);
                 var r = c.rooms[e.room];
+                var kinds = def.summons;
                 After(1.0f, () =>
                 {
-                    int n = 2 + N;
-                    for (int i = 0; i < n; i++) SpawnEnemy(i == 0 ? EnemyType.Cultist : (i % 2 == 0 ? EnemyType.Ghoul : EnemyType.Hollow), SpawnPoint(r, false), e.room);
+                    if (!e || !e.Alive) return;
+                    int n = kinds.Length + N - 1;
+                    for (int i = 0; i < n; i++) SpawnEnemy(kinds[i % kinds.Length], SpawnPoint(r, false), e.room);
                 });
                 return;
             }
@@ -483,12 +593,12 @@ namespace AshenCrown
             var pos = e.transform.position;
             e.attackDir = Hero.Flat(target.Pos - pos).normalized;
             float roll = Random.value;
-            if (d < 5f)
+            if (d < 5f && !def.ranged)
             {
                 e.state = 2;
-                if (roll < 0.6f)
+                if (!def.slam || roll < 0.6f)
                 {
-                    e.attackKind = 0; e.attackAim = pos + e.attackDir * 2.6f; e.attackRadius = 3.2f; e.stateT = 0.85f * wmul;
+                    e.attackKind = 0; e.attackAim = pos + e.attackDir * 2.6f * def.scale / 2.1f; e.attackRadius = 3.2f * Mathf.Max(0.85f, def.scale / 2.1f); e.stateT = def.windup * wmul;
                 }
                 else
                 {
@@ -497,29 +607,64 @@ namespace AshenCrown
                 e.transform.rotation = Quaternion.LookRotation(e.attackDir);
                 Announce(e, e.attackKind, e.attackAim, e.stateT, e.attackRadius);
                 e.attackCd = Random.Range(0.6f, 1.2f);
+                return;
             }
-            else if (roll < 0.45f)
+            // ranged options: rain on every hero, a charge, a fan of bolts, a single bolt
+            var opts = new List<int>();
+            if (def.rain) opts.Add(3);
+            if (def.charge && !def.ranged) opts.Add(4);
+            if (def.volley) opts.Add(6);
+            if (def.ranged) { opts.Add(1); if (d < 5f && def.slam) opts.Add(2); }
+            if (opts.Count == 0 || (!def.ranged && roll < 0.2f)) return;   // walk closer
+            int pick = opts[Random.Range(0, opts.Count)];
+            switch (pick)
             {
-                // ember rain on every hero
-                e.state = 3; e.stateT = 1.8f * wmul;
-                float windup = 1.3f * wmul;
-                foreach (var p in g.players)
-                {
-                    if (!p.hero || p.hero.down) continue;
-                    var at = p.hero.Pos;
-                    Announce(e, 3, at, windup, 2.6f);
-                    int dmg = Mathf.RoundToInt(22 * e.damageMul);
-                    After(windup, () => HeroesInCircle(at, 2.6f, dmg, at));
-                }
-                e.attackCd = Random.Range(2.5f, 3.5f);
-            }
-            else if (roll < 0.75f)
-            {
-                e.state = 2; e.attackKind = 4; e.stateT = 0.7f * wmul;
-                e.attackAim = target.Pos; e.attackRadius = 1.6f;
-                e.transform.rotation = Quaternion.LookRotation(e.attackDir);
-                Announce(e, 4, e.attackAim, e.stateT, e.attackRadius);
-                e.attackCd = Random.Range(2f, 3f);
+                case 3:
+                    {
+                        e.state = 3; e.stateT = 1.8f * wmul;
+                        float windup = 1.3f * wmul;
+                        foreach (var p in g.players)
+                        {
+                            if (!p.hero || p.hero.down) continue;
+                            var at = p.hero.Pos;
+                            Announce(e, 3, at, windup, 2.6f);
+                            int dmg = Mathf.RoundToInt(22 * e.damageMul);
+                            var fx = def.rainFx; var zone = def.rainZone;
+                            After(windup, () =>
+                            {
+                                HeroesInCircle(at, 2.6f, dmg, at, null, fx);
+                                if (zone.HasValue && e && e.Alive) AddZone(zone.Value, at, 2.2f, 6f, 255);
+                            });
+                        }
+                        e.attackCd = Random.Range(2.5f, 3.5f);
+                        break;
+                    }
+                case 4:
+                    e.state = 2; e.attackKind = 4; e.stateT = 0.7f * wmul;
+                    e.attackAim = target.Pos; e.attackRadius = 1.6f;
+                    e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+                    Announce(e, 4, e.attackAim, e.stateT, e.attackRadius);
+                    e.attackCd = Random.Range(2f, 3f);
+                    break;
+                case 6:
+                    e.state = 2; e.attackKind = 6; e.stateT = 0.9f * wmul;
+                    e.attackAim = target.Pos; e.attackRadius = 0.35f;
+                    e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+                    Announce(e, 6, e.attackAim, e.stateT, e.attackRadius);
+                    e.attackCd = Random.Range(2f, 3f);
+                    break;
+                case 2:
+                    e.state = 2; e.attackKind = 2; e.attackAim = pos; e.attackRadius = 5.5f; e.stateT = 1.2f * wmul;
+                    Announce(e, 2, e.attackAim, e.stateT, e.attackRadius);
+                    e.attackCd = Random.Range(1f, 1.8f);
+                    break;
+                default:
+                    e.state = 2; e.attackKind = 1; e.stateT = def.windup * wmul;
+                    e.attackAim = target.Pos; e.attackRadius = 0.35f;
+                    e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+                    Announce(e, 1, e.attackAim, e.stateT, e.attackRadius);
+                    e.attackCd = Random.Range(0.8f, 1.4f);
+                    break;
             }
         }
 
@@ -544,7 +689,7 @@ namespace AshenCrown
                 {
                     foreach (var pl in g.players)
                         if (pl.hero && !pl.hero.down && Hero.Flat(pl.hero.Pos - p.pos).magnitude < 0.45f + p.radius)
-                        { HitPlayer(pl, (int)p.damage, p.pos); end = true; break; }
+                        { HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); end = true; break; }
                 }
                 else if (!end)
                 {
@@ -595,6 +740,21 @@ namespace AshenCrown
                         foreach (var p in g.players)
                             if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - z.pos).magnitude < z.radius) HealPlayer(p, 8);
                         break;
+                    case ZoneKind.Poison:
+                    case ZoneKind.Lava:
+                    case ZoneKind.Bog:
+                        {
+                            z.tick = 0.5f;
+                            var fx = z.kind == ZoneKind.Lava ? HitFx.Burn : z.kind == ZoneKind.Poison ? HitFx.Poison : HitFx.Slow;
+                            int dmg = z.kind == ZoneKind.Lava ? 7 : z.kind == ZoneKind.Poison ? 3 : 0;
+                            foreach (var p in g.players)
+                                if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - z.pos).magnitude < z.radius * 0.92f)
+                                    HitPlayer(p, dmg, z.pos, fx);
+                            if (z.kind == ZoneKind.Lava)
+                                foreach (var e in new List<Enemy>(g.enemies.Values))
+                                    if (e && e.Alive && !e.def.boss && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius) HitEnemy(e, 10, null, true, 0, false);
+                            break;
+                        }
                     default:
                         z.tick = 1f;
                         break;
@@ -602,7 +762,7 @@ namespace AshenCrown
             }
         }
 
-        Zone AddZone(ZoneKind kind, Vector3 pos, float radius, float life, int owner)
+        public Zone AddZone(ZoneKind kind, Vector3 pos, float radius, float life, int owner)
         {
             ushort id = nextZone++;
             var z = new Zone(id, kind, pos, radius, life, owner);
@@ -998,20 +1158,68 @@ namespace AshenCrown
             if (e.def.boss)
             {
                 foreach (var o in new List<Enemy>(g.enemies.Values)) if (o && o.Alive) Kill(o);
-                g.HostNotice("The Ashen King has fallen!");
-                endT = now + 4f;
+                g.HostNotice(e.def.name + " has fallen!");
+                if (c.FinalFloor) endT = now + 4f;
             }
         }
 
         // ------------------------------------------------------------ interactables
 
-        public void Interact(PlayerInfo p, int room)
+        public void Interact(PlayerInfo p, int room, int opt)
         {
             if (room < 0 || room >= c.rooms.Count || !p.hero || p.hero.down) return;
             var r = c.rooms[room];
             if (g.roomState[room] == 3) return;
+            byte st = g.roomState[room];
             switch (r.type)
             {
+                case RoomType.Boss:
+                    {
+                        if (st != 2 || opt < 0 || opt >= g.nextAreas.Length) return;
+                        bool all = true;
+                        foreach (var o in g.players)
+                            if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - r.Center).magnitude > r.rect.width * 0.75f) all = false;
+                        if (!all) { g.HostNotice("Gather everyone at the portal"); return; }
+                        g.HostRoom(room, 3);
+                        g.HostNextFloor(g.nextAreas[opt]);
+                        return;
+                    }
+                case RoomType.Merchant:
+                    // the buyer already paid with their own souls
+                    if (opt == 0) HealPlayer(p, 9999);
+                    else if (opt == 1)
+                    {
+                        var pool = new List<R>();
+                        for (int i = 0; i < (int)R.Count; i++) { var rr = (R)i; if (!p.Has(rr) || Stacks(rr)) pool.Add(rr); }
+                        if (p.cls != HeroClass.Pyromancer) pool.Remove(R.SplitShot);
+                        if (pool.Count > 0) GrantRelic(p, pool[Random.Range(0, pool.Count)]);
+                    }
+                    else OfferGear(p);
+                    g.HostNotice(p.name + " traded with the merchant");
+                    return;
+                case RoomType.Altar:
+                    cursed = true;
+                    GrantRandomRelics(); GrantRandomRelics();
+                    g.HostRoom(room, 3);
+                    g.HostNotice(p.name + " took the altar's bargain: two relics each, but enemies hit harder on this floor");
+                    return;
+                case RoomType.Secret:
+                    if (st == 0)
+                    {
+                        g.HostRoom(room, 2);   // the cracked wall breaks
+                        g.HostNotice(p.name + " found a hidden passage!");
+                        return;
+                    }
+                    {
+                        var b = (Blessing)Random.Range(0, 4);
+                        g.ApplyBlessing(b);
+                        w.Reset(Msg.Blessing).U8((byte)b);
+                        g.Broadcast(w, true);
+                        g.HostRoom(room, 3);
+                        GrantRandomRelics();
+                        foreach (var op in g.players) OfferGear(op, GearSlot.Weapon);
+                        return;
+                    }
                 case RoomType.Shrine:
                     foreach (var o in g.players) if (o.hero && !o.hero.down) HealPlayer(o, 999);
                     g.HostRoom(room, 3);
@@ -1028,15 +1236,7 @@ namespace AshenCrown
                         foreach (var op in g.players) OfferGear(op);
                         break;
                     }
-                case RoomType.Stairs:
-                    {
-                        bool all = true;
-                        foreach (var o in g.players)
-                            if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - r.Center).magnitude > 9f) all = false;
-                        if (!all) { g.HostNotice("Gather everyone at the stairs"); return; }
-                        g.HostNextFloor();
-                        break;
-                    }
+
             }
         }
     }

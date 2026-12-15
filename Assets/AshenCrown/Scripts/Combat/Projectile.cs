@@ -68,7 +68,7 @@ namespace AshenCrown
         }
     }
 
-    public enum ZoneKind : byte { Burn, Oil, Ward, Sanctuary }
+    public enum ZoneKind : byte { Burn, Oil, Ward, Sanctuary, Poison, Lava, Bog }
 
     /// <summary>A ground area (burning floor, oil, ward, sanctuary) present on every machine; Sim applies its effects.</summary>
     public class Zone
@@ -116,6 +116,29 @@ namespace AshenCrown
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(0.6f, 0.8f, 1f));
                     AddLight(new Color(0.55f, 0.75f, 1f), radius * 2.5f, 1.4f);
                     break;
+                case ZoneKind.Poison:
+                case ZoneKind.Bog:
+                    {
+                        var col = kind == ZoneKind.Poison ? new Color(0.3f, 0.7f, 0.15f, 0.8f) : new Color(0.12f, 0.16f, 0.08f, 0.85f);
+                        var r = Fx.Ring(pos, radius, col, 0, false, go.transform);
+                        var m = Art.Alpha(col); m.mainTexture = Fx.Soft;
+                        r.GetComponent<Renderer>().sharedMaterial = m;
+                        var bub = Fx.Embers(go.transform, Vector3.up * 0.05f, radius * 0.7f, kind == ZoneKind.Poison ? new Color(0.5f, 1f, 0.3f) : new Color(0.4f, 0.5f, 0.3f));
+                        var mn = bub.main; mn.startSpeed = 0.15f; mn.gravityModifier = -0.02f;
+                        if (kind == ZoneKind.Poison) AddLight(new Color(0.4f, 0.9f, 0.2f), radius * 2f, 0.8f);
+                        break;
+                    }
+                case ZoneKind.Lava:
+                    {
+                        // a glowing pool (the light comes from the emissive surface and a point light)
+                        var disc = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.02f, 0), new Vector3(radius * 2f, 0.01f, radius * 2f), Art.Glow(new Color(1f, 0.32f, 0.05f), 3.2f));
+                        disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        Fx.Ring(pos, radius * 1.05f, new Color(0.15f, 0.04f, 0.01f, 0.9f), 0, false, go.transform);
+                        var fl = Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.8f, new Color(1f, 0.5f, 0.15f));
+                        var em = fl.emission; em.rateOverTime = 14 * radius;
+                        AddLight(new Color(1f, 0.4f, 0.1f), radius * 3.5f, 2.2f);
+                        break;
+                    }
                 case ZoneKind.Sanctuary:
                     Fx.Ring(pos, radius, new Color(1f, 0.85f, 0.4f, 0.16f), 0, false, go.transform);
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(1f, 0.9f, 0.5f));

@@ -52,6 +52,7 @@ namespace AshenCrown
             volume = PlayerPrefs.GetFloat("vol", 0.8f);
             Music.volume = PlayerPrefs.GetFloat("music", 0.5f);
             PostFx.enabledByUser = PlayerPrefs.GetInt("bloom", 1) == 1;
+            PostFx.aoByUser = PlayerPrefs.GetInt("ao", 1) == 1;
             lastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
             Sfx.volume = volume;
             AudioListener.volume = 1f;
@@ -65,6 +66,7 @@ namespace AshenCrown
             PlayerPrefs.SetFloat("vol", volume);
             PlayerPrefs.SetFloat("music", Music.volume);
             PlayerPrefs.SetInt("bloom", PostFx.enabledByUser ? 1 : 0);
+            PlayerPrefs.SetInt("ao", PostFx.aoByUser ? 1 : 0);
             PlayerPrefs.SetString("ip", lastIp);
             PlayerPrefs.Save();
             Sfx.volume = volume;

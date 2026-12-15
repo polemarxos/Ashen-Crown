@@ -29,6 +29,8 @@ namespace AshenCrown.EditorTools
             Particle("Base_Alpha", "Legacy Shaders/Particles/Alpha Blended", "Particles/Alpha Blended", "Mobile/Particles/Alpha Blended");
             var post = Shader.Find("Hidden/AshenCrown/Post");
             if (post) Save(Load("Post", post), "Post"); else Debug.LogError("[AshenCrown] post shader not found");
+            var ground = Shader.Find("AshenCrown/Ground");
+            if (ground) Save(Load("Base_Ground", ground), "Base_Ground"); else Debug.LogError("[AshenCrown] ground shader not found");
             var unlit = Load("Base_Unlit", Shader.Find("Unlit/Color"));
             Save(unlit, "Base_Unlit");
 
@@ -40,10 +42,13 @@ namespace AshenCrown.EditorTools
                 var groups = Directory.GetFiles(tex, "*.png").Concat(Directory.GetFiles(tex, "*.jpg"))
                     .Select(f => f.Replace('\\', '/'))
                     .GroupBy(f => Prefix(Path.GetFileNameWithoutExtension(f)));
+                var alphaFiles = Directory.GetFiles(tex, "*_alpha_*").Select(f => f.Replace('\\', '/')).ToArray();
                 foreach (var g in groups)
                 {
                     if (g.Key == null) continue;
-                    Pbr(g.Key, Find(g, "diff"), Find(g, "nor_gl"), Find(g, "rough"), Find(g, "metal"), Color.white, 1f, 0f);
+                    var alpha = alphaFiles.FirstOrDefault(f => Path.GetFileName(f).StartsWith(g.Key + "_alpha"));
+                    if (alpha != null) Foliage(g.Key, Find(g, "diff"), Find(g, "nor_gl"), alpha);
+                    else Pbr(g.Key, Find(g, "diff"), Find(g, "nor_gl"), Find(g, "rough"), Find(g, "metal"), Color.white, 1f, 0f);
                 }
             }
 
@@ -83,6 +88,28 @@ namespace AshenCrown.EditorTools
             Char("C_Shadow", "metal_plate", new Color(0.16f, 0.15f, 0.18f), 0.8f, 0.7f);
             Char("C_Warded", "metal_plate", new Color(0.55f, 0.7f, 0.95f), 0.8f, 0.75f);
             Plain("C_Black", new Color(0.01f, 0.01f, 0.012f), 0.1f, 0f, false);
+            Char("C_Frost", "metal_plate", new Color(0.7f, 0.85f, 1f), 0.75f, 0.55f);
+            Char("C_Forge", "rusty_metal_02", new Color(0.2f, 0.16f, 0.14f), 0.6f, 0.9f);
+            Char("C_Cloth_Green", "rough_linen", new Color(0.2f, 0.26f, 0.14f), 0f, 1f);
+            Char("C_Cloth_Brown", "rough_linen", new Color(0.3f, 0.21f, 0.13f), 0f, 1f);
+            Char("C_Fur", "rough_linen", new Color(0.36f, 0.3f, 0.24f), 0f, 1f);
+            // area enemies: base body material (armour covers most of it)
+            foreach (var k in new[] { "K_Soldier", "K_Bandit", "K_Wretch", "K_Wraith", "K_Skeleton", "K_Golem", "K_Captain", "K_Hunt", "K_BogMother", "K_Rime", "K_Abbot", "K_Forgemaster" })
+                Char(k, "rough_linen", new Color(0.3f, 0.28f, 0.26f), 0f, 1f);
+
+            // area skies: panoramic HDRI skyboxes
+            foreach (var hdr in Directory.GetFiles(Art + "/Sky", "*.hdr"))
+            {
+                string n = Path.GetFileNameWithoutExtension(hdr);
+                var tex = AssetDatabase.LoadAssetAtPath<Texture>(hdr.Replace('\\', '/'));
+                if (!tex) continue;
+                var m = Load("Sky_" + n, Shader.Find("Skybox/Panoramic"));
+                m.SetTexture("_MainTex", tex);
+                m.SetFloat("_Mapping", 1f);       // latitude-longitude
+                m.SetFloat("_ImageType", 0f);     // 360 degrees
+                m.SetFloat("_Exposure", 1f);
+                Save(m, "Sky_" + n);
+            }
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -125,6 +152,20 @@ namespace AshenCrown.EditorTools
 
         static void Save(Material m, string name) => EditorUtility.SetDirty(m);
 
+        /// <summary>Leaves and grass: alpha-cut, two-sided, wind sway, instanced (Shaders/Foliage.shader).</summary>
+        static void Foliage(string name, string diff, string nor, string alpha)
+        {
+            var sh = Shader.Find("AshenCrown/Foliage");
+            if (!sh) { Debug.LogError("[AshenCrown] foliage shader not found"); return; }
+            var m = Load(name, sh);
+            m.SetTexture("_MainTex", diff != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(diff) : null);
+            if (nor != null) m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor));
+            m.SetTexture("_AlphaTex", AssetDatabase.LoadAssetAtPath<Texture2D>(alpha));
+            m.SetFloat("_Cutoff", 0.45f);
+            m.enableInstancing = true;
+            Save(m, name);
+        }
+
         static void Plain(string name, Color c, float smooth, float metal, bool emit)
         {
             var m = Load(name, Shader.Find("Standard"));
@@ -148,6 +189,7 @@ namespace AshenCrown.EditorTools
         static void Pbr(string name, string diff, string nor, string rough, string metal, Color tint, float roughMul, float metallic)
         {
             var m = Load(name, Shader.Find("Standard"));
+            m.enableInstancing = true;   // props are drawn instanced outdoors (keeps the instancing variants in the build)
             m.SetColor("_Color", tint);
             if (diff != null) m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
             if (nor != null) { m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor)); m.EnableKeyword("_NORMALMAP"); m.SetFloat("_BumpScale", 1f); }

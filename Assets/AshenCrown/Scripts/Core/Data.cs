@@ -111,7 +111,16 @@ namespace AshenCrown
         public static ClassDef Get(HeroClass c) => All[(int)c];
     }
 
-    public enum EnemyType : byte { Hollow, Ghoul, Cultist, Brute, AshenKing }
+    public enum EnemyType : byte
+    {
+        Hollow, Ghoul, Cultist, Brute, AshenKing,
+        Soldier, Bandit, Wretch, Wraith, SkeletonArcher, Golem,
+        SiegeCaptain, Huntmaster, BogMother, RimeWarden, BoneAbbot, Forgemaster,
+        Count
+    }
+
+    /// <summary>What a ranged attack or boss rain does to a hero it hits (applied on the hero's own PC).</summary>
+    public enum HitFx : byte { None, Slow, Poison, Burn }
 
     public class EnemyDef
     {
@@ -119,14 +128,59 @@ namespace AshenCrown
         public string name, mat, weaponR, weaponL;
         public float hp, speed, damage, range, windup, recover, scale, radius;
         public bool ranged, boss;
+        // looks and moves (null = defaults in Enemy.Animate)
+        public string move, idle;
+        public string[] attacks;
+        public Color bolt = new Color(0.75f, 0.3f, 1f);
+        public HitFx effect;
+        public bool undead;                 // climbs out of the ground
+        // boss kit
+        public bool slam, rain, charge, volley;
+        public EnemyType[] summons;
+        public HitFx rainFx = HitFx.Burn;
+        public Color rainColor = new Color(1f, 0.45f, 0.1f);
+        public ZoneKind? rainZone;          // rain leaves this ground behind (lava, poison)
 
         public static readonly EnemyDef[] All =
         {
-            new EnemyDef { id = EnemyType.Hollow, name = "Hollow", mat = "C_Hollow", weaponR = "ornate_medieval_mace", hp = 60, speed = 3.3f, damage = 12, range = 2.2f, windup = 0.6f, recover = 0.9f, scale = 1f, radius = 0.45f },
-            new EnemyDef { id = EnemyType.Ghoul, name = "Ghoul", mat = "C_Ghoul", hp = 36, speed = 5.4f, damage = 8, range = 1.8f, windup = 0.35f, recover = 0.6f, scale = 0.93f, radius = 0.4f },
-            new EnemyDef { id = EnemyType.Cultist, name = "Ash Cultist", mat = "C_Cultist", hp = 45, speed = 2.9f, damage = 14, range = 13f, windup = 0.9f, recover = 1.4f, scale = 1f, radius = 0.45f, ranged = true },
+            new EnemyDef { id = EnemyType.Hollow, name = "Hollow", mat = "C_Hollow", weaponR = "ornate_medieval_mace", hp = 60, speed = 3.3f, damage = 12, range = 2.2f, windup = 0.6f, recover = 0.9f, scale = 1f, radius = 0.45f, undead = true },
+            new EnemyDef { id = EnemyType.Ghoul, name = "Ghoul", mat = "C_Ghoul", hp = 36, speed = 5.4f, damage = 8, range = 1.8f, windup = 0.35f, recover = 0.6f, scale = 0.93f, radius = 0.4f, undead = true },
+            new EnemyDef { id = EnemyType.Cultist, name = "Ash Cultist", mat = "C_Cultist", hp = 45, speed = 2.9f, damage = 14, range = 13f, windup = 0.9f, recover = 1.4f, scale = 1f, radius = 0.45f, ranged = true, effect = HitFx.Burn },
             new EnemyDef { id = EnemyType.Brute, name = "Brute", mat = "C_Brute", weaponR = "wooden_axe", hp = 230, speed = 2.5f, damage = 30, range = 3.6f, windup = 1.15f, recover = 1.3f, scale = 1.45f, radius = 0.7f },
-            new EnemyDef { id = EnemyType.AshenKing, name = "The Ashen King", mat = "C_Boss", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1400, speed = 3.2f, damage = 26, range = 4.2f, windup = 0.9f, recover = 1.1f, scale = 2.1f, radius = 1.1f, boss = true },
+            new EnemyDef { id = EnemyType.AshenKing, name = "The Ashen King", mat = "C_Boss", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1400, speed = 3.2f, damage = 26, range = 4.2f, windup = 0.9f, recover = 1.1f, scale = 2.1f, radius = 1.1f, boss = true,
+                idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, volley = false, slam = true, rain = true, charge = true, summons = new[] { EnemyType.Hollow, EnemyType.Ghoul, EnemyType.Cultist } },
+
+            // area regulars
+            new EnemyDef { id = EnemyType.Soldier, name = "Siege Soldier", mat = "K_Soldier", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 75, speed = 3.4f, damage = 13, range = 2.3f, windup = 0.65f, recover = 0.9f, scale = 1f, radius = 0.45f,
+                move = "Jog_Fwd_Loop", idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Regular_A", "Sword_Regular_B", "Shield_OneShot" } },
+            new EnemyDef { id = EnemyType.Bandit, name = "Blackwood Bandit", mat = "K_Bandit", weaponR = "ornate_medieval_dagger", weaponL = "ornate_medieval_dagger", hp = 50, speed = 5.0f, damage = 11, range = 2f, windup = 0.4f, recover = 0.7f, scale = 1f, radius = 0.42f,
+                move = "Sprint_Loop", idle = "Sword_Idle", attacks = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C" } },
+            new EnemyDef { id = EnemyType.Wretch, name = "Bog Wretch", mat = "K_Wretch", hp = 42, speed = 3.6f, damage = 9, range = 9f, windup = 0.7f, recover = 1.1f, scale = 0.95f, radius = 0.42f, ranged = true,
+                move = "Crouch_Fwd_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "OverhandThrow" }, bolt = new Color(0.45f, 0.85f, 0.2f), effect = HitFx.Poison, undead = true },
+            new EnemyDef { id = EnemyType.Wraith, name = "Frost Wraith", mat = "K_Wraith", hp = 48, speed = 3.2f, damage = 12, range = 14f, windup = 0.85f, recover = 1.3f, scale = 1.05f, radius = 0.45f, ranged = true,
+                move = "Walk_Formal_Loop", idle = "Spell_Simple_Idle_Loop", attacks = new[] { "Spell_Simple_Shoot" }, bolt = new Color(0.55f, 0.85f, 1f), effect = HitFx.Slow },
+            new EnemyDef { id = EnemyType.SkeletonArcher, name = "Skeleton Archer", mat = "K_Skeleton", weaponL = "bow", hp = 40, speed = 3.0f, damage = 13, range = 16f, windup = 0.95f, recover = 1.2f, scale = 1f, radius = 0.42f, ranged = true,
+                move = "Zombie_Walk_Fwd_Loop", idle = "Bow_Aim_Neutral", attacks = new[] { "Bow_Shoot" }, bolt = new Color(0.9f, 0.85f, 0.7f), undead = true },
+            new EnemyDef { id = EnemyType.Golem, name = "Forge Golem", mat = "K_Golem", hp = 260, speed = 2.3f, damage = 28, range = 3.4f, windup = 1.1f, recover = 1.3f, scale = 1.5f, radius = 0.75f,
+                move = "Walk_Fwd_Loop", idle = "Idle_FoldArms_Loop", attacks = new[] { "Melee_Uppercut", "Melee_Hook" }, effect = HitFx.Burn },
+
+            // area bosses
+            new EnemyDef { id = EnemyType.SiegeCaptain, name = "The Siege Captain", mat = "K_Captain", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1050, speed = 3.4f, damage = 22, range = 4f, windup = 0.85f, recover = 1f, scale = 1.9f, radius = 1f, boss = true,
+                idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, slam = true, rain = true, charge = true, rainColor = new Color(1f, 0.55f, 0.2f), summons = new[] { EnemyType.Soldier, EnemyType.Soldier, EnemyType.Cultist } },
+            new EnemyDef { id = EnemyType.Huntmaster, name = "The Blackwood Huntmaster", mat = "K_Hunt", weaponR = "wooden_axe", weaponL = "ornate_medieval_dagger", hp = 1000, speed = 4.4f, damage = 20, range = 3.6f, windup = 0.6f, recover = 0.8f, scale = 1.8f, radius = 0.95f, boss = true,
+                attacks = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C" }, charge = true, volley = true, bolt = new Color(0.8f, 0.75f, 0.6f), summons = new[] { EnemyType.Bandit, EnemyType.Bandit } },
+            new EnemyDef { id = EnemyType.BogMother, name = "The Bog Mother", mat = "K_BogMother", hp = 1150, speed = 2.6f, damage = 22, range = 4.2f, windup = 1f, recover = 1.1f, scale = 2.3f, radius = 1.2f, boss = true,
+                move = "Zombie_Walk_Fwd_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "Zombie_Scratch", "Zombie_Bite" }, slam = true, rain = true, rainFx = HitFx.Poison, rainColor = new Color(0.45f, 0.85f, 0.2f), rainZone = ZoneKind.Poison,
+                summons = new[] { EnemyType.Wretch, EnemyType.Ghoul, EnemyType.Wretch }, undead = true },
+            new EnemyDef { id = EnemyType.RimeWarden, name = "The Rime Warden", mat = "K_Rime", weaponR = "ornate_medieval_mace", hp = 1150, speed = 3f, damage = 24, range = 4.2f, windup = 0.95f, recover = 1.1f, scale = 2.2f, radius = 1.1f, boss = true,
+                attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_C" }, slam = true, rain = true, volley = true, rainFx = HitFx.Slow, rainColor = new Color(0.6f, 0.85f, 1f), bolt = new Color(0.55f, 0.85f, 1f), effect = HitFx.Slow,
+                summons = new[] { EnemyType.Wraith, EnemyType.Wraith } },
+            new EnemyDef { id = EnemyType.BoneAbbot, name = "The Bone Abbot", mat = "K_Abbot", hp = 1000, speed = 2.7f, damage = 20, range = 15f, windup = 0.9f, recover = 1.2f, scale = 2f, radius = 1f, boss = true, ranged = true,
+                move = "Walk_Formal_Loop", idle = "Spell_Simple_Idle_Loop", attacks = new[] { "Spell_Simple_Shoot" }, rain = true, volley = true, bolt = new Color(0.6f, 1f, 0.6f), rainColor = new Color(0.5f, 1f, 0.5f), rainFx = HitFx.Poison,
+                summons = new[] { EnemyType.SkeletonArcher, EnemyType.Hollow, EnemyType.Hollow }, undead = true },
+            new EnemyDef { id = EnemyType.Forgemaster, name = "The Forgemaster", mat = "K_Forgemaster", weaponR = "wooden_axe", hp = 1250, speed = 2.8f, damage = 28, range = 4.4f, windup = 1.05f, recover = 1.2f, scale = 2.3f, radius = 1.2f, boss = true,
+                idle = "Idle_FoldArms_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, slam = true, rain = true, charge = true, rainZone = ZoneKind.Lava, effect = HitFx.Burn,
+                summons = new[] { EnemyType.Golem } },
         };
 
         public static EnemyDef Get(EnemyType t) => All[(int)t];

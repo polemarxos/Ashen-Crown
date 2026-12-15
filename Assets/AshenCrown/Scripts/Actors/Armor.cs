@@ -10,7 +10,8 @@ namespace AshenCrown
     /// </summary>
     public static class Armor
     {
-        public enum Kit { None, Knight, Pyromancer, Rogue, Warden, Hollow, Ghoul, Cultist, Brute, King }
+        public enum Kit { None, Knight, Pyromancer, Rogue, Warden, Hollow, Ghoul, Cultist, Brute, King,
+            Soldier, Bandit, Wretch, Wraith, Skeleton, Golem, Captain, Hunt, BogMother, Rime, Abbot, Forgemaster }
 
         class Ctx
         {
@@ -25,6 +26,9 @@ namespace AshenCrown
         {
             "C_Knight" => Kit.Knight, "C_Pyro" => Kit.Pyromancer, "C_Rogue" => Kit.Rogue, "C_Warden" => Kit.Warden,
             "C_Hollow" => Kit.Hollow, "C_Ghoul" => Kit.Ghoul, "C_Cultist" => Kit.Cultist, "C_Brute" => Kit.Brute, "C_Boss" => Kit.King,
+            "K_Soldier" => Kit.Soldier, "K_Bandit" => Kit.Bandit, "K_Wretch" => Kit.Wretch, "K_Wraith" => Kit.Wraith, "K_Skeleton" => Kit.Skeleton,
+            "K_Golem" => Kit.Golem, "K_Captain" => Kit.Captain, "K_Hunt" => Kit.Hunt, "K_BogMother" => Kit.BogMother, "K_Rime" => Kit.Rime,
+            "K_Abbot" => Kit.Abbot, "K_Forgemaster" => Kit.Forgemaster,
             _ => Kit.None,
         };
 
@@ -33,6 +37,9 @@ namespace AshenCrown
         {
             Kit.Knight => "C_Mail", Kit.Warden => "C_Mail", Kit.Pyromancer => "C_Cloth_Dark", Kit.Rogue => "C_Cloth_Dark",
             Kit.Hollow => "C_Bone", Kit.Ghoul => "C_Ghoul", Kit.Cultist => "C_Cloth_Dark", Kit.Brute => "C_Brute", Kit.King => "C_Mail",
+            Kit.Soldier => "C_Mail", Kit.Bandit => "C_Cloth_Dark", Kit.Wretch => "C_Ghoul", Kit.Wraith => "C_Cloth_Dark", Kit.Skeleton => "C_Bone",
+            Kit.Golem => "C_Forge", Kit.Captain => "C_Mail", Kit.Hunt => "C_Cloth_Dark", Kit.BogMother => "C_Ghoul", Kit.Rime => "C_Mail",
+            Kit.Abbot => "C_Bone", Kit.Forgemaster => "C_Forge",
             _ => null,
         };
 
@@ -104,6 +111,90 @@ namespace AshenCrown
                     Crown(c);
                     Cape(c, "C_Cloth_Red", 1.15f, wide: 1.3f);
                     Skirt(c, "C_Boss", 0.55f, 1.25f);
+                    break;
+
+                // area enemies
+                case Kit.Soldier:
+                    Plate(c, "C_Mail", 0.95f);
+                    KettleHelm(c, "C_Rust");
+                    Face(c, "C_Mail", null, lower: true);
+                    Tassets(c, "C_Rust", 0.3f, 1f);
+                    Cape(c, "C_Cloth_Red", 0.55f);
+                    break;
+                case Kit.Bandit:
+                    Torso(c, "C_Leather", 1.04f);
+                    Hood(c, "C_Cloth_Brown", true);
+                    Bracers(c, "C_Leather");
+                    Belt(c, "C_Leather");
+                    Skirt(c, "C_Cloth_Brown", 0.32f, 1.05f);
+                    Boots(c, "C_Leather");
+                    Cape(c, "C_Fur", 0.4f);
+                    break;
+                case Kit.Wretch:
+                    Skirt(c, "C_Cloth_Green", 0.5f, 1.35f);
+                    Hood(c, "C_Cloth_Green", false);
+                    Face(c, "C_Bone", new Color(0.55f, 1f, 0.3f));
+                    break;
+                case Kit.Wraith:
+                    Skirt(c, "C_Cloth_White", 1.0f, 2.6f);
+                    Torso(c, "C_Cloth_White", 1.06f);
+                    Mantle(c, "C_Frost");
+                    Hood(c, "C_Frost", false, glowEyes: true);
+                    break;
+                case Kit.Skeleton:
+                    Face(c, "C_Bone", new Color(0.6f, 0.9f, 1f));
+                    KettleHelm(c, "C_Rust");
+                    Pauldron(c, "upperarm_r", "C_Rust", 0.1f);
+                    Skirt(c, "C_Cloth_Rag", 0.38f, 1.15f);
+                    Belt(c, "C_Leather");
+                    break;
+                case Kit.Golem:
+                    Plate(c, "C_Forge", 1.35f, spikes: true);
+                    HornedHelm(c, "C_Forge");
+                    Tassets(c, "C_Forge", 0.36f, 1.2f);
+                    break;
+                case Kit.Captain:
+                    Plate(c, "C_Knight", 1.2f, spikes: true);
+                    GreatHelm(c, "C_Knight");
+                    Plume(c, "C_Cloth_Red");
+                    Cape(c, "C_Cloth_Red", 1.1f, wide: 1.3f);
+                    Tassets(c, "C_Knight", 0.38f, 1.15f);
+                    break;
+                case Kit.Hunt:
+                    Torso(c, "C_Leather", 1.06f);
+                    Mantle(c, "C_Fur");
+                    Hood(c, "C_Cloth_Brown", true, glowEyes: true);
+                    Cape(c, "C_Fur", 0.9f, wide: 1.2f);
+                    Bracers(c, "C_Leather");
+                    Belt(c, "C_Leather");
+                    Boots(c, "C_Leather");
+                    Skirt(c, "C_Cloth_Brown", 0.4f, 1.15f);
+                    break;
+                case Kit.BogMother:
+                    Skirt(c, "C_Cloth_Green", 1.0f, 2.8f);
+                    Mantle(c, "C_Cloth_Green");
+                    Face(c, "C_Bone", new Color(0.55f, 1f, 0.3f));
+                    Hood(c, "C_Cloth_Rag", false);
+                    break;
+                case Kit.Rime:
+                    Plate(c, "C_Frost", 1.25f, spikes: true);
+                    HornedHelm(c, "C_Frost");
+                    Cape(c, "C_Cloth_Blue", 1.1f, wide: 1.3f);
+                    Skirt(c, "C_Frost", 0.5f, 1.2f);
+                    break;
+                case Kit.Abbot:
+                    Skirt(c, "C_Cloth_Dark", 1.0f, 2.6f);
+                    Torso(c, "C_Cloth_Dark", 1.06f);
+                    Mantle(c, "C_Bone");
+                    Face(c, "C_Bone", new Color(0.5f, 1f, 0.5f));
+                    Hood(c, "C_Cloth_Dark", false);
+                    Crown(c);
+                    break;
+                case Kit.Forgemaster:
+                    Plate(c, "C_Forge", 1.3f, spikes: true);
+                    GreatHelm(c, "C_Forge");
+                    Skirt(c, "C_Leather", 0.6f, 1.2f);
+                    Cape(c, "C_Cloth_Dark", 0.9f, wide: 1.2f);
                     break;
             }
         }

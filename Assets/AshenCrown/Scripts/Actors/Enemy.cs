@@ -37,8 +37,9 @@ namespace AshenCrown
 
         public static float SpawnTime(EnemyType t)
         {
-            if (t == EnemyType.Ghoul || t == EnemyType.Hollow) { var c = Art.Clip("Zombie_Spawn"); return c ? c.length / 1.2f * 0.85f : 0.9f; }
-            return t == EnemyType.AshenKing ? 2.2f : 0.9f;
+            var def = EnemyDef.Get(t);
+            if (def.undead && !def.boss) { var c = Art.Clip("Zombie_Spawn"); return c ? c.length / 1.2f * 0.85f : 0.9f; }
+            return def.boss ? 2.2f : 0.9f;
         }
 
         public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room)
@@ -54,24 +55,29 @@ namespace AshenCrown
             e.modelRoot = e.rig.transform;
             e.modelRoot.localPosition = Vector3.down * 2f * def.scale;
             e.riseT = 0;
-            if (type == EnemyType.Cultist && e.rig.handR) e.handGlow = Fx.Flame(e.rig.handR, Vector3.zero, 0.25f, new Color(0.7f, 0.3f, 1f));
+            if (def.ranged && def.weaponL != "bow" && e.rig.handR)
+            {
+                var hc = type == EnemyType.Cultist ? new Color(0.7f, 0.3f, 1f) : def.bolt;
+                e.handGlow = Fx.Flame(e.rig.handR, Vector3.zero, 0.25f * Mathf.Max(1f, def.scale * 0.6f), hc);
+            }
             if (def.boss)
             {
                 // crown of embers and ember eyes
                 if (e.rig.head)
                 {
-                    var crown = Fx.Embers(e.rig.head, new Vector3(0, 0.15f, 0), 0.18f, new Color(1f, 0.45f, 0.1f));
+                    var bc = type == EnemyType.AshenKing || type == EnemyType.Forgemaster || type == EnemyType.SiegeCaptain ? new Color(1f, 0.45f, 0.1f) : def.rainColor;
+                    var crown = Fx.Embers(e.rig.head, new Vector3(0, 0.15f, 0), 0.18f, bc);
                     var em = crown.emission; em.rateOverTime = 30;
                     var l = new GameObject("BossLight").AddComponent<Light>();
                     l.transform.SetParent(e.rig.head, false);
                     l.transform.localPosition = new Vector3(0, 0.2f, 0.3f);
-                    l.type = LightType.Point; l.color = new Color(1f, 0.4f, 0.1f); l.range = 6; l.intensity = 2.2f;
+                    l.type = LightType.Point; l.color = bc; l.range = 6; l.intensity = 2.2f;
                 }
             }
             Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.25f, 0.22f, 0.2f), 1.2f * def.scale, 40, 1.0f, 0.4f);
             Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.6f), 1f);
             // the undead claw their way out of the floor
-            if (type == EnemyType.Ghoul || type == EnemyType.Hollow)
+            if (def.undead && !def.boss)
             {
                 e.rig.Play("Zombie_Spawn", 1.2f, 0.02f, true);
                 e.riseT = 1f; e.modelRoot.localPosition = Vector3.zero;   // the clip climbs out of the floor itself
@@ -82,6 +88,7 @@ namespace AshenCrown
         }
 
         public bool Alive => state != 5 && hp > 0;
+        float hpFrac() => maxHp > 0 ? hp / maxHp : 1f;
 
         void Update()
         {
@@ -119,11 +126,18 @@ namespace AshenCrown
                     case EnemyType.Cultist: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / 1.4f, 0.5f, 2f)); break;
                     case EnemyType.Brute: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / (1.4f * def.scale), 0.5f, 2f)); break;
                     case EnemyType.AshenKing: rig.Loop(speed > 5 ? "Sprint_Shield_Loop" : "Walk_Formal_Loop", Mathf.Clamp(speed / (1.5f * def.scale), 0.5f, 2f)); break;
-                    default: rig.Loop("Walk_Loop", 1f); break;
+                    default:
+                        {
+                            // each clip's natural pace: zombie walks are slow, sprints fast
+                            string m = def.move ?? (def.boss ? "Walk_Formal_Loop" : "Walk_Fwd_Loop");
+                            float pace = m.StartsWith("Zombie_Walk") ? 1.6f : m.StartsWith("Sprint") ? 5.5f : m.StartsWith("Jog") ? 3.4f : m.StartsWith("Crouch") ? 1.5f : 1.45f;
+                            rig.Loop(m, Mathf.Clamp(speed / (pace * Mathf.Max(1f, def.scale * 0.8f)), 0.5f, 2.2f));
+                            break;
+                        }
                 }
             }
-            else if (state == 4) rig.Loop(def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop");
-            else rig.Loop(def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle");
+            else if (state == 4) rig.Loop(def.undead ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop");
+            else rig.Loop(def.idle ?? (def.undead ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle"));
         }
 
         // ------------------------------------------------------------ client snapshots
@@ -169,13 +183,13 @@ namespace AshenCrown
             {
                 case 0: // melee
                     {
-                        string clip = def.id switch
+                        string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[Random.Range(0, def.attacks.Length)] : def.id switch
                         {
                             EnemyType.Ghoul => Random.value < 0.5f ? "Zombie_Scratch" : "Zombie_Bite",
                             EnemyType.Hollow => Random.value < 0.5f ? "Sword_Regular_A" : "Sword_Regular_B",
-                            EnemyType.AshenKing => Random.value < 0.5f ? "Sword_Heavy_A" : "Sword_Heavy_B",
                             _ => "Sword_Attack",
                         };
+                        if (!Art.HasClip(clip)) clip = "Sword_Attack";
                         var c = Art.Clip(clip);
                         float hitAt = (c ? c.length : 1f) * 0.42f;
                         rig.Play(clip, Mathf.Clamp(hitAt / Mathf.Max(0.1f, windup), 0.3f, 2.5f), 0.08f);
@@ -185,14 +199,19 @@ namespace AshenCrown
                     }
                 case 1: // bolt
                     {
-                        rig.Play("Spell_Simple_Shoot", Mathf.Clamp(0.6f / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.08f);
-                        Fx.Burst(transform.position + Vector3.up * 1.5f, new Color(0.7f, 0.3f, 1f), 0.4f, 12, windup);
+                        string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[0] : "Spell_Simple_Shoot";
+                        var cl = Art.Clip(clip);
+                        float at = (cl ? cl.length : 0.8f) * (clip == "Bow_Shoot" ? 0.35f : clip == "OverhandThrow" ? 0.45f : 0.6f);
+                        rig.Play(clip, Mathf.Clamp(at / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.08f);
+                        bool arrow = def.weaponL == "bow";
+                        if (!arrow) Fx.Burst(transform.position + Vector3.up * 1.5f * def.scale, def.bolt, 0.4f, 12, windup);
                         var from = pos + Vector3.up * 1.4f * def.scale;
+                        var bc = def.bolt;
                         Pending(windup, () =>
                         {
                             var d = (aim - from); d.y = 0;
-                            Projectile.Visual(from + d.normalized * 0.5f, d.normalized, 13f, def.range + 4, new Color(0.75f, 0.3f, 1f), 0.32f, null);
-                            Sfx.Play("fire", transform.position, 0.5f);
+                            Projectile.Visual(from + d.normalized * 0.5f, d.normalized, 13f, def.range + 4, bc, arrow ? 0.12f : 0.32f, null);
+                            Sfx.Play(arrow ? "swing" : "fire", transform.position, 0.5f);
                         });
                         break;
                     }
@@ -214,11 +233,12 @@ namespace AshenCrown
                 case 3: // ember rain mark
                     {
                         if (state != 2) rig.Play("Spell_Simple_Shoot", 0.6f, 0.1f);
-                        Fx.Telegraph(aim, radius, windup, new Color(1f, 0.45f, 0.1f, 0.8f));
+                        var rc = def.rainColor;
+                        Fx.Telegraph(aim, radius, windup, new Color(rc.r, rc.g, rc.b, 0.8f));
                         Pending(windup, () =>
                         {
-                            Fx.Burst(aim + Vector3.up * 0.3f, new Color(1f, 0.5f, 0.15f), radius * 0.6f, 50, 0.7f);
-                            Fx.Light(aim + Vector3.up, new Color(1, 0.5f, 0.2f), 9, 4, 0.35f);
+                            Fx.Burst(aim + Vector3.up * 0.3f, rc, radius * 0.6f, 50, 0.7f);
+                            Fx.Light(aim + Vector3.up, rc, 9, 4, 0.35f);
                             Sfx.Play("boom", aim, 0.55f);
                         });
                         break;
@@ -227,6 +247,30 @@ namespace AshenCrown
                     rig.Play("Sword_Dash", 0.7f, 0.1f, true);
                     Fx.Telegraph(aim, radius, windup, red);
                     break;
+                case 6: // volley: a fan of bolts
+                    {
+                        rig.Play(def.ranged ? "Spell_Simple_Shoot" : "OverhandThrow", 0.8f, 0.08f);
+                        Fx.Burst(transform.position + Vector3.up * 1.6f * def.scale, def.bolt, 0.8f, 20, windup);
+                        int n = hpFrac() < 0.5f ? 7 : 5;
+                        var from = pos + Vector3.up * 1.4f * def.scale;
+                        var bc = def.bolt;
+                        for (int k = 0; k < n; k++)
+                        {
+                            var dk = Quaternion.Euler(0, (k - (n - 1) / 2f) * 12f, 0) * Hero.Flat(aim - from).normalized;
+                            Fx.Telegraph(from + dk * 6f - Vector3.up * from.y, 0.5f, windup, new Color(1f, 0.25f, 0.15f, 0.5f));
+                        }
+                        Pending(windup, () =>
+                        {
+                            var d0 = Hero.Flat(aim - from).normalized;
+                            for (int k = 0; k < n; k++)
+                            {
+                                var d = Quaternion.Euler(0, (k - (n - 1) / 2f) * 12f, 0) * d0;
+                                Projectile.Visual(from + d * 0.8f, d, 14f, 22f, bc, 0.35f, null);
+                            }
+                            Sfx.Play("fire", transform.position, 0.7f);
+                        });
+                        break;
+                    }
                 case 5: // summon
                     rig.Play("MonsterTransformation", 1.2f, 0.1f, true);
                     Sfx.Play("roar", transform.position, 0.8f, 0.5f);

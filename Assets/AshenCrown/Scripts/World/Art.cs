@@ -64,7 +64,21 @@ namespace AshenCrown
         /// <summary>Instantiates a Poly Haven prop scaled so its largest (or given) dimension matches.</summary>
         static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick" };
 
-        public static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true)
+        /// <summary>Plant and rock sets: each object in the file is its own variant (see Tools/Assets/optimize_models.py).</summary>
+        public static bool IsVariantSet(string name) =>
+            name.StartsWith("grass_") || name.StartsWith("fern_") || name.StartsWith("shrub_") || name.StartsWith("nettle") ||
+            name.StartsWith("weed_") || name.StartsWith("moss_") || name.StartsWith("rock_moss_set");
+
+        public static int VariantCount(string name)
+        {
+            Prop(name, 1f, null, Vector3.zero, 0, true, -2, out int n, destroy: true);
+            return n;
+        }
+
+        public static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true, int variant = -1)
+            => Prop(name, size, parent, pos, yaw, byHeight, variant, out _);
+
+        static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw, bool byHeight, int variant, out int variants, bool destroy = false)
         {
             if (!models.TryGetValue(name, out var src))
             {
@@ -77,6 +91,19 @@ namespace AshenCrown
             if (src == null) { go = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.Destroy(go.GetComponent<Collider>()); }
             else go = Object.Instantiate(src);
             go.name = name;
+            variants = 1;
+            if (IsVariantSet(name))
+            {
+                // keep one variant (variant = -1 random, -2 count only)
+                var parts = go.GetComponentsInChildren<MeshRenderer>();
+                variants = Mathf.Max(1, parts.Length);
+                if (variant == -2 || destroy) { Object.DestroyImmediate(go); return null; }
+                if (parts.Length > 1)
+                {
+                    int keep = variant >= 0 ? variant % parts.Length : Random.Range(0, parts.Length);
+                    for (int i = 0; i < parts.Length; i++) if (i != keep) Object.DestroyImmediate(parts[i].gameObject);
+                }
+            }
             ApplyMats(go, name);
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
 

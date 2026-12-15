@@ -114,13 +114,6 @@ namespace AshenCrown
                     yield return new WaitForSeconds(1f);
                     yield return Shot("treasure_opened");
                 }
-                var stairs = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Stairs);
-                if (stairs != null)
-                {
-                    g.me.hero.Teleport(stairs.Center + new Vector3(0, 0, -4f));
-                    yield return new WaitForSeconds(1f);
-                    yield return Shot("stairs_room");
-                }
                 // pause menu with the relic list, then settings
                 g.hud.MenuOpen = true;
                 yield return new WaitForSeconds(0.3f);
@@ -133,11 +126,11 @@ namespace AshenCrown
 
             if (scenario == "all" || scenario == "boss")
             {
-                g.HostNextFloor(); // floor 2
-                yield return new WaitForSeconds(1f);
-                yield return Shot("floor2_start");
-                g.HostNextFloor(); // throne floor
-                yield return new WaitForSeconds(1f);
+                g.HostGoTo(2, Area.Catacombs);
+                yield return new WaitForSeconds(1.5f);
+                yield return Shot("floor3_start");
+                g.HostGoTo(Castle.FloorsPerAct - 1, Area.Castle); // throne floor
+                yield return new WaitForSeconds(1.5f);
                 SwapClass(g, HeroClass.Knight);
                 var boss = g.castle.rooms.First(r => r.type == RoomType.Boss);
                 yield return Fight(g, boss, "Boss", 70f);
@@ -145,7 +138,162 @@ namespace AshenCrown
                 yield return Shot("end_screen");
             }
 
+            if (scenario == "world") yield return World(g);
+
             Finish();
+        }
+
+        /// <summary>Tours every area: overview, a fight, each special room, the boss, the route portals.</summary>
+        IEnumerator World(Game g)
+        {
+            Camp.souls += 400;
+            var tour = new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle };
+            for (int ai = 0; ai < tour.Length; ai++)
+            {
+                var area = tour[ai];
+                if (ai > 0 && g.area != area) { g.HostGoTo(Mathf.Min(ai, Castle.FloorsPerAct - 1), area); yield return new WaitForSeconds(2f); }
+                string tag = area.ToString().ToLowerInvariant();
+                Log($"world: {area} floor {g.floor}, {g.castle.rooms.Count} rooms ({string.Join(",", g.castle.rooms.Select(r => r.type))}), {g.castle.hazards.Count} hazards, next [{string.Join(",", g.nextAreas)}]");
+                yield return Shot(tag + "_start");
+                yield return Overview(g, g.castle.rooms[0], tag + "_overview");
+
+                var fight = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Combat || r.type == RoomType.Elite);
+                if (fight != null) { SwapClass(g, (HeroClass)(ai % 4)); yield return Fight(g, fight, tag, 16f); }
+
+                foreach (var r in g.castle.rooms.Where(r => r.type >= RoomType.Ambush).ToList())
+                    yield return Encounter(g, r, tag);
+
+                if (area == Area.Forge || area == Area.Marsh) yield return HazardCheck(g, tag);
+
+                var boss = g.castle.rooms.First(r => r.type == RoomType.Boss);
+                SwapClass(g, HeroClass.Knight);
+                yield return Fight(g, boss, tag + "_boss", 22f);
+                yield return new WaitForSeconds(2.5f);
+                if (area == Area.Castle) { yield return new WaitForSeconds(4f); yield return Shot("victory"); break; }
+                Log($"world: boss room state {g.roomState[boss.index]}, portals {g.view.points.Count(p => p.room == boss.index)}");
+                var portal = g.view.points.FirstOrDefault(p => p.room == boss.index);
+                if (portal == null) { Log("ERROR: no portals after the boss"); errors++; continue; }
+                g.me.hero.Teleport(portal.t.position + new Vector3(0, 0, -3f));
+                g.cam.Follow(g.me.hero);
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot(tag + "_portals");
+                if (area == Area.Courtyard)
+                {
+                    // take a portal for real once
+                    var want = g.nextAreas[portal.opt];
+                    g.SendInteract(boss.index, portal.opt);
+                    yield return new WaitForSeconds(2f);
+                    Log($"world: portal to {want} -> now in {g.area} floor {g.floor}");
+                    if (g.area != want) { Log("ERROR: portal went to the wrong area"); errors++; }
+                    tour[1] = g.area;   // keep touring from where the portal led
+                    var rest = new[] { Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge }.Where(a => a != g.area).ToArray();
+                    for (int k = 0; k < rest.Length; k++) tour[2 + k] = rest[k];
+                }
+            }
+        }
+
+        IEnumerator Overview(Game g, Room r, string name)
+        {
+            g.cam.useShot = true;
+            g.cam.shotOverride = r.Center + new Vector3(-14f, 15f, -16f);
+            g.cam.shotRot = Quaternion.LookRotation(r.Center + new Vector3(0, 0, 4f) - g.cam.shotOverride);
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot(name);
+            g.cam.shotOverride = r.Center + new Vector3(0, 2.2f, -r.rect.height * 0.45f);
+            g.cam.shotRot = Quaternion.LookRotation(r.Center + new Vector3(0, 3f, r.rect.height) - g.cam.shotOverride);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot(name + "_eye");
+            g.cam.useShot = false;
+        }
+
+        IEnumerator Encounter(Game g, Room r, string tag)
+        {
+            var hero = g.me.hero;
+            string t = tag + "_" + r.type.ToString().ToLowerInvariant();
+            Log($"encounter {r.type} in room {r.index}");
+            switch (r.type)
+            {
+                case RoomType.Secret:
+                    {
+                        var wall = g.view.points.FirstOrDefault(p => p.room == r.index && p.opt == 0);
+                        if (wall == null) { Log("ERROR: secret room without a wall"); errors++; yield break; }
+                        hero.Teleport(wall.t.position);
+                        g.cam.Follow(hero);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(t + "_wall");
+                        var pt = g.FindInteract(hero.Pos, out var prompt);
+                        Log($"secret prompt: {prompt}");
+                        g.SendInteract(r.index, 0);
+                        yield return new WaitForSeconds(1.2f);
+                        hero.Teleport(r.Center + new Vector3(0, 0, -2.5f));
+                        yield return new WaitForSeconds(0.8f);
+                        g.SendInteract(r.index, 1);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(t + "_opened");
+                        Log($"secret state {g.roomState[r.index]}");
+                        break;
+                    }
+                case RoomType.Merchant:
+                    {
+                        hero.Teleport(r.Center + new Vector3(0, 0, -3.2f));
+                        hero.yaw = 0;
+                        g.cam.Follow(hero);
+                        yield return new WaitForSeconds(1.2f);
+                        yield return Shot(t);
+                        int before = g.me.relics.Count; int souls = Camp.souls;
+                        var ware = g.view.points.First(p => p.room == r.index && p.opt == 1);
+                        hero.Teleport(ware.t.position + new Vector3(0, 0, -1.2f));
+                        yield return new WaitForSeconds(0.3f);
+                        var pt = g.FindInteract(hero.Pos, out var prompt);
+                        Log($"merchant prompt: {prompt}");
+                        if (Camp.Spend(Sim.MerchantCost[1])) g.SendInteract(r.index, 1);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(t + "_bought");
+                        Log($"merchant: relics {before} -> {g.me.relics.Count}, souls {souls} -> {Camp.souls}");
+                        if (g.me.relics.Count <= before) { Log("ERROR: merchant relic not granted"); errors++; }
+                        break;
+                    }
+                case RoomType.Altar:
+                    {
+                        hero.Teleport(r.Center + new Vector3(0, 0, -3f));
+                        g.cam.Follow(hero);
+                        yield return new WaitForSeconds(1f);
+                        yield return Shot(t);
+                        int before = g.me.relics.Count;
+                        g.SendInteract(r.index, 0);
+                        yield return new WaitForSeconds(1f);
+                        Log($"altar: relics {before} -> {g.me.relics.Count}, state {g.roomState[r.index]}");
+                        break;
+                    }
+                case RoomType.Arena:
+                case RoomType.Ambush:
+                    {
+                        yield return Fight(g, r, t, r.type == RoomType.Arena ? Sim.ArenaTime + 6f : 18f);
+                        Log($"{r.type}: state {g.roomState[r.index]}");
+                        break;
+                    }
+            }
+        }
+
+        IEnumerator HazardCheck(Game g, string tag)
+        {
+            if (g.castle.hazards.Count == 0) { Log($"{tag}: no hazards placed"); yield break; }
+            var hz = g.castle.hazards[0];
+            var hero = g.me.hero;
+            hero.Teleport(hz.pos + new Vector3(0, 0, -hz.radius - 2.5f));
+            g.cam.Follow(hero);
+            yield return new WaitForSeconds(1f);
+            yield return Shot(tag + "_hazard");
+            g.godMode = false;
+            float hp0 = hero.hp;
+            hero.Teleport(hz.pos);
+            yield return new WaitForSeconds(2.2f);
+            Log($"{tag}: {hz.kind} hazard, hp {hp0:0} -> {hero.hp:0}, slow {hero.slowT:0.0} poison {hero.poisonT:0.0} burn {hero.burnT:0.0}");
+            yield return Shot(tag + "_in_hazard");
+            hero.Teleport(hz.pos + new Vector3(0, 0, -hz.radius - 2.5f));
+            g.godMode = true;
+            hero.hp = hero.maxHp; hero.slowT = hero.poisonT = hero.burnT = 0;
+            yield return new WaitForSeconds(0.5f);
         }
 
         void Finish()

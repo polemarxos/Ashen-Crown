@@ -125,8 +125,9 @@ namespace AshenCrown
         void ShowMenuScene()
         {
             ClearWorld();
-            castle = Castle.Generate(12345, 0);
+            castle = Castle.Generate(12345, 0, Area.Castle);
             view = CastleView.Build(castle);
+            Sky.Apply(castle.biome, view.transform);
             menuScene = view.transform;
             int combat = castle.rooms.FindIndex(r => r.type == RoomType.Combat && r.pillars.Count > 0);
             if (combat < 0) combat = castle.rooms.FindIndex(r => r.type == RoomType.Combat);
@@ -221,16 +222,83 @@ namespace AshenCrown
             if (!IsHost) return;
             seed = Random.Range(1, int.MaxValue);
             dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0;
-            BeginFloor(seed, 0);
+            BeginFloor(seed, 0, Area.Courtyard);
         }
 
-        void BeginFloor(int s, int f)
+        public Area area = Area.Courtyard;
+        public float arenaEnd;
+
+        /// <summary>The nearest thing the local hero can use right now, with its prompt (null when none).</summary>
+        public CastleView.Point FindInteract(Vector3 pos, out string prompt)
         {
-            w.Reset(Msg.StartFloor).I32(s).U8(f).U8((byte)players.Count);
+            prompt = null;
+            if (!view) return null;
+            CastleView.Point best = null; float bd = 3.6f;
+            foreach (var pt in view.points)
+            {
+                if (!pt.t) continue;
+                float d = Hero.Flat(pt.t.position - pos).magnitude;
+                if (d >= bd) continue;
+                var r = castle.rooms[pt.room];
+                byte st = roomState[pt.room];
+                string text = null;
+                switch (r.type)
+                {
+                    case RoomType.Shrine: if (st != 3) text = "pray at the shrine (heals everyone)"; break;
+                    case RoomType.Treasure: if (st != 3) text = "open the chest"; break;
+                    case RoomType.Altar: if (st != 3) text = "take the altar's bargain: 2 relics each, enemies hit 25% harder this floor"; break;
+                    case RoomType.Secret:
+                        if (pt.opt == 0 && st == 0) text = "break the cracked wall";
+                        else if (pt.opt == 1 && st == 2) text = "open the hidden chest";
+                        break;
+                    case RoomType.Merchant:
+                        {
+                            int cost = Sim.MerchantCost[pt.opt];
+                            string ware = pt.opt == 0 ? "healing draught (full health)" : pt.opt == 1 ? "a random relic" : "a weapon or armour piece";
+                            text = $"buy {ware} for {cost} souls  <color=#bbbbbb>(you have {Camp.souls})</color>";
+                            break;
+                        }
+                    case RoomType.Boss:
+                        if (st == 2 && pt.opt < nextAreas.Length)
+                        {
+                            var nb = Biome.Get(nextAreas[pt.opt]);
+                            text = $"enter <b>{nb.name}</b>  <color=#bbbbbb>({nb.subtitle})</color>";
+                        }
+                        break;
+                }
+                if (text == null) continue;
+                best = pt; bd = d; prompt = text;
+            }
+            return best;
+        }
+        public Area[] nextAreas = new Area[0];        // the two portals after this floor's boss
+        readonly List<Area> visited = new List<Area>();
+
+        void BeginFloor(int s, int f, Area a)
+        {
+            if (f == 0) visited.Clear();
+            visited.Add(a);
+            // route choice: two unvisited areas, then the castle
+            Area[] opts;
+            if (f >= Castle.FloorsPerAct - 1) opts = new Area[0];
+            else if (f == Castle.FloorsPerAct - 2) opts = new[] { Area.Castle };
+            else
+            {
+                var pool = new List<Area>();
+                foreach (var m in Biome.Middle) if (!visited.Contains(m)) pool.Add(m);
+                for (int i = 0; i < pool.Count; i++) { int j = Random.Range(i, pool.Count); (pool[i], pool[j]) = (pool[j], pool[i]); }
+                opts = pool.Count >= 2 ? new[] { pool[0], pool[1] } : pool.Count == 1 ? new[] { pool[0] } : new[] { Area.Castle };
+            }
+            w.Reset(Msg.StartFloor).I32(s).U8(f).U8((byte)a).U8(opts.Length);
+            foreach (var o in opts) w.U8((byte)o);
+            w.U8((byte)players.Count);
             foreach (var p in players) w.U8(p.pid).Str(p.name).U8((byte)p.cls);
             BroadcastW(true);
-            LoadFloor(s, f);
+            LoadFloor(s, f, a, opts);
         }
+
+        /// <summary>Host: test / debug jump straight to an area.</summary>
+        public void HostGoTo(int f, Area a) => BeginFloor(seed, f, a);
 
         // ------------------------------------------------------------ world
 
@@ -248,8 +316,9 @@ namespace AshenCrown
             later.Clear();
         }
 
-        void LoadFloor(int s, int f)
+        void LoadFloor(int s, int f, Area a, Area[] opts)
         {
+            area = a; nextAreas = opts;
             // keep hero health between floors
             var hp = new Dictionary<int, float>();
             foreach (var p in players) if (p.hero && !p.hero.down) hp[p.pid] = p.hero.hp;
@@ -262,8 +331,9 @@ namespace AshenCrown
             }
             else Camp.Gain(10, me);
             Camp.Save();
-            castle = Castle.Generate(s, f);
+            castle = Castle.Generate(s, f, a);
             view = CastleView.Build(castle);
+            Sky.Apply(castle.biome, view.transform);
             roomState = new byte[castle.rooms.Count];
             sim = IsHost ? new Sim(this) : null;
             int i = 0;
@@ -284,7 +354,15 @@ namespace AshenCrown
                         sim.GrantRelic(p, pool[Random.Range(0, pool.Count)]);
                     }
             if (me?.hero) cam.Follow(me.hero);
-            Notice(f >= Castle.FloorsPerAct - 1 ? "The Throne Floor" : $"Floor {f + 1}");
+            var bio = castle.biome;
+            Notice($"{bio.name}\n<size=60%>{bio.subtitle}</size>", 4.5f);
+            // static hazards exist on every peer (same seed), the host does their damage
+            for (int hi = 0; hi < castle.hazards.Count; hi++)
+            {
+                var hz = castle.hazards[hi];
+                ushort zid = (ushort)(65000 + hi);
+                zones[zid] = new Zone(zid, hz.kind, hz.pos, hz.radius, 1e6f, 255);
+            }
             Sfx.Ui("chime");
         }
 

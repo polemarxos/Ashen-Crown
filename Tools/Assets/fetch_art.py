@@ -6,11 +6,21 @@ import json, os, sys, time, urllib.request
 
 ROOT = os.path.join("Assets", "AshenCrown", "Resources", "Art")
 TEXTURES = ["castle_brick_07", "medieval_wall_01", "stone_tiles_02", "mixed_stone_tiles",
-            "dark_wooden_planks", "rusty_metal_02", "metal_plate", "brown_leather", "castle_wall_slates", "rough_linen", "velour_velvet", "fabric_leather_02"]
+            "dark_wooden_planks", "rusty_metal_02", "metal_plate", "brown_leather", "castle_wall_slates", "rough_linen", "velour_velvet", "fabric_leather_02",
+            # world areas
+            "cobblestone_floor_08", "grassy_cobblestone", "brown_mud_leaves_01", "forest_ground_04", "forest_leaves_02",
+            "leaves_forest_ground", "mossy_rock", "mud_forest", "muddy_tracks", "brown_mud_02", "rock_pitted_mossy",
+            "snow_02", "snow_floor", "rock_wall_08", "old_stone_wall", "stone_pathway", "rock_wall_02", "rock_wall_15",
+            "cracked_red_ground", "burned_ground_01"]
 MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wooden_axe", "large_castle_door",
           "large_iron_gate", "treasure_chest", "wine_barrel_01", "wooden_crate_01", "Chandelier_01",
           "wooden_candlestick", "gothic_statue", "stone_fire_pit", "Lantern_01",
-          "wooden_bookshelf_worn"]
+          "wooden_bookshelf_worn",
+          # world areas
+          "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "root_cluster_01", "fern_02", "shrub_01", "shrub_02",
+          "grass_bermuda_01", "grass_medium_01", "rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02",
+          "rock_07", "moss_01", "weed_plant_02", "nettle_plant"]
+HDRIS = ["belfast_sunset_puresky", "misty_pines", "moonless_golf", "horn-koppe_snow"]
 UA = {"User-Agent": "AshenCrown-fetch/1.0"}
 
 def get(url, tries=4):
@@ -71,8 +81,15 @@ def model(name):
         save(os.path.join(folder, rel), data)
     print("model", name)
 
+def hdri(name):
+    files = json.loads(get("https://api.polyhaven.com/files/" + name))
+    save(os.path.join(ROOT, "Sky", name + ".hdr"), get(files["hdri"]["1k"]["hdr"]["url"]))
+    print("hdri", name)
+
 if __name__ == "__main__":
     want = set(sys.argv[1:])
+    for h in HDRIS:
+        if not want or h in want: hdri(h)
     for t in TEXTURES:
         if not want or t in want: texture(t)
     for m in MODELS:

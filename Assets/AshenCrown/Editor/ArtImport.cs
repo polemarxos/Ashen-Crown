@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -16,12 +16,23 @@ namespace AshenCrown.EditorTools
             if (!IsArt(assetPath)) return;
             var ti = (TextureImporter)assetImporter;
             string n = System.IO.Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
+            if (assetPath.Contains("/Art/Sky/"))
+            {
+                // panoramic HDRI skies: big, clamped at the poles, kept in HDR
+                ti.textureType = TextureImporterType.Default;
+                ti.maxTextureSize = 4096;
+                ti.mipmapEnabled = false;
+                ti.wrapModeU = TextureWrapMode.Repeat; ti.wrapModeV = TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                ti.sRGBTexture = false;
+                return;
+            }
             ti.maxTextureSize = 1024;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
             ti.textureCompression = TextureImporterCompression.Compressed;
             if (n.Contains("_nor")) { ti.textureType = TextureImporterType.NormalMap; ti.sRGBTexture = false; }
-            else if (n.Contains("_rough") || n.Contains("_metal")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
+            else if (n.Contains("_rough") || n.Contains("_metal") || n.Contains("_alpha") || n.Contains("_mask")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
             else { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = true; }
             ti.wrapMode = TextureWrapMode.Repeat;
         }
@@ -31,7 +42,7 @@ namespace AshenCrown.EditorTools
             if (!assetPath.Contains("/AshenCrown/Resources/Audio/")) return;
             var ai = (AudioImporter)assetImporter;
             var st = ai.defaultSampleSettings;
-            bool music = assetPath.Contains("/music_");
+            bool music = assetPath.Contains("/music_") || assetPath.Contains("/amb_");
             st.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
             st.compressionFormat = AudioCompressionFormat.Vorbis;
             st.quality = music ? 0.6f : 0.75f;

@@ -1,12 +1,85 @@
-// Ashen Crown post-processing for the built-in pipeline: soft-threshold bloom, light colour grade and vignette.
+// Ashen Crown post-processing for the built-in pipeline: ambient occlusion, sun shafts, soft-threshold bloom,
+// light colour grade and vignette.
 Shader "Hidden/AshenCrown/Post"
 {
-    Properties { _MainTex ("", 2D) = "white" {} _Bloom ("", 2D) = "black" {} }
+    Properties { _MainTex ("", 2D) = "white" {} _Bloom ("", 2D) = "black" {} _AO ("", 2D) = "white" {} _Shafts ("", 2D) = "black" {} }
     CGINCLUDE
     #include "UnityCG.cginc"
     sampler2D _MainTex; float4 _MainTex_TexelSize; sampler2D _Bloom;
     float _Threshold, _Knee, _Intensity, _Vignette, _Exposure, _Saturation, _Contrast;
     float4 _Tint;
+    sampler2D_float _CameraDepthTexture;
+    sampler2D _AO, _Shafts;
+    float _AORadius, _AOStrength, _AOOn, _ShaftsOn;
+    float4 _SunPos, _ShaftColor;
+
+    float EyeDepth (float2 uv) { return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv)); }
+    float3 ViewPos (float2 uv, float d)
+    {
+        float2 p = uv * 2 - 1;
+        return float3(p.x / unity_CameraProjection._m00 * d, p.y / unity_CameraProjection._m11 * d, d);
+    }
+    // ambient occlusion from the depth buffer (normal-oriented hemisphere samples in screen space)
+    half4 fragAO (v2f i) : SV_Target
+    {
+        float d = EyeDepth(i.uv);
+        if (d > 70) return 1;
+        float3 P = ViewPos(i.uv, d);
+        float3 N = normalize(cross(ddy(P), ddx(P)));
+        if (N.z > 0) N = -N;
+        float noise = frac(sin(dot(i.uv * _ScreenParams.xy, float2(12.9898, 78.233))) * 43758.5453);
+        float rad = _AORadius * unity_CameraProjection._m11 * 0.5 / d;
+        float occ = 0;
+        const int K = 12;
+        for (int k = 0; k < K; k++)
+        {
+            float a = (k + noise) * 2.3999;
+            float rr = rad * (k + 1.0 + noise) / K;
+            float2 o = float2(cos(a), sin(a)) * rr;
+            o.x *= _ScreenParams.y / _ScreenParams.x;
+            float2 suv = i.uv + o;
+            float3 S = ViewPos(suv, EyeDepth(suv));
+            float3 v = S - P;
+            float len = length(v);
+            occ += max(0, dot(v / max(len, 1e-4), N) - 0.12) * saturate(1 - len / (_AORadius * 1.6));
+        }
+        occ /= K;
+        float ao = saturate(1 - occ * _AOStrength);
+        ao = lerp(ao, 1, saturate((d - 40) / 30));
+        return half4(ao, ao, ao, 1);
+    }
+    half4 fragAOBlur (v2f i) : SV_Target
+    {
+        float d0 = EyeDepth(i.uv);
+        float sum = 0, wsum = 0;
+        for (int x = -2; x <= 2; x++)
+            for (int y = -2; y <= 2; y++)
+            {
+                float2 uv = i.uv + float2(x, y) * _MainTex_TexelSize.xy;
+                float w = 1 / (1 + abs(EyeDepth(uv) - d0) * 4);
+                sum += tex2D(_MainTex, uv).r * w; wsum += w;
+            }
+        float ao = sum / wsum;
+        return half4(ao, ao, ao, 1);
+    }
+    // sun shafts: bright sky behind the scene, smeared toward the sun
+    half4 fragShaftMask (v2f i) : SV_Target
+    {
+        float raw = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv);
+        float sky = Linear01Depth(raw) > 0.995 ? 1 : 0;
+        half3 c = tex2D(_MainTex, i.uv).rgb;
+        float2 d = (i.uv - _SunPos.xy); d.x *= _ScreenParams.x / _ScreenParams.y;
+        float near = saturate(1 - length(d) * 1.4);
+        return half4(c * sky * (0.35 + near * near * 1.5), 1);
+    }
+    half4 fragShaftBlur (v2f i) : SV_Target
+    {
+        float2 step = (_SunPos.xy - i.uv) / 24.0 * 0.9;
+        float2 uv = i.uv;
+        half3 acc = 0; float wgt = 1;
+        for (int k = 0; k < 24; k++) { acc += tex2D(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += step; }
+        return half4(acc / 10.0, 1);
+    }
     struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
     v2f vert (appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
     half3 Box (float2 uv, float d)
@@ -29,7 +102,9 @@ Shader "Hidden/AshenCrown/Post"
     half4 fragFinal (v2f i) : SV_Target
     {
         half4 c = tex2D(_MainTex, i.uv);
-        half3 col = c.rgb * _Exposure + tex2D(_Bloom, i.uv).rgb * _Intensity;
+        half ao = lerp(1, tex2D(_AO, i.uv).r, _AOOn);
+        half3 col = c.rgb * ao * _Exposure + tex2D(_Bloom, i.uv).rgb * _Intensity;
+        col += tex2D(_Shafts, i.uv).rgb * _ShaftColor.rgb * _ShaftsOn;
         half l = dot(col, half3(0.2126, 0.7152, 0.0722));
         col = lerp(l.xxx, col, _Saturation);
         col = lerp(0.18, col, _Contrast) * _Tint.rgb;
@@ -57,6 +132,25 @@ Shader "Hidden/AshenCrown/Post"
         Pass { CGPROGRAM
                #pragma vertex vert
                #pragma fragment fragFinal
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragAO
+               #pragma target 3.0
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragAOBlur
+               #pragma target 3.0
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragShaftMask
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragShaftBlur
+               #pragma target 3.0
                ENDCG }
     }
 }

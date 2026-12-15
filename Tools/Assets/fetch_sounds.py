@@ -23,12 +23,22 @@ SOUNDS = {
     "roll":    ("cloth whoosh", 3, 1.2),
     "chime":   ("magic chime", 2, 3),
     "click":   ("ui click", 2, 0.4),
+    "ice":     ("ice crack", 2, 2.5),
+    "spikes":  ("metal spikes trap", 2, 2),
+    # area ambience (long loops)
+    "amb_rain":   ("rain", 1, 120),
+    "amb_wind":   ("blizzard wind", 1, 120),
+    "amb_swamp":  ("swamp frogs night ambience", 1, 120),
+    "amb_fire":   ("fire crackling burning", 1, 90),
+    "amb_cave":   ("cave ambience dripping", 1, 120),
+    "amb_battle": ("medieval battle distant", 1, 120),
     # music (long loops)
     "music_ambient": ("dark ambient drone", 1, 300),
     "music_boss":    ("epic battle music", 1, 300),
     "music_dungeon": ("dungeon ambience", 1, 300),
 }
-MIN_DUR = {"music_ambient": 40, "music_boss": 30, "music_dungeon": 40}
+MIN_DUR = {"music_ambient": 40, "music_boss": 30, "music_dungeon": 40,
+           "amb_rain": 25, "amb_wind": 25, "amb_swamp": 25, "amb_fire": 20, "amb_cave": 25, "amb_battle": 25}
 BAD = re.compile(r"gun|bullet|crossbow|denied|arrow|machine|sci-?fi|laser|car|phone|robot", re.I)
 
 def get(url, tries=5):

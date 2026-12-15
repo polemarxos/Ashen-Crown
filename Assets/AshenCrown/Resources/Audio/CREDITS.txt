@@ -1,3 +1,8 @@
+amb_cave_1.ogg | "Dripping water" by Electroviolence | https://freesound.org/s/234554/ | CC0
+amb_fire_1.ogg | "Fire Crackle and Flames 002" by TheWoodlandNomad | https://freesound.org/s/363092/ | CC0
+amb_rain_1.ogg | "Rain and Thunder 4" by FlatHill | https://freesound.org/s/237729/ | CC0
+amb_swamp_1.ogg | "Lake At Night.aif" by timgormly | https://freesound.org/s/148318/ | CC0
+amb_wind_1.ogg | "Wind__Artic__Cold.wav" by cobratronik | https://freesound.org/s/117136/ | CC0
 boom_1.ogg | "bad explosion" by deleted_user_364925 | https://freesound.org/s/47252/ | CC0
 boom_2.ogg | "Explosion" by qubodup | https://freesound.org/s/182429/ | CC0
 boom_3.ogg | "hit someting" by TROLlox_78 | https://freesound.org/s/274119/ | CC0
@@ -33,6 +38,8 @@ hurt_2.ogg | "GRUNT 2.wav" by vmgraw | https://freesound.org/s/257709/ | CC0
 hurt_3.ogg | "GRUNT 1.wav" by vmgraw | https://freesound.org/s/257710/ | CC0
 hurt_4.ogg | "Oof (original)" by unfa | https://freesound.org/s/719053/ | CC0
 hurt_5.ogg | "Male Death Sound" by Blankened | https://freesound.org/s/554443/ | CC0
+ice_1.ogg | "Hard Glass Impact" by deleted_user_3656686 | https://freesound.org/s/418194/ | CC0
+ice_2.ogg | "Ice Crack 1" by j_p_higgins | https://freesound.org/s/262635/ | CC0
 metal_1.ogg | "Sword.wav" by hello_flowers | https://freesound.org/s/37596/ | CC0
 metal_2.ogg | "Sword Clash" by loudernoises | https://freesound.org/s/334169/ | CC0
 metal_3.ogg | "Sword_Clash (7).wav" by JohnBuhr | https://freesound.org/s/326868/ | CC0
@@ -47,6 +54,8 @@ roar_3.ogg | "Scary Monster Roar #2" by NicknameLarry | https://freesound.org/s/
 roll_1.ogg | "Jacket/Cloth Rustle 9" by brandondelehoy | https://freesound.org/s/494797/ | CC0
 roll_2.ogg | "iron whoosh" by squidge316 | https://freesound.org/s/443466/ | CC0
 roll_3.ogg | "Whoosh (Clothing Drag)" by JonasTisell | https://freesound.org/s/496188/ | CC0
+spikes_1.ogg | "Spiketrap.wav" by Deathscyp | https://freesound.org/s/443806/ | CC0
+spikes_2.ogg | "Knife Slash Spike Trap sharp sound 4" by rtyrtyrtyrtyrtyrtyrtyrty | https://freesound.org/s/766480/ | CC0
 step_1.ogg | "Footstep on Stone 3" by sgossner | https://freesound.org/s/197780/ | CC0
 step_2.ogg | "FX_005_footstep_stone_l.wav" by d00121058 | https://freesound.org/s/390764/ | CC0
 step_3.ogg | "Foot_Stone1.wav" by mitchanary | https://freesound.org/s/505135/ | CC0

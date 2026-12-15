@@ -120,6 +120,21 @@ namespace AshenCrown
             souls += n;
         }
 
-        public static int KillSouls(EnemyType t) => t switch { EnemyType.Brute => 5, EnemyType.AshenKing => 60, EnemyType.Cultist => 2, _ => 1 };
+        public static int KillSouls(EnemyType t) => t switch
+        {
+            EnemyType.AshenKing => 60,
+            EnemyType.Brute or EnemyType.Golem => 5,
+            EnemyType.Cultist or EnemyType.Wraith or EnemyType.Wretch or EnemyType.SkeletonArcher or EnemyType.Soldier => 2,
+            _ => EnemyDef.Get(t).boss ? 40 : 1,
+        };
+
+        /// <summary>Spend souls during a run (the wandering merchant).</summary>
+        public static bool Spend(int amount)
+        {
+            if (souls < amount) return false;
+            souls -= amount;
+            Save();
+            return true;
+        }
     }
 }

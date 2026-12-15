@@ -94,6 +94,9 @@ namespace AshenCrown
             return ps;
         }
 
+        /// <summary>Status glow around a hero (burning, poisoned, chilled).</summary>
+        public static ParticleSystem Aura(Transform parent, Color c, bool fire) => Embers(parent, Vector3.up * (fire ? 0.6f : 1f), 0.5f, c);
+
         public static ParticleSystem Embers(Transform parent, Vector3 lp, float radius, Color? tint = null)
         {
             var go = new GameObject("Embers");

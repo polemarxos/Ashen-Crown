@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AshenCrown
 {
-    public enum RoomType : byte { Start, Combat, Elite, Shrine, Treasure, Stairs, Boss }
+    public enum RoomType : byte { Start, Combat, Elite, Shrine, Treasure, Stairs, Boss, Ambush, Arena, Merchant, Altar, Secret }
 
     public class Door
     {
@@ -23,7 +23,8 @@ namespace AshenCrown
         public readonly List<Door> doors = new List<Door>();
         public readonly List<Vector3> pillars = new List<Vector3>();
         public Vector3 Center => new Vector3(rect.center.x, 0, rect.center.y);
-        public bool Fight => type == RoomType.Combat || type == RoomType.Elite || type == RoomType.Boss;
+        public bool Fight => type == RoomType.Combat || type == RoomType.Elite || type == RoomType.Boss || type == RoomType.Arena;
+        public bool Gated => Fight || type == RoomType.Ambush;
         public bool Contains(Vector3 p, float inset = 0) =>
             p.x > rect.xMin + inset && p.x < rect.xMax - inset && p.z > rect.yMin + inset && p.z < rect.yMax - inset;
     }
@@ -33,71 +34,80 @@ namespace AshenCrown
         public Rect rect;
         public bool alongX;
         public int a, b;
+        public bool secret;        // blocked by a cracked wall until someone breaks it
     }
 
     /// <summary>Deterministic floor layout from (seed, floor). Same on every machine.</summary>
     public class Castle
     {
         public const float Slot = 44f, DoorWidth = 4f, CorridorWidth = 4.4f, CellSize = 1f;
-        public const int Grid = 4, FloorsPerAct = 3;
+        public const int Grid = 4, FloorsPerAct = 5;
 
         public int seed, floor;
+        public Area area;
+        public Biome biome => Biome.Get(area);
         public readonly List<Room> rooms = new List<Room>();
         public readonly List<Corridor> corridors = new List<Corridor>();
         public bool[,] walk;            // 1 m cells
         public Vector2 origin;          // world xz of cell (0,0)
         public int W, H;
 
-        public bool BossFloor => floor >= FloorsPerAct - 1;
+        public bool BossFloor => area == Area.Castle;
+        public bool FinalFloor => area == Area.Castle;
         public Room Start => rooms[0];
 
-        public static Castle Generate(int seed, int floor)
+        public static Castle Generate(int seed, int floor, Area area = Area.Castle)
         {
-            var c = new Castle { seed = seed, floor = floor };
+            var c = new Castle { seed = seed, floor = floor, area = area };
             c.Build(new System.Random(seed * 7919 + floor * 104729 + 17));
             return c;
         }
 
         void Build(System.Random rng)
         {
-            int mainLen = BossFloor ? 6 : 6 + floor;
+            // main path: start, fights, an elite, a shrine to recover, and the area boss
+            int mainLen = 6 + (floor >= 2 ? 1 : 0);
             List<Vector2Int> path = null;
             for (int attempt = 0; attempt < 200 && path == null; attempt++) path = Walk(rng, mainLen);
-            if (path == null) path = new List<Vector2Int> { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(3, 0) };
+            if (path == null) path = new List<Vector2Int> { new Vector2Int(0, 0), new Vector2Int(1, 0), new Vector2Int(2, 0), new Vector2Int(3, 0), new Vector2Int(3, 1), new Vector2Int(3, 2) };
 
             var used = new HashSet<Vector2Int>(path);
             var links = new List<(int, int)>();
+            var secretLinks = new HashSet<(int, int)>();
             for (int i = 0; i < path.Count; i++)
             {
                 RoomType t = RoomType.Combat;
                 if (i == 0) t = RoomType.Start;
-                else if (i == path.Count - 1) t = BossFloor ? RoomType.Boss : RoomType.Stairs;
-                else if (i == path.Count - 2 && !BossFloor) t = RoomType.Elite;
-                else if (i == path.Count - 2 && BossFloor) t = RoomType.Shrine;
+                else if (i == path.Count - 1) t = RoomType.Boss;
+                else if (i == path.Count - 2) t = RoomType.Shrine;
+                else if (i == path.Count - 3) t = RoomType.Elite;
                 AddRoom(rng, path[i], t);
                 if (i > 0) links.Add((i - 1, i));
             }
 
-            // Side rooms: a treasure room, and a shrine before the boss is on the path already.
-            var sides = new List<RoomType> { RoomType.Treasure };
-            if (!BossFloor) sides.Add(RoomType.Shrine);
-            if (floor > 0) sides.Add(RoomType.Combat);
+            // side rooms: treasure, one special encounter, sometimes an extra fight and a secret room
+            var encounters = new[] { RoomType.Ambush, RoomType.Arena, RoomType.Merchant, RoomType.Altar };
+            var sides = new List<RoomType> { RoomType.Treasure, encounters[rng.Next(encounters.Length)] };
+            if (floor >= 1) sides.Add(rng.NextDouble() < 0.5 ? RoomType.Combat : encounters[rng.Next(encounters.Length)]);
+            if (rng.NextDouble() < 0.6) sides.Add(RoomType.Secret);
             foreach (var st in sides)
             {
-                for (int tries = 0; tries < 40; tries++)
+                for (int tries = 0; tries < 60; tries++)
                 {
                     int from = 1 + rng.Next(System.Math.Max(1, path.Count - 2));
-                    var s = rooms[from].slot + Dir(rng.Next(4));
-                    if (s.x < 0 || s.y < 0 || s.x >= Grid || s.y >= Grid || used.Contains(s)) continue;
-                    used.Add(s);
-                    AddRoom(rng, s, st);
+                    var s2 = rooms[from].slot + Dir(rng.Next(4));
+                    if (s2.x < 0 || s2.y < 0 || s2.x >= Grid || s2.y >= Grid || used.Contains(s2)) continue;
+                    used.Add(s2);
+                    AddRoom(rng, s2, st);
                     links.Add((from, rooms.Count - 1));
+                    if (st == RoomType.Secret) secretLinks.Add((from, rooms.Count - 1));
                     break;
                 }
             }
 
-            foreach (var (a, b) in links) Connect(rooms[a], rooms[b]);
+            foreach (var (a, b) in links) { Connect(rooms[a], rooms[b]); if (secretLinks.Contains((a, b))) corridors[corridors.Count - 1].secret = true; }
             Pillars(rng);
+            Hazards(rng);
             Rasterize();
         }
 
@@ -129,7 +139,9 @@ namespace AshenCrown
             switch (t)
             {
                 case RoomType.Start: w = d = 16; break;
-                case RoomType.Shrine: case RoomType.Treasure: w = d = 15; break;
+                case RoomType.Shrine: case RoomType.Treasure: case RoomType.Merchant: case RoomType.Altar: case RoomType.Secret: w = d = 15; break;
+                case RoomType.Ambush: w = d = 18; break;
+                case RoomType.Arena: w = d = 24; break;
                 case RoomType.Stairs: w = d = 17; break;
                 case RoomType.Boss: w = d = 36; break;
                 case RoomType.Elite: w = 26; d = 24; break;
@@ -188,6 +200,47 @@ namespace AshenCrown
 
         public const float PillarHalf = 0.8f;
 
+        /// <summary>Static ground hazards (lava in the forge, bog in the marsh); enemies walk around them.</summary>
+        public readonly List<(ZoneKind kind, Vector3 pos, float radius)> hazards = new List<(ZoneKind, Vector3, float)>();
+        /// <summary>Spike plates (catacombs) that the host fires in turns.</summary>
+        public readonly List<Vector3> spikes = new List<Vector3>();
+
+        void Hazards(System.Random rng)
+        {
+            foreach (var r in rooms)
+            {
+                if (r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Arena && r.type != RoomType.Boss) continue;
+                int n = area == Area.Forge || area == Area.Marsh ? (r.type == RoomType.Boss ? 3 : 1 + rng.Next(2)) : 0;
+                for (int k = 0; k < n; k++)
+                {
+                    for (int tries = 0; tries < 20; tries++)
+                    {
+                        float rad = 1.8f + (float)rng.NextDouble() * 1.2f;
+                        var p = new Vector3(r.rect.xMin + rad + 2 + (float)rng.NextDouble() * (r.rect.width - 2 * rad - 4), 0,
+                                            r.rect.yMin + rad + 2 + (float)rng.NextDouble() * (r.rect.height - 2 * rad - 4));
+                        if ((p - r.Center).magnitude < 4f) continue;
+                        bool bad = false;
+                        foreach (var d in r.doors) if ((d.pos - p).magnitude < rad + 4f) bad = true;
+                        foreach (var pl in r.pillars) if ((pl - p).magnitude < rad + 2f) bad = true;
+                        foreach (var h in hazards) if ((h.pos - p).magnitude < rad + h.radius + 1f) bad = true;
+                        if (bad) continue;
+                        hazards.Add((area == Area.Forge ? ZoneKind.Lava : ZoneKind.Bog, p, rad));
+                        break;
+                    }
+                }
+                if (area == Area.Catacombs && r.type != RoomType.Boss)
+                {
+                    int m = 3 + rng.Next(3);
+                    for (int k = 0; k < m; k++)
+                    {
+                        var p = new Vector3(Mathf.Round(r.rect.xMin + 3 + (float)rng.NextDouble() * (r.rect.width - 6)), 0, Mathf.Round(r.rect.yMin + 3 + (float)rng.NextDouble() * (r.rect.height - 6)));
+                        if ((p - r.Center).magnitude < 2.5f) continue;
+                        spikes.Add(p);
+                    }
+                }
+            }
+        }
+
         void Rasterize()
         {
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
@@ -210,6 +263,15 @@ namespace AshenCrown
                         }
                     walk[x, z] = ok;
                 }
+            BlockHazards();
+        }
+
+        void BlockHazards()
+        {
+            foreach (var h in hazards)
+                for (int x = 0; x < W; x++)
+                    for (int z = 0; z < H; z++)
+                        if (walk[x, z] && (CellCenter(x, z) - h.pos).magnitude < h.radius + 0.4f) walk[x, z] = false;
         }
 
         public Vector2Int Cell(Vector3 p) => new Vector2Int(Mathf.FloorToInt(p.x - origin.x), Mathf.FloorToInt(p.z - origin.y));

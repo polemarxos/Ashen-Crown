@@ -89,7 +89,7 @@ namespace AshenCrown
             GUI.Label(new Rect(0, h * 0.12f, w, 120 * k), "ASHEN CROWN", title);
             GUI.Label(new Rect(0, h * 0.12f + 110 * k, w, 40 * k), "A co-op descent into the cursed castle", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter });
             float bw = 420 * k, bh = 58 * k, x = (w - bw) / 2, y = h * 0.42f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 410 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 450 * k)); return; }
             if (campOpen) { CampPanel(g); return; }
             if (Button(new Rect(x, y, bw, bh), "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
@@ -127,6 +127,8 @@ namespace AshenCrown
             PostFx.enabledByUser = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), PostFx.enabledByUser, " Bloom", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             bool fs = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (fs != Screen.fullScreen) Screen.fullScreen = fs;
+            y += 40 * k;
+            PostFx.aoByUser = GUI.Toggle(new Rect(x, y, w, 30 * k), PostFx.aoByUser, " Ambient occlusion", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             y += 50 * k;
             if (Button(new Rect(x, y, w, 50 * k), "Back")) { Settings.Save(); settingsOpen = false; }
         }
@@ -240,7 +242,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.6f));
             float bw = 420 * k, bh = 56 * k, x = (w - bw) / 2, y = h * 0.35f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 410 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 450 * k)); return; }
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
             if (g.me != null)
             {
@@ -283,7 +285,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
-            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You reached floor {g.floor + 1}.") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {Castle.FloorsPerAct}).") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             float bw = 420 * k, x = (w - bw) / 2, y = h * 0.6f;
             if (g.IsHost)
             {
@@ -358,7 +360,7 @@ namespace AshenCrown
 
             // floor / objective
             string obj = Objective(g, hero);
-            GUI.Label(new Rect(w - 520 * k, 20 * k, 500 * k, 30 * k), $"<b>Floor {g.floor + 1} / {Castle.FloorsPerAct}</b>", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
+            GUI.Label(new Rect(w - 520 * k, 20 * k, 500 * k, 30 * k), $"<b>{g.castle.biome.name}</b>  ·  Floor {g.floor + 1} / {Castle.FloorsPerAct}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
             GUI.Label(new Rect(w - 520 * k, 50 * k, 500 * k, 60 * k), obj, new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             if (g.dmgMul > 1 || g.cdMul < 1 || g.hpBonus > 0 || g.staminaBonus > 0)
                 GUI.Label(new Rect(w - 520 * k, 80 * k, 500 * k, 30 * k), $"Blessings: dmg ×{g.dmgMul:0.00} · cd ×{g.cdMul:0.00} · +{g.hpBonus} hp · +{g.staminaBonus} stamina", new GUIStyle(small) { alignment = TextAnchor.UpperRight });
@@ -413,12 +415,8 @@ namespace AshenCrown
             }
 
             // interact prompt
-            int room = g.castle.RoomAt(hero.Pos);
-            if (room >= 0 && g.view && g.view.interactables.TryGetValue(room, out var t) && t && g.roomState[room] != 3 && Hero.Flat(t.position - hero.Pos).magnitude < 4.5f)
-            {
-                string what = g.castle.rooms[room].type switch { RoomType.Shrine => "pray at the shrine (heals everyone)", RoomType.Treasure => "open the chest", _ => "descend the stairs" };
-                GUI.Label(new Rect(0, h * 0.62f, w, 40 * k), "<b>F</b>  " + what, center);
-            }
+            if (g.FindInteract(hero.Pos, out var what) != null)
+                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), "<b>F</b>  " + what, new GUIStyle(center) { wordWrap = true });
             if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
             if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid)
             {
@@ -443,9 +441,13 @@ namespace AshenCrown
                 if (g.roomState[i] == 1)
                 {
                     int alive = g.enemies.Values.Count(e => e && e.Alive && e.room == i);
+                    if (g.castle.rooms[i].type == RoomType.Arena) return $"Survive the arena · {Mathf.Max(0, Mathf.CeilToInt(g.arenaEnd - Time.time))} s";
                     return $"Survive the fight · {alive} enemies";
                 }
-            return g.castle.BossFloor ? "Find the throne room" : "Find the stairs down";
+            int boss = g.castle.rooms.FindIndex(r => r.type == RoomType.Boss);
+            if (boss >= 0 && g.roomState[boss] >= 2 && g.nextAreas.Length > 0) return "Step through a portal to go on";
+            var bossName = EnemyDef.Get(g.castle.biome.boss).name;
+            return g.castle.FinalFloor ? "Find the throne room" : $"Find and defeat {bossName}";
         }
     }
 }

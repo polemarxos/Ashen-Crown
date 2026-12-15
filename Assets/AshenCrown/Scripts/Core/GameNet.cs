@@ -135,7 +135,7 @@ namespace AshenCrown
                         break;
                     }
                 case Msg.Interact:
-                    if (state == GameState.Play) sim?.Interact(p, r.U8());
+                    if (state == GameState.Play) { int ri = r.U8(); int opt = r.U8(); sim?.Interact(p, ri, opt); }
                     break;
                 case Msg.Loadout:
                     ReadUps(r, p);
@@ -191,7 +191,10 @@ namespace AshenCrown
                     }
                 case Msg.StartFloor:
                     {
-                        int s = r.I32(); int f = r.U8(); int n = r.U8();
+                        int s = r.I32(); int f = r.U8(); var ar = (Area)r.U8();
+                        int no = r.U8(); var opts = new Area[no];
+                        for (int k = 0; k < no; k++) opts[k] = (Area)r.U8();
+                        int n = r.U8();
                         var list = new List<PlayerInfo>();
                         for (int i = 0; i < n; i++)
                         {
@@ -203,7 +206,7 @@ namespace AshenCrown
                         }
                         players.Clear(); players.AddRange(list);
                         if (f == 0) { dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0; }
-                        LoadFloor(s, f);
+                        LoadFloor(s, f, ar, opts);
                         break;
                     }
                 case Msg.PStates:
@@ -262,8 +265,8 @@ namespace AshenCrown
                     }
                 case Msg.HitPlayer:
                     {
-                        int pid = r.U8(); int amount = r.U16(); var from = r.V2();
-                        if (me != null && pid == me.pid && me.hero) me.hero.TakeHit(amount, from);
+                        int pid = r.U8(); int amount = r.U16(); var from = r.V2(); var fx = (HitFx)r.U8();
+                        if (me != null && pid == me.pid && me.hero) me.hero.TakeHit(amount, from, fx);
                         break;
                     }
                 case Msg.HealPlayer:
@@ -286,6 +289,12 @@ namespace AshenCrown
                             int pid = r.U8();
                             if (me != null && pid == me.pid && me.hero) me.hero.Respawn();
                         }
+                        break;
+                    }
+                case Msg.Hazard:
+                    {
+                        var hk = (HazardKind)r.U8(); var hp = r.V2();
+                        Hazards.Show(hk, hp);
                         break;
                     }
                 case Msg.Zone:
@@ -372,12 +381,20 @@ namespace AshenCrown
                     }
                 }
                 var rr = castle.rooms[idx];
-                if (rr.type == RoomType.Boss) { Notice("The Ashen King awakens", 4); Sfx.Play("roar", rr.Center, 1f, 0.3f); }
+                if (rr.type == RoomType.Boss) { Notice(EnemyDef.Get(castle.biome.boss).name + " awakens", 4); Sfx.Play("roar", rr.Center, 1f, 0.3f); }
+                if (rr.type == RoomType.Arena) arenaEnd = Time.time + Sim.ArenaTime;
             }
             else if (st == 2)
             {
+                var rr = castle.rooms[idx];
+                if (rr.type == RoomType.Secret) { view?.BreakSecret(idx); return; }
                 view?.SetRoomGates(idx, false);
-                Notice("Room cleared", 2.5f);
+                if (rr.type == RoomType.Boss && nextAreas.Length > 0)
+                {
+                    view?.SpawnPortals(idx, nextAreas);
+                    Notice(nextAreas.Length > 1 ? "Choose your path: step through a portal" : "The way to the castle is open", 4);
+                }
+                else Notice("Room cleared", 2.5f);
                 Sfx.Ui("chime");
             }
             else if (st == 3)
@@ -430,9 +447,9 @@ namespace AshenCrown
             Broadcast(mw, true);
         }
 
-        public void HostNextFloor()
+        public void HostNextFloor(Area next)
         {
-            BeginFloor(seed, floor + 1);
+            BeginFloor(seed, floor + 1, next);
         }
 
         static void WriteUps(Writer o) { for (int i = 0; i < (int)Up.Count; i++) o.U8(Camp.level[i]); }
@@ -493,7 +510,7 @@ namespace AshenCrown
             else if (p.hero) p.hero.RecalcStats();
         }
 
-        public void SendInteract(int room) => Send(w.Reset(Msg.Interact).U8(room), true);
+        public void SendInteract(int room, int option = 0) => Send(w.Reset(Msg.Interact).U8(room).U8(option), true);
 
         public void SendCast(int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {

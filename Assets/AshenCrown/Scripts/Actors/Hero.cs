@@ -105,6 +105,7 @@ namespace AshenCrown
         {
             var g = Game.I;
             rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
+            Statuses(dt);
             if (spinT > 0) SpinTick(dt);
 
             if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
@@ -140,7 +141,7 @@ namespace AshenCrown
             else if (rollT > 0) vel = rollDir * 8.2f;
             else
             {
-                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f);
+                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f);
                 vel = move * speed;
                 if (move.sqrMagnitude > 0.01f && castLock <= 0)
                 {
@@ -249,14 +250,16 @@ namespace AshenCrown
         void TryInteract()
         {
             var g = Game.I;
-            int room = g.castle.RoomAt(Pos);
-            if (room < 0) return;
-            var r = g.castle.rooms[room];
-            if (r.type == RoomType.Shrine || r.type == RoomType.Treasure || r.type == RoomType.Stairs)
+            var pt = g.FindInteract(Pos, out _);
+            if (pt == null) return;
+            var r = g.castle.rooms[pt.room];
+            if (r.type == RoomType.Merchant)
             {
-                if (g.view.interactables.TryGetValue(room, out var t) && t && Flat(t.position - Pos).magnitude < 4.5f)
-                    g.SendInteract(room);
+                // souls are each player's own: pay here, the host hands out the goods
+                if (!Camp.Spend(Sim.MerchantCost[pt.opt])) { g.Notice("Not enough souls", 2f); Sfx.Ui("click"); return; }
+                Sfx.Ui("chime");
             }
+            g.SendInteract(pt.room, pt.opt);
         }
 
         public static Vector3 Flat(Vector3 v) { v.y = 0; return v; }
@@ -393,10 +396,62 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ health (owner)
 
-        public void TakeHit(int amount, Vector3 from)
+        // ------------------------------------------------------------ status effects (slow, poison, burn)
+
+        public float slowT, poisonT, burnT;
+        float dotT, dotAcc;
+        ParticleSystem statusFx; HitFx statusShown;
+
+        void Statuses(float dt)
+        {
+            slowT -= dt; poisonT -= dt; burnT -= dt;
+            if (down) { slowT = poisonT = burnT = 0; }
+            float dps = (poisonT > 0 ? 4f : 0f) + (burnT > 0 ? 5f : 0f);
+            if (dps > 0 && !Game.I.godMode)
+            {
+                dotAcc += dps * dt; dotT -= dt;
+                if (dotT <= 0)
+                {
+                    dotT = 1f;
+                    int d = Mathf.FloorToInt(dotAcc); dotAcc -= d;
+                    if (d > 0)
+                    {
+                        hp -= d;
+                        Fx.Num(Pos + Vector3.up * 2.1f, d.ToString(), poisonT > 0 ? new Color(0.55f, 0.95f, 0.3f) : new Color(1f, 0.6f, 0.2f), 0.75f);
+                        if (hp <= 0) GoDown();
+                    }
+                }
+            }
+            else { dotAcc = 0; dotT = 0.5f; }
+            var want = burnT > 0 ? HitFx.Burn : poisonT > 0 ? HitFx.Poison : slowT > 0 ? HitFx.Slow : HitFx.None;
+            if (want != statusShown)
+            {
+                statusShown = want;
+                if (statusFx) { statusFx.Stop(); Destroy(statusFx.gameObject, 2f); statusFx = null; }
+                if (want != HitFx.None)
+                {
+                    var col = want == HitFx.Burn ? new Color(1f, 0.5f, 0.15f) : want == HitFx.Poison ? new Color(0.45f, 0.9f, 0.25f) : new Color(0.6f, 0.85f, 1f);
+                    statusFx = Fx.Aura(transform, col, want == HitFx.Burn);
+                }
+            }
+        }
+
+        public void ApplyStatus(HitFx fx)
+        {
+            switch (fx)
+            {
+                case HitFx.Slow: if (slowT <= 0) Fx.Num(Pos + Vector3.up * 2.4f, "slowed", new Color(0.6f, 0.85f, 1f), 0.7f); slowT = 2.5f; break;
+                case HitFx.Poison: if (poisonT <= 0) Fx.Num(Pos + Vector3.up * 2.4f, "poisoned", new Color(0.55f, 0.95f, 0.3f), 0.7f); poisonT = 4f; break;
+                case HitFx.Burn: if (burnT <= 0) Fx.Num(Pos + Vector3.up * 2.4f, "burning", new Color(1f, 0.6f, 0.2f), 0.7f); burnT = 3f; break;
+            }
+        }
+
+        public void TakeHit(int amount, Vector3 from, HitFx fx = HitFx.None)
         {
             if (down || Game.I.godMode) return;
-            if (iframeT > 0 || rollT > 0.1f) { Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f); return; }
+            if (iframeT > 0 || rollT > 0.1f) { if (amount >= 10) Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f); return; }
+            if (fx != HitFx.None) ApplyStatus(fx);
+            if (amount <= 0) return;
             float mul = 1f;
             if (guardT > 0) mul *= 0.3f;
             if (info.Has(R.StoneSkin)) mul *= 0.88f;

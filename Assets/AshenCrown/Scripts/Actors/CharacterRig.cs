@@ -115,9 +115,33 @@ namespace AshenCrown
             if (wL != null && handL)
             {
                 if (wL.Contains("Lantern")) weaponL = Art.Prop(wL, 0.42f * ws, transform, Vector3.zero).transform;
+                else if (wL == "bow") weaponL = Bow(ws);
                 else weaponL = Art.Weapon(wL, (wL.Contains("shield") ? 1.0f : 0.4f) * ws, transform, wL.Contains("shield") ? Art.Grip.Shield : wL.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
             }
             mpb = new MaterialPropertyBlock();
+        }
+
+        /// <summary>A longbow built from short segments: grip at the origin, limbs along +Y, belly toward -Z.</summary>
+        Transform Bow(float s)
+        {
+            var root = new GameObject("bow").transform;
+            root.SetParent(transform, false);
+            var wood = Art.Mat("T_dark_wooden_planks");
+            float R = 0.62f * s;
+            Vector3 P(float deg) { float a = deg * Mathf.Deg2Rad; return new Vector3(0, R * Mathf.Sin(a), R * Mathf.Cos(a) - R); }
+            const int n = 10; const float span = 64f;
+            for (int i = 0; i < n; i++)
+            {
+                float a0 = -span + 2 * span * i / n, a1 = -span + 2 * span * (i + 1) / n;
+                var p0 = P(a0); var p1 = P(a1);
+                float thick = Mathf.Lerp(0.035f, 0.018f, Mathf.Abs((a0 + a1) * 0.5f) / span) * s;
+                var seg = CastleView.Prim(PrimitiveType.Cylinder, root, (p0 + p1) / 2, new Vector3(thick, (p1 - p0).magnitude / 2, thick), wood);
+                seg.localRotation = Quaternion.FromToRotation(Vector3.up, p1 - p0);
+            }
+            var t0 = P(-span); var t1 = P(span);
+            var str = CastleView.Prim(PrimitiveType.Cylinder, root, (t0 + t1) / 2, new Vector3(0.004f * s, (t1 - t0).magnitude / 2, 0.004f * s), Art.Color(new Color(0.8f, 0.78f, 0.7f), 0.1f));
+            str.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return root;
         }
 
         void BuildMasks()

@@ -41,11 +41,12 @@ namespace AshenCrown
         GearOffer,        // S->owner gear found (slot, mod, rarity)
         Equip,            // C->S take the offered gear in slot
         GearSet,          // S->C pid now wears gear
+        Hazard,           // S->C area hazard kind, pos (siege strike, icicle, spikes)
     }
 
     public static class Proto
     {
-        public const int Version = 3;
+        public const int Version = 4;
     }
 
     public class Writer

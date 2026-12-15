@@ -2,16 +2,23 @@ using UnityEngine;
 
 namespace AshenCrown
 {
-    /// <summary>Bloom (fire, embers, magic glow), a warm grade and a vignette. Settings → Bloom turns it off.</summary>
+    /// <summary>
+    /// Ambient occlusion, sun shafts (outdoor areas), bloom (fire, embers, magic glow), a warm grade and a vignette.
+    /// Settings: Bloom turns the bloom and grade off; Ambient occlusion turns the AO off.
+    /// </summary>
     [RequireComponent(typeof(Camera))]
     public class PostFx : MonoBehaviour
     {
         Material m;
         readonly RenderTexture[] chain = new RenderTexture[6];
         public static bool enabledByUser = true;
+        public static bool aoByUser = true;
+        Camera cam;
 
         void Start()
         {
+            cam = GetComponent<Camera>();
+            cam.depthTextureMode |= DepthTextureMode.Depth;
             var src = Resources.Load<Material>("Mats/Post");
             if (src && src.shader && src.shader.isSupported) m = new Material(src);
             else Debug.LogWarning("[PostFx] post shader missing or unsupported");
@@ -19,7 +26,57 @@ namespace AshenCrown
 
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
-            if (!m || !enabledByUser) { Graphics.Blit(src, dst); return; }
+            if (!m || (!enabledByUser && !aoByUser)) { Graphics.Blit(src, dst); return; }
+            RenderTexture ao = null, shafts = null;
+            // ambient occlusion at half resolution, then a depth-aware blur
+            m.SetFloat("_AOOn", aoByUser ? 1f : 0f);
+            if (aoByUser)
+            {
+                m.SetFloat("_AORadius", 0.9f);
+                m.SetFloat("_AOStrength", 1.6f);
+                var a0 = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8);
+                ao = RenderTexture.GetTemporary(src.width / 2, src.height / 2, 0, RenderTextureFormat.R8);
+                Graphics.Blit(src, a0, m, 4);
+                Graphics.Blit(a0, ao, m, 5);
+                RenderTexture.ReleaseTemporary(a0);
+                m.SetTexture("_AO", ao);
+            }
+            // sun shafts when the sun is in front of the camera
+            float sunOn = 0f;
+            var sun = Sky.sun;
+            if (enabledByUser && sun && sun.isActiveAndEnabled)
+            {
+                var sp = cam.WorldToViewportPoint(cam.transform.position - sun.transform.forward * 500f);
+                if (sp.z > 0)
+                {
+                    float off = Mathf.Max(0, Mathf.Max(Mathf.Abs(sp.x - 0.5f), Mathf.Abs(sp.y - 0.5f)) - 0.5f);
+                    sunOn = Mathf.Clamp01(1f - off * 1.5f);
+                }
+                if (sunOn > 0.01f)
+                {
+                    m.SetVector("_SunPos", new Vector4(sp.x, sp.y, 0, 0));
+                    m.SetColor("_ShaftColor", sun.color * (0.45f * sunOn));
+                    int qw = src.width / 4, qh = src.height / 4;
+                    var s0 = RenderTexture.GetTemporary(qw, qh, 0, src.format);
+                    shafts = RenderTexture.GetTemporary(qw, qh, 0, src.format);
+                    Graphics.Blit(src, s0, m, 6);
+                    Graphics.Blit(s0, shafts, m, 7);
+                    Graphics.Blit(shafts, s0, m, 7);
+                    Graphics.Blit(s0, shafts);
+                    RenderTexture.ReleaseTemporary(s0);
+                    m.SetTexture("_Shafts", shafts);
+                }
+            }
+            m.SetFloat("_ShaftsOn", sunOn > 0.01f ? 1f : 0f);
+            if (!enabledByUser)
+            {
+                m.SetFloat("_Intensity", 0f); m.SetFloat("_Exposure", 1f); m.SetFloat("_Saturation", 1f); m.SetFloat("_Contrast", 1f);
+                m.SetColor("_Tint", Color.white); m.SetFloat("_Vignette", 0f);
+                m.SetTexture("_Bloom", Texture2D.blackTexture);
+                Graphics.Blit(src, dst, m, 3);
+                if (ao) RenderTexture.ReleaseTemporary(ao);
+                return;
+            }
             m.SetFloat("_Threshold", 1.0f);
             m.SetFloat("_Knee", 0.5f);
             m.SetFloat("_Intensity", 0.55f);
@@ -45,6 +102,8 @@ namespace AshenCrown
             m.SetTexture("_Bloom", cur);
             Graphics.Blit(src, dst, m, 3);
             for (int i = 0; i < n; i++) { RenderTexture.ReleaseTemporary(chain[i]); chain[i] = null; }
+            if (ao) RenderTexture.ReleaseTemporary(ao);
+            if (shafts) RenderTexture.ReleaseTemporary(shafts);
         }
     }
 }
