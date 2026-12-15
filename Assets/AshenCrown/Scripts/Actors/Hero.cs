@@ -261,7 +261,7 @@ namespace AshenCrown
             switch (ab.fx)
             {
                 case Eff.Cone:
-                    Fx.Slash(pos, dir, ab.range, ab.radius, new Color(col.r, col.g, col.b, 0.35f));
+                    Fx.Slash(pos, dir, ab.range, ab.radius, new Color(col.r, col.g, col.b, 0.5f));
                     Sfx.Play("swing", pos, 0.7f);
                     break;
                 case Eff.Bolt:

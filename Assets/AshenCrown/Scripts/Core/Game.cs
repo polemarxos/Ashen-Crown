@@ -101,7 +101,11 @@ namespace AshenCrown
             }
             cube.Apply();
             RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+#if UNITY_2022_1_OR_NEWER
             RenderSettings.customReflectionTexture = cube;
+#else
+            RenderSettings.customReflection = cube;
+#endif
             RenderSettings.reflectionIntensity = 1f;
         }
 

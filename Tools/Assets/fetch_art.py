@@ -10,7 +10,7 @@ TEXTURES = ["castle_brick_07", "medieval_wall_01", "stone_tiles_02", "mixed_ston
 MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wooden_axe", "large_castle_door",
           "large_iron_gate", "treasure_chest", "wine_barrel_01", "wooden_crate_01", "Chandelier_01",
           "wooden_candlestick", "gothic_statue", "stone_fire_pit", "Lantern_01",
-          "wooden_bookshelf_worn", "WoodenTable_01"]
+          "wooden_bookshelf_worn"]
 UA = {"User-Agent": "AshenCrown-fetch/1.0"}
 
 def get(url, tries=4):

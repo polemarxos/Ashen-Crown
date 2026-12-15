@@ -60,10 +60,10 @@ namespace AshenCrown.EditorTools
             Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
             Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);
             Char("C_Warden", "metal_plate", new Color(0.8f, 0.6f, 0.34f), 0.6f, 0.9f);
-            Char("C_Hollow", "rusty_metal_02", new Color(0.75f, 0.70f, 0.64f), 0.6f, 1f);
+            Char("C_Hollow", "rusty_metal_02", new Color(0.5f, 0.47f, 0.44f), 0.35f, 1f);
             Char("C_Ghoul", "castle_wall_slates", new Color(0.62f, 0.66f, 0.58f), 0f, 1f);
             Char("C_Cultist", "brown_leather", new Color(0.18f, 0.10f, 0.20f), 0f, 1f);
-            Char("C_Brute", "rusty_metal_02", new Color(0.45f, 0.36f, 0.30f), 0.7f, 1f);
+            Char("C_Brute", "rusty_metal_02", new Color(0.36f, 0.3f, 0.26f), 0.4f, 1f);
             Char("C_Boss", "metal_plate", new Color(0.3f, 0.26f, 0.24f), 0.85f, 0.7f);
             Char("C_Joints", "brown_leather", new Color(0.12f, 0.10f, 0.09f), 0f, 1f);
 

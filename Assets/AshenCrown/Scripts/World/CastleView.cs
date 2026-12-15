@@ -57,8 +57,10 @@ namespace AshenCrown
             foreach (var c in castle.corridors)
             {
                 set[floorM].Plane(c.rect, 0, true);
-                set[ceil].Plane(c.rect, CorrH, false);
-                var rr = c.rect;
+                // corridor parts stop at the room walls' outer faces (no coplanar faces = no z-fighting)
+                var rr = c.alongX ? Rect.MinMaxRect(c.rect.xMin + Thick, c.rect.yMin, c.rect.xMax - Thick, c.rect.yMax)
+                                  : Rect.MinMaxRect(c.rect.xMin, c.rect.yMin + Thick, c.rect.xMax, c.rect.yMax - Thick);
+                set[ceil].Plane(rr, CorrH, false);
                 if (c.alongX)
                 {
                     WallBox(set[corrWall], new Vector3(rr.xMin, 0, rr.yMin - Thick), new Vector3(rr.xMax, CorrH, rr.yMin));
@@ -107,8 +109,8 @@ namespace AshenCrown
         {
             bool alongX = Mathf.Abs(c.x - a.x) > 0.1f;
             float lo = alongX ? a.x : a.z, hi = alongX ? c.x : c.z;
-            // extend to cover corners
-            lo -= Thick; hi += Thick;
+            // walls along x run past the corners; walls along z fit between them
+            if (alongX) { lo -= Thick; hi += Thick; }
             var cuts = new List<(float, float)>();
             foreach (var d in r.doors)
                 if (Vector3.Dot(d.outward, outward) > 0.9f)
@@ -234,7 +236,6 @@ namespace AshenCrown
             {
                 case RoomType.Start:
                     Art.Prop("gothic_statue", 3.2f, root, c + new Vector3(0, 0, hd - 2f), 180);
-                    Art.Prop("WoodenTable_01", 0.85f, root, c + new Vector3(-hw + 2.2f, 0, 0), 90);
                     break;
                 case RoomType.Shrine:
                     {
@@ -265,9 +266,11 @@ namespace AshenCrown
                         var throne = new GameObject("Throne").transform;
                         throne.SetParent(root, false);
                         throne.position = c + new Vector3(0, 0, hd - 3.5f);
-                        var stone = Art.Mat("T_castle_brick_07");
-                        Prim(PrimitiveType.Cube, throne, new Vector3(0, 0.3f, 0), new Vector3(7, 0.6f, 4), stone);
-                        Prim(PrimitiveType.Cube, throne, new Vector3(0, 0.8f, 0.5f), new Vector3(4.5f, 0.5f, 2.5f), stone);
+                        var tp = throne.position;
+                        var mb = new MeshB();
+                        mb.Box(tp + new Vector3(-3.5f, 0, -2f), tp + new Vector3(3.5f, 0.6f, 2f));
+                        mb.Box(tp + new Vector3(-2.25f, 0.6f, -0.75f), tp + new Vector3(2.25f, 1.05f, 1.75f));
+                        MeshB.Make("Dais", mb.ToMesh("dais"), Art.Mat("T_castle_brick_07"), transform);
                         Prim(PrimitiveType.Cube, throne, new Vector3(0, 3.0f, 1.4f), new Vector3(2.4f, 4f, 0.5f), Art.Color(new Color(0.06f, 0.05f, 0.05f), 0.5f, 0.6f));
                         Art.Prop("Chandelier_01", 2.4f, root, c + Vector3.up * (r.height - 2.6f), 0);
                         var chan = PointLight(root, c + Vector3.up * (r.height - 3f), new Color(1f, 0.6f, 0.3f), 26, 2.2f);
@@ -291,7 +294,6 @@ namespace AshenCrown
                         chan.shadowStrength = 0.85f;
                         chan.gameObject.AddComponent<Flicker>();
                     }
-                    if (rng.NextDouble() < 0.5) Art.Prop("WoodenTable_01", 0.85f, root, c + new Vector3(0, 0, -hd + 2.5f), 0);
                     break;
             }
         }
@@ -318,14 +320,13 @@ namespace AshenCrown
             var t = new GameObject("Stairwell").transform;
             t.SetParent(root, false);
             t.position = c;
-            var stone = Art.Mat("T_castle_brick_07");
-            // low wall ring around a dark square with a glowing rune
-            for (int i = 0; i < 4; i++)
-            {
-                var rot = Quaternion.Euler(0, i * 90, 0);
-                var seg = Prim(PrimitiveType.Cube, t, rot * new Vector3(0, 0.45f, 2.6f), new Vector3(4.2f, 0.9f, 0.5f), stone);
-                seg.localRotation = rot;
-            }
+            // low wall around a dark shaft with a glowing rune
+            var mb = new MeshB();
+            mb.Box(c + new Vector3(-2.85f, 0, -2.85f), c + new Vector3(2.85f, 0.9f, -2.35f));
+            mb.Box(c + new Vector3(-2.85f, 0, 2.35f), c + new Vector3(2.85f, 0.9f, 2.85f));
+            mb.Box(c + new Vector3(-2.85f, 0, -2.35f), c + new Vector3(-2.35f, 0.9f, 2.35f));
+            mb.Box(c + new Vector3(2.35f, 0, -2.35f), c + new Vector3(2.85f, 0.9f, 2.35f));
+            MeshB.Make("StairWall", mb.ToMesh("stairwall"), Art.Mat("T_castle_brick_07"), transform);
             var hole = Prim(PrimitiveType.Cube, t, new Vector3(0, 0.02f, 0), new Vector3(4.7f, 0.04f, 4.7f), Art.Color(new Color(0.005f, 0.005f, 0.008f), 0f));
             var rune = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.06f, 0), new Vector3(3.2f, 0.005f, 3.2f), Art.Glow(new Color(0.9f, 0.35f, 0.1f), 2.5f));
             var l = PointLight(t, new Vector3(0, 1.2f, 0), new Color(1f, 0.45f, 0.15f), 9, 2f);

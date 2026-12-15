@@ -49,6 +49,7 @@ namespace AshenCrown
             var m = Art.Character();
             model = m.transform;
             model.SetParent(transform, false);
+            model.localRotation = Quaternion.Euler(0, 180, 0); // UAL faces -Z
             animator = m.GetComponent<Animator>() ?? m.AddComponent<Animator>();
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -219,9 +220,13 @@ namespace AshenCrown
             var across = (indexL.position - pinkyL.position).normalized;
             var fingers = (middleL.position - handL.position).normalized;
             var outward = Vector3.Cross(fingers, across).normalized; // back of the left hand
+            if (Vector3.Dot(outward, -transform.right) < 0) outward = -outward;
             var forearm = lowerArmL ? Vector3.Lerp(lowerArmL.position, handL.position, 0.6f) : handL.position;
-            weaponL.rotation = Quaternion.LookRotation(outward, across);
-            weaponL.position = forearm + outward * 0.09f * transform.lossyScale.y;
+            // keep the shield upright, covering the front-left of the body
+            var face = (outward * 0.55f + transform.forward).normalized;
+            var up = Vector3.ProjectOnPlane(Vector3.up + across * 0.3f, face).normalized;
+            weaponL.rotation = Quaternion.LookRotation(face, up);
+            weaponL.position = forearm + face * 0.1f * transform.lossyScale.y;
         }
 
         public void SetVisible(bool v)

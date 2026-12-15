@@ -187,8 +187,9 @@ namespace AshenCrown
             {
                 float a = (yaw - arcDeg / 2 + arcDeg * i / n) * Mathf.Deg2Rad;
                 var d = new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                v.Add(d * range * 0.45f); v.Add(d * range);
-                uv.Add(new Vector2(0.5f, 0.5f)); uv.Add(new Vector2(0.5f, 0.98f));
+                v.Add(d * range * 0.72f); v.Add(d * range);
+                float edge = Mathf.Sin(Mathf.PI * i / n);
+                uv.Add(new Vector2(0.5f, 0.98f - 0.3f * edge)); uv.Add(new Vector2(0.5f, 0.98f));
                 if (i > 0) { int k = i * 2; t.AddRange(new[] { k - 2, k - 1, k + 1, k - 2, k + 1, k }); }
             }
             mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(t, 0);
