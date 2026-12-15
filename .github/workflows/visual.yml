@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: 'autotest scenario (all, gui, combat, boss, coop)'
+        description: 'autotest scenario (all, gui, combat, boss, coop, world)'
         default: 'all'
 
 jobs:
@@ -57,7 +57,7 @@ jobs:
             wait $HP || echo "host exit $?"
             wait $CP || echo "client exit $?"
           else
-            timeout 3000 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" $ARGS \
+            timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" $ARGS \
               -autotest "$SCEN" -shots "$PWD/screens" -logFile "$PWD/screens/player.log" || echo "exit $?"
           fi
           ls -laR screens | head -80
