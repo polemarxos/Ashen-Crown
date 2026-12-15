@@ -203,9 +203,11 @@ namespace AshenCrown
             // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
             var across = (index.position - pinky.position).normalized;
             var fingers = (middle.position - hand.position).normalized;
-            var fwd = Vector3.ProjectOnPlane(fingers, across);
+            // bias the shaft upward and forward so idle poses carry the weapon raised, not sticking out sideways
+            var shaft = (across + Vector3.up * 0.8f + transform.forward * 0.35f).normalized;
+            var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
-            w.rotation = Quaternion.LookRotation(fwd, across);
+            w.rotation = Quaternion.LookRotation(fwd, shaft);
             w.position = Vector3.Lerp(hand.position, middle.position, 0.75f);
             if (logged < 2 && Time.frameCount > 30)
             {

@@ -62,6 +62,8 @@ namespace AshenCrown
         }
 
         /// <summary>Instantiates a Poly Haven prop scaled so its largest (or given) dimension matches.</summary>
+        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick" };
+
         public static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true)
         {
             if (!models.TryGetValue(name, out var src))
@@ -82,12 +84,20 @@ namespace AshenCrown
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             go.transform.localScale = Vector3.one;
             var b = Bounds(go);
+            if (Tall.Contains(name) && b.size.y < Mathf.Max(b.size.x, b.size.z))
+            {
+                // authored lying down (Z-up): stand it up
+                go.transform.rotation = b.size.z >= b.size.x ? Quaternion.Euler(-90, 0, 0) : Quaternion.Euler(0, 0, 90);
+                b = Bounds(go);
+            }
             float dim = byHeight ? b.size.y : Mathf.Max(b.size.x, b.size.y, b.size.z);
             float s = dim > 1e-4f ? size / dim : 1f;
             var holder = new GameObject(name);
             holder.transform.SetParent(parent, false);
             go.transform.SetParent(holder.transform, false);
+            var rot0 = go.transform.rotation;
             go.transform.localScale = Vector3.one * s;
+            go.transform.localRotation = rot0;
             go.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
             holder.transform.position = pos;
             holder.transform.rotation = Quaternion.Euler(0, yaw, 0);
