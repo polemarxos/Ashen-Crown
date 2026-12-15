@@ -790,8 +790,11 @@ namespace AshenCrown
         int curSlot = -1;
         bool stunCombo;
 
+        static bool Stacks(R r) => r == R.IronHeart || r == R.Whetstone || r == R.ThornedMail || r == R.LuckyCoin;
+
         public void GrantRelic(PlayerInfo p, R r)
         {
+            if (p.Has(r) && !Stacks(r)) return;
             p.relics.Add(r);
             g.OnRelic(p, r);
             w.Reset(Msg.Relic).U8(p.pid).U8((byte)r);
@@ -806,8 +809,7 @@ namespace AshenCrown
                 for (int i = 0; i < (int)R.Count; i++)
                 {
                     var r = (R)i;
-                    bool stack = r == R.IronHeart || r == R.Whetstone || r == R.ThornedMail || r == R.LuckyCoin;
-                    if (!p.Has(r) || stack) pool.Add(r);
+                    if (!p.Has(r) || Stacks(r)) pool.Add(r);
                 }
                 if (p.cls != HeroClass.Pyromancer) pool.Remove(R.SplitShot);
                 if (pool.Count > 0) GrantRelic(p, pool[Random.Range(0, pool.Count)]);
