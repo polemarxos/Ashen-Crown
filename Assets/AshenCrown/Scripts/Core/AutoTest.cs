@@ -115,6 +115,14 @@ namespace AshenCrown
                     yield return new WaitForSeconds(1f);
                     yield return Shot("stairs_room");
                 }
+                // pause menu with the relic list, then settings
+                g.hud.MenuOpen = true;
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("pause_relics");
+                g.hud.settingsOpen = true;
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("settings");
+                g.hud.settingsOpen = false; g.hud.MenuOpen = false;
             }
 
             if (scenario == "all" || scenario == "boss")

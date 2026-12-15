@@ -8,7 +8,7 @@ namespace AshenCrown
     {
         public bool MenuOpen;
         string ipField;
-        bool settingsOpen;
+        public bool settingsOpen;
         public bool campOpen;
         Texture2D white;
         GUIStyle title, big, label, small, button, center, num, panel;

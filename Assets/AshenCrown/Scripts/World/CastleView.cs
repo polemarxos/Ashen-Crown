@@ -223,7 +223,7 @@ namespace AshenCrown
                 if (Near(r, p, 3f)) continue;
                 double roll = rng.NextDouble();
                 if (roll < 0.35) { Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)); Art.Prop("wine_barrel_01", 1.1f, root, p + new Vector3(-k.x * 1.0f, 0, 0.2f), rng.Next(360)); }
-                else if (roll < 0.6) { Art.Prop("wooden_crate_01", 0.9f, root, p, rng.Next(360)); Art.Prop("wooden_crate_01", 0.7f, root, p + Vector3.up * 0.9f, rng.Next(360)); }
+                else if (roll < 0.6) { Art.Prop("wooden_crate_01", 0.62f, root, p, rng.Next(360)); Art.Prop("wooden_crate_01", 0.45f, root, p + Vector3.up * 0.62f, rng.Next(360)); }
                 else if (roll < 0.8) Art.Prop("wooden_candlestick", 1.5f, root, p, 0);
                 else { var yaw = k.x > 0 ? -90f : 90f; Art.Prop("wooden_bookshelf_worn", 2.4f, root, p + new Vector3(k.x * 0.5f, 0, 0), yaw); }
             }

@@ -40,7 +40,7 @@ namespace AshenCrown
         public bool Taunting => local ? tauntT > 0 : (remoteFlags & 1) != 0;
         public bool Vanished => local ? vanishT > 0 : (remoteFlags & 2) != 0;
         public bool Alive => !down;
-        public bool Dodging => iframeT > 0 || rollT > 0.1f;
+        public bool Dodging => local ? (iframeT > 0 || rollT > 0.1f) : (remoteFlags & 16) != 0;
         bool phoenixUsed;
 
         int Lv(Up u) => local ? Camp.Level(u) : info.Lv(u);

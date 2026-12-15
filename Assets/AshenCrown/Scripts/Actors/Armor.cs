@@ -250,6 +250,24 @@ namespace AshenCrown
             go.transform.position = sp.position;
             go.transform.rotation = Quaternion.LookRotation(c.fwd, Vector3.up);
             Unscale(go.transform, sp);
+            go.AddComponent<Hang>().rig = c.rig;
+        }
+
+        /// <summary>Keeps a cape hanging down from its shoulder point instead of swinging rigidly with the spine.</summary>
+        public class Hang : MonoBehaviour
+        {
+            public Transform rig;
+            Vector3 lastPos; float sway;
+            void LateUpdate()
+            {
+                if (!rig) return;
+                var f = Vector3.ProjectOnPlane(rig.forward, Vector3.up).normalized;
+                var vel = (transform.position - lastPos) / Mathf.Max(1e-4f, Time.deltaTime);
+                lastPos = transform.position;
+                float speed = Vector3.Dot(vel, f);
+                sway = Mathf.Lerp(sway, Mathf.Clamp(speed * 4f, 0, 35f), Time.deltaTime * 4f);   // flows back when running
+                transform.rotation = Quaternion.AngleAxis(sway, Vector3.Cross(Vector3.up, f)) * Quaternion.LookRotation(f, Vector3.up);
+            }
         }
 
         // ------------------------------------------------------------ heads
@@ -492,7 +510,7 @@ namespace AshenCrown
             public Mesh Build()
             {
                 var verts = new List<Vector3>(v); var uvs = new List<Vector2>(uv); var tris = new List<int>(t);
-                if (doubleSided)
+                if (true) // armour pieces are thin shells: draw both sides so winding never hides one
                 {
                     int n = v.Count;
                     verts.AddRange(v); uvs.AddRange(uv);
