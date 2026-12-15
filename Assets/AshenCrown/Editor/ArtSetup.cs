@@ -56,15 +56,15 @@ namespace AshenCrown.EditorTools
             string tx(string n, string k) => T(Art + "/Textures/" + n, n, k);
             void Char(string name, string texName, Color tint, float metal, float roughMul)
                 => Pbr(name, tx(texName, "diff"), tx(texName, "nor"), tx(texName, "rough"), null, tint, roughMul, metal);
-            Char("C_Knight", "metal_plate", new Color(0.78f, 0.80f, 0.84f), 0.9f, 0.8f);
+            Char("C_Knight", "metal_plate", new Color(0.85f, 0.86f, 0.9f), 0.7f, 0.85f);
             Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
             Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);
-            Char("C_Warden", "metal_plate", new Color(0.72f, 0.56f, 0.32f), 0.85f, 0.85f);
+            Char("C_Warden", "metal_plate", new Color(0.8f, 0.6f, 0.34f), 0.6f, 0.9f);
             Char("C_Hollow", "rusty_metal_02", new Color(0.75f, 0.70f, 0.64f), 0.6f, 1f);
             Char("C_Ghoul", "castle_wall_slates", new Color(0.62f, 0.66f, 0.58f), 0f, 1f);
             Char("C_Cultist", "brown_leather", new Color(0.18f, 0.10f, 0.20f), 0f, 1f);
             Char("C_Brute", "rusty_metal_02", new Color(0.45f, 0.36f, 0.30f), 0.7f, 1f);
-            Char("C_Boss", "metal_plate", new Color(0.16f, 0.15f, 0.15f), 1f, 0.6f);
+            Char("C_Boss", "metal_plate", new Color(0.3f, 0.26f, 0.24f), 0.85f, 0.7f);
             Char("C_Joints", "brown_leather", new Color(0.12f, 0.10f, 0.09f), 0f, 1f);
 
             AssetDatabase.SaveAssets();
@@ -72,19 +72,17 @@ namespace AshenCrown.EditorTools
             Debug.Log("[AshenCrown] ArtSetup done");
         }
 
+        static readonly System.Text.RegularExpressions.Regex Kind =
+            new System.Text.RegularExpressions.Regex("_(diff|nor_gl|roughness|rough|metallic|metal)(_|$)");
+
         static string Prefix(string file)
         {
-            foreach (var k in Kinds)
-            {
-                int i = file.IndexOf("_" + k + "_");
-                if (i < 0 && file.EndsWith("_" + k)) i = file.Length - k.Length - 1;
-                if (i > 0) return file.Substring(0, i);
-            }
-            return null;
+            var m = Kind.Match(file);
+            return m.Success && m.Index > 0 ? file.Substring(0, m.Index) : null;
         }
 
         static string Find(IEnumerable<string> files, string kind)
-            => files.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f).Contains("_" + kind));
+            => files.FirstOrDefault(f => Kind.Match(Path.GetFileNameWithoutExtension(f)) is var m && m.Success && m.Groups[1].Value.StartsWith(kind));
 
         static string T(string dir, string n, string kind)
         {

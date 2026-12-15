@@ -67,7 +67,7 @@ namespace AshenCrown
             var lg = new GameObject("HeroLight").AddComponent<Light>();
             lg.transform.SetParent(go.transform, false);
             lg.transform.localPosition = new Vector3(0, 2.4f, 0.6f);
-            lg.type = LightType.Point; lg.range = 7; lg.intensity = 0.55f; lg.color = new Color(1f, 0.85f, 0.7f); lg.shadows = LightShadows.None;
+            lg.type = LightType.Point; lg.range = 9; lg.intensity = 0.9f; lg.color = new Color(1f, 0.85f, 0.7f); lg.shadows = LightShadows.None;
             return h;
         }
 

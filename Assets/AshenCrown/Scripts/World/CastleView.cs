@@ -166,8 +166,8 @@ namespace AshenCrown
             light.transform.localPosition = new Vector3(0, 0.5f, 0.6f);
             light.type = LightType.Point;
             light.color = new Color(1f, 0.58f, 0.28f);
-            light.range = 10f;
-            light.intensity = 1.6f;
+            light.range = 12f;
+            light.intensity = 2.3f;
             light.shadows = LightShadows.None;
             light.gameObject.AddComponent<Flicker>();
         }
@@ -218,12 +218,18 @@ namespace AshenCrown
                 var p = c + new Vector3(k.x * (hw - 1.3f), 0, k.z * (hd - 1.3f));
                 if (Near(r, p, 3f)) continue;
                 double roll = rng.NextDouble();
-                if (roll < 0.35) { Art.Prop("Barrel_01", 1.0f, root, p, rng.Next(360)); Art.Prop("Barrel_01", 1.0f, root, p + new Vector3(-k.x * 0.9f, 0, 0.2f), rng.Next(360)); }
+                if (roll < 0.35) { Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)); Art.Prop("wine_barrel_01", 1.1f, root, p + new Vector3(-k.x * 1.0f, 0, 0.2f), rng.Next(360)); }
                 else if (roll < 0.6) { Art.Prop("wooden_crate_01", 0.9f, root, p, rng.Next(360)); Art.Prop("wooden_crate_01", 0.7f, root, p + Vector3.up * 0.9f, rng.Next(360)); }
                 else if (roll < 0.8) Art.Prop("wooden_candlestick", 1.5f, root, p, 0);
                 else { var yaw = k.x > 0 ? -90f : 90f; Art.Prop("wooden_bookshelf_worn", 2.4f, root, p + new Vector3(k.x * 0.5f, 0, 0), yaw); }
             }
 
+            if (r.type != RoomType.Boss && r.type != RoomType.Combat && r.type != RoomType.Elite)
+            {
+                Art.Prop("Chandelier_01", 1.5f, root, c + Vector3.up * (r.height - 2.0f), rng.Next(90));
+                var cl = PointLight(root, c + Vector3.up * (r.height - 2.4f), new Color(1f, 0.64f, 0.36f), 16, 1.7f);
+                cl.gameObject.AddComponent<Flicker>();
+            }
             switch (r.type)
             {
                 case RoomType.Start:
@@ -278,10 +284,9 @@ namespace AshenCrown
                     }
                 case RoomType.Elite:
                 case RoomType.Combat:
-                    if (r.rect.width >= 20 || r.type == RoomType.Elite)
                     {
                         Art.Prop("Chandelier_01", 1.8f, root, c + Vector3.up * (r.height - 2.2f), rng.Next(90));
-                        var chan = PointLight(root, c + Vector3.up * (r.height - 2.6f), new Color(1f, 0.62f, 0.32f), 18, 1.5f);
+                        var chan = PointLight(root, c + Vector3.up * (r.height - 2.6f), new Color(1f, 0.62f, 0.32f), 20, 2.0f);
                         chan.shadows = LightShadows.Soft;
                         chan.shadowStrength = 0.85f;
                         chan.gameObject.AddComponent<Flicker>();

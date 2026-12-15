@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -30,7 +30,8 @@ namespace AshenCrown.EditorTools
         {
             if (!IsArt(assetPath)) return;
             var mi = (ModelImporter)assetImporter;
-            mi.isReadable = false;
+            // weapons are measured at runtime (Art.Weapon) to find the shaft and the head
+            mi.isReadable = assetPath.Contains("mace") || assetPath.Contains("dagger") || assetPath.Contains("axe") || assetPath.Contains("shield");
             mi.importBlendShapes = false;
             mi.importCameras = false;
             mi.importLights = false;

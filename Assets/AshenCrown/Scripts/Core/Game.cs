@@ -78,16 +78,31 @@ namespace AshenCrown
         void SetupAtmosphere()
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.10f, 0.10f, 0.13f);
-            RenderSettings.ambientEquatorColor = new Color(0.07f, 0.06f, 0.06f);
-            RenderSettings.ambientGroundColor = new Color(0.04f, 0.03f, 0.03f);
+            RenderSettings.ambientSkyColor = new Color(0.20f, 0.19f, 0.22f);
+            RenderSettings.ambientEquatorColor = new Color(0.16f, 0.13f, 0.11f);
+            RenderSettings.ambientGroundColor = new Color(0.08f, 0.065f, 0.055f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.02f, 0.017f, 0.016f);
-            RenderSettings.fogDensity = 0.028f;
+            RenderSettings.fogColor = new Color(0.035f, 0.028f, 0.025f);
+            RenderSettings.fogDensity = 0.022f;
             RenderSettings.skybox = null;
+            // metals need something to reflect: a dim warm "torch-lit hall" cubemap
+            var cube = new Cubemap(16, TextureFormat.RGBA32, false);
+            for (int f = 0; f < 6; f++)
+            {
+                var face = (CubemapFace)f;
+                var px = new Color[16 * 16];
+                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++)
+                    {
+                        float v = face == CubemapFace.PositiveY ? 0.08f : face == CubemapFace.NegativeY ? 0.12f : 0.18f + 0.22f * Mathf.Exp(-Mathf.Pow((y - 9) / 3.5f, 2));
+                        px[y * 16 + x] = new Color(v * 1.25f, v * 0.85f, v * 0.55f);
+                    }
+                cube.SetPixels(px, face);
+            }
+            cube.Apply();
             RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
-            RenderSettings.reflectionIntensity = 0.25f;
+            RenderSettings.customReflectionTexture = cube;
+            RenderSettings.reflectionIntensity = 1f;
         }
 
         void ShowMenuScene()

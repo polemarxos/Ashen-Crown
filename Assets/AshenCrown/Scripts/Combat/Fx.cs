@@ -36,7 +36,7 @@ namespace AshenCrown
                     {
                         float d = new Vector2(x - 63.5f, y - 63.5f).magnitude / 64f;
                         float edge = Mathf.Exp(-Mathf.Pow((d - 0.93f) / 0.045f, 2));
-                        float fill = d < 0.95f ? 0.22f + 0.15f * d : 0;
+                        float fill = d < 0.95f ? 0.05f + 0.08f * d * d : 0;
                         ring.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(edge + fill)));
                     }
                 ring.Apply();

@@ -91,11 +91,11 @@ namespace AshenCrown
             switch (kind)
             {
                 case ZoneKind.Burn:
-                    Fx.Ring(pos, radius, new Color(1f, 0.4f, 0.1f, 0.55f), 0, false, go.transform);
-                    for (int i = 0; i < 7; i++)
+                    Fx.Ring(pos, radius, new Color(1f, 0.4f, 0.1f, 0.35f), 0, false, go.transform);
+                    for (int i = 0; i < 6; i++)
                     {
                         var off = Quaternion.Euler(0, i * 51.4f, 0) * Vector3.forward * radius * (i == 0 ? 0 : 0.6f);
-                        Fx.Flame(go.transform, off, 1.1f);
+                        Fx.Flame(go.transform, off, 0.8f);
                     }
                     AddLight(new Color(1f, 0.5f, 0.2f), radius * 3f, 2.5f);
                     Sfx.Play("fire", pos, 0.8f);
@@ -111,12 +111,12 @@ namespace AshenCrown
                         break;
                     }
                 case ZoneKind.Ward:
-                    Fx.Ring(pos, radius, new Color(0.5f, 0.75f, 1f, 0.6f), 0, false, go.transform);
+                    Fx.Ring(pos, radius, new Color(0.5f, 0.75f, 1f, 0.3f), 0, false, go.transform);
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(0.6f, 0.8f, 1f));
                     AddLight(new Color(0.55f, 0.75f, 1f), radius * 2.5f, 1.4f);
                     break;
                 case ZoneKind.Sanctuary:
-                    Fx.Ring(pos, radius, new Color(1f, 0.85f, 0.4f, 0.65f), 0, false, go.transform);
+                    Fx.Ring(pos, radius, new Color(1f, 0.85f, 0.4f, 0.3f), 0, false, go.transform);
                     Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.9f, new Color(1f, 0.9f, 0.5f));
                     AddLight(new Color(1f, 0.85f, 0.5f), radius * 2.2f, 2f);
                     break;

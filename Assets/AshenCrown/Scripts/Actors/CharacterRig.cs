@@ -85,11 +85,12 @@ namespace AshenCrown
             Loop("Idle_Loop");
 
             weaponRName = wR; weaponLName = wL;
-            if (wR != null && handR) weaponR = Art.Held(wR, wR.Contains("dagger") ? 0.42f : wR.Contains("axe") ? 0.85f : 0.8f, transform).transform;
+            float ws = scale;
+            if (wR != null && handR) weaponR = Art.Weapon(wR, (wR.Contains("dagger") ? 0.4f : wR.Contains("axe") ? 0.8f : 0.78f) * ws, transform, wR.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
             if (wL != null && handL)
             {
-                float len = wL.Contains("shield") ? 1.05f : wL.Contains("dagger") ? 0.42f : 0.42f;
-                weaponL = Art.Held(wL, len, transform).transform;
+                if (wL.Contains("Lantern")) weaponL = Art.Prop(wL, 0.42f * ws, transform, Vector3.zero).transform;
+                else weaponL = Art.Weapon(wL, (wL.Contains("shield") ? 1.0f : 0.4f) * ws, transform, wL.Contains("shield") ? Art.Grip.Shield : wL.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
             }
             mpb = new MaterialPropertyBlock();
         }
@@ -189,21 +190,28 @@ namespace AshenCrown
             if (weaponL && handL && indexL && pinkyL && middleL)
             {
                 if (weaponLName.Contains("shield")) Shield();
-                else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.42f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
+                else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.4f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
                 else Grip(weaponL, handL, indexL, pinkyL, middleL, weaponLName);
             }
         }
 
+        public static int logged;
+
         void Grip(Transform w, Transform hand, Transform index, Transform pinky, Transform middle, string name)
         {
+            // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
             var across = (index.position - pinky.position).normalized;
             var fingers = (middle.position - hand.position).normalized;
-            var grip = (hand.position + middle.position) * 0.5f;
             var fwd = Vector3.ProjectOnPlane(fingers, across);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
             w.rotation = Quaternion.LookRotation(fwd, across);
-            float back = name.Contains("dagger") ? 0.1f : 0.22f;
-            w.position = grip - across * back * transform.lossyScale.y;
+            w.position = Vector3.Lerp(hand.position, middle.position, 0.75f);
+            if (logged < 2 && Time.frameCount > 30)
+            {
+                logged++;
+                var L = transform;
+                Debug.Log($"[Rig] {name} hand frame (body local): across {L.InverseTransformDirection(across)}, fingers {L.InverseTransformDirection(fingers)}, hand {L.InverseTransformPoint(hand.position)}");
+            }
         }
 
         void Shield()
@@ -211,9 +219,9 @@ namespace AshenCrown
             var across = (indexL.position - pinkyL.position).normalized;
             var fingers = (middleL.position - handL.position).normalized;
             var outward = Vector3.Cross(fingers, across).normalized; // back of the left hand
-            var forearm = lowerArmL ? (handL.position + lowerArmL.position) * 0.5f : handL.position;
-            weaponL.rotation = Quaternion.LookRotation(-outward, across);
-            weaponL.position = forearm + outward * 0.1f - across * 0.5f * transform.lossyScale.y;
+            var forearm = lowerArmL ? Vector3.Lerp(lowerArmL.position, handL.position, 0.6f) : handL.position;
+            weaponL.rotation = Quaternion.LookRotation(outward, across);
+            weaponL.position = forearm + outward * 0.09f * transform.lossyScale.y;
         }
 
         public void SetVisible(bool v)

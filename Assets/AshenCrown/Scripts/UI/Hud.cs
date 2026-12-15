@@ -319,7 +319,7 @@ namespace AshenCrown
                 var r = new Rect(sx + s * (sw + gap), sy, sw, sw);
                 Box(r, Panel);
                 Box(new Rect(r.x, r.y, r.width, 4 * k), hero.def.color * (s == 4 ? 1f : 0.7f));
-                GUI.Label(new Rect(r.x + 6 * k, r.y + 8 * k, r.width - 12 * k, 50 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold });
+                GUI.Label(new Rect(r.x + 4 * k, r.y + 8 * k, r.width - 8 * k, 50 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(14 * k) });
                 GUI.Label(new Rect(r.x, r.yMax - 28 * k, r.width, 24 * k), Controls.SlotKeys[s], new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
                 if (hero.cd[s] > 0)
                 {

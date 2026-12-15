@@ -94,13 +94,106 @@ namespace AshenCrown
             return holder;
         }
 
-        /// <summary>Like Prop but keeps the model's pivot (weapons in hands), scaled by largest dimension.</summary>
-        public static GameObject Held(string name, float length, Transform parent)
+        public enum Grip { Haft, Blade, Shield }
+
+        /// <summary>
+        /// A held weapon whose pivot is the grip: local +y runs up the shaft toward the head/blade and +z points
+        /// where the head sticks out (axe edge). Works out the axes from the mesh, so the FBX orientation does not matter.
+        /// Shield: +y = long axis toward the wide top, +z = face normal, pivot at the centre.
+        /// </summary>
+        public static Transform Weapon(string name, float length, Transform parent, Grip grip)
         {
-            var h = Prop(name, length, parent, Vector3.zero, 0, false);
-            h.transform.localPosition = Vector3.zero;
-            h.transform.localRotation = Quaternion.identity;
-            return h;
+            var pivot = new GameObject(name + " grip").transform;
+            pivot.SetParent(parent, false);
+            var all = Resources.LoadAll<GameObject>("Art/Models/" + name);
+            if (all.Length == 0) { Debug.LogWarning("[Art] missing weapon " + name); return pivot; }
+            var go = Object.Instantiate(all[0]);
+            go.name = name;
+            ApplyMats(go, name);
+            foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            go.transform.localScale = Vector3.one;
+
+            var pts = new List<Vector3>();
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+            {
+                var m = mf.sharedMesh;
+                if (m == null || !m.isReadable) continue;
+                var vs = m.vertices;
+                int step = Mathf.Max(1, vs.Length / 4000);
+                for (int i = 0; i < vs.Length; i += step) pts.Add(go.transform.InverseTransformPoint(mf.transform.TransformPoint(vs[i])));
+            }
+            if (pts.Count < 8)
+            {
+                Debug.LogWarning("[Art] weapon mesh not readable: " + name);
+                var b0 = Bounds(go);
+                pts.Add(b0.min); pts.Add(b0.max);
+            }
+            var bmin = pts[0]; var bmax = pts[0];
+            foreach (var p in pts) { bmin = Vector3.Min(bmin, p); bmax = Vector3.Max(bmax, p); }
+            var size = bmax - bmin; var center = (bmin + bmax) * 0.5f;
+            int longAx = size.x >= size.y && size.x >= size.z ? 0 : size.y >= size.z ? 1 : 2;
+            int thinAx = size.x <= size.y && size.x <= size.z ? 0 : size.y <= size.z ? 1 : 2;
+            Vector3 Axis(int i) => i == 0 ? Vector3.right : i == 1 ? Vector3.up : Vector3.forward;
+            var A = Axis(longAx);
+            float lo = bmin[longAx], hi = bmax[longAx], len = Mathf.Max(1e-4f, hi - lo);
+
+            // width profile along the long axis
+            const int Bins = 20;
+            var width = new float[Bins];
+            var off = new Vector3[Bins]; var cnt = new int[Bins];
+            foreach (var p in pts)
+            {
+                int b = Mathf.Clamp((int)((p[longAx] - lo) / len * Bins), 0, Bins - 1);
+                var radial = p - center; radial -= Vector3.Project(radial, A);
+                width[b] = Mathf.Max(width[b], radial.magnitude);
+                off[b] += radial; cnt[b]++;
+            }
+            float End(int from, int to) { float s = 0; for (int i = from; i < to; i++) s += width[i]; return s; }
+            float lowEnd = End(0, 5), highEnd = End(Bins - 5, Bins);
+            Vector3 up; Vector3 gripPt; Vector3 fwd = Vector3.zero;
+            switch (grip)
+            {
+                case Grip.Blade:
+                    {
+                        int g = 0; for (int i = 1; i < Bins; i++) if (width[i] > width[g]) g = i;   // the guard
+                        bool bladeHigh = (Bins - 1 - g) > g;
+                        up = bladeHigh ? A : -A;
+                        float guardT = lo + (g + 0.5f) / Bins * len;
+                        float pommelT = bladeHigh ? lo : hi;
+                        float gt = (guardT + pommelT) * 0.5f;
+                        gripPt = center; gripPt[longAx] = gt;
+                        break;
+                    }
+                case Grip.Shield:
+                    up = highEnd >= lowEnd ? A : -A;
+                    gripPt = center;
+                    fwd = Axis(thinAx);
+                    break;
+                default:
+                    {
+                        bool headHigh = highEnd >= lowEnd;
+                        up = headHigh ? A : -A;
+                        float gt = headHigh ? lo + len * 0.12f : hi - len * 0.12f;
+                        gripPt = center; gripPt[longAx] = gt;
+                        // the head sticks out toward the edge (axe)
+                        Vector3 sum = Vector3.zero; int n = 0;
+                        for (int i = 0; i < 6; i++) { int b = headHigh ? Bins - 1 - i : i; sum += off[b]; n += cnt[b]; }
+                        if (n > 0) fwd = sum / n;
+                        break;
+                    }
+            }
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Axis((longAx + 1) % 3);
+            fwd = Vector3.ProjectOnPlane(fwd, up).normalized;
+            var basis = Quaternion.LookRotation(fwd, up);           // model-space frame we want as pivot identity
+            var inv = Quaternion.Inverse(basis);
+            float scale = length / len;
+            go.transform.SetParent(pivot, false);
+            go.transform.localRotation = inv;
+            go.transform.localScale = Vector3.one * scale;
+            go.transform.localPosition = -(inv * gripPt) * scale;
+            Debug.Log($"[Art] weapon {name}: size {size}, long {longAx}, up {up}, fwd {fwd}, ends {lowEnd:0.00}/{highEnd:0.00}");
+            return pivot;
         }
 
         public static Bounds Bounds(GameObject go)
