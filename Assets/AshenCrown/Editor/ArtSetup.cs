@@ -66,6 +66,19 @@ namespace AshenCrown.EditorTools
             Char("C_Brute", "rusty_metal_02", new Color(0.36f, 0.3f, 0.26f), 0.4f, 1f);
             Char("C_Boss", "metal_plate", new Color(0.3f, 0.26f, 0.24f), 0.85f, 0.7f);
             Char("C_Joints", "brown_leather", new Color(0.12f, 0.10f, 0.09f), 0f, 1f);
+            // armour kit (Armor.cs)
+            Char("C_Mail", "rusty_metal_02", new Color(0.32f, 0.31f, 0.3f), 0.75f, 0.8f);
+            Char("C_Rust", "rusty_metal_02", new Color(0.55f, 0.45f, 0.38f), 0.5f, 1f);
+            Char("C_Leather", "fabric_leather_02", new Color(0.55f, 0.4f, 0.28f), 0f, 1f);
+            Char("C_Cloth_Red", "velour_velvet", new Color(0.55f, 0.08f, 0.06f), 0f, 1f);
+            Char("C_Cloth_Dark", "rough_linen", new Color(0.16f, 0.15f, 0.16f), 0f, 1f);
+            Char("C_Cloth_Blue", "velour_velvet", new Color(0.12f, 0.2f, 0.42f), 0f, 1f);
+            Char("C_Cloth_White", "rough_linen", new Color(0.78f, 0.74f, 0.66f), 0f, 1f);
+            Char("C_Cloth_Purple", "velour_velvet", new Color(0.24f, 0.08f, 0.3f), 0f, 1f);
+            Char("C_Cloth_Rag", "rough_linen", new Color(0.33f, 0.29f, 0.23f), 0f, 1f);
+            Char("C_Bone", "castle_wall_slates", new Color(0.78f, 0.74f, 0.64f), 0f, 1f);
+            Char("C_Gold", "metal_plate", new Color(1f, 0.75f, 0.35f), 1f, 0.6f);
+            Plain("C_Black", new Color(0.01f, 0.01f, 0.012f), 0.1f, 0f, false);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();

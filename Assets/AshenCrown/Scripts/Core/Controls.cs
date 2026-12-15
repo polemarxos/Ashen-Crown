@@ -50,6 +50,7 @@ namespace AshenCrown
             cls = (HeroClass)Mathf.Clamp(PlayerPrefs.GetInt("cls", 0), 0, 3);
             sensitivity = PlayerPrefs.GetFloat("sens", 1f);
             volume = PlayerPrefs.GetFloat("vol", 0.8f);
+            Music.volume = PlayerPrefs.GetFloat("music", 0.5f);
             lastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
             Sfx.volume = volume;
             AudioListener.volume = 1f;
@@ -61,6 +62,7 @@ namespace AshenCrown
             PlayerPrefs.SetInt("cls", (int)cls);
             PlayerPrefs.SetFloat("sens", sensitivity);
             PlayerPrefs.SetFloat("vol", volume);
+            PlayerPrefs.SetFloat("music", Music.volume);
             PlayerPrefs.SetString("ip", lastIp);
             PlayerPrefs.Save();
             Sfx.volume = volume;

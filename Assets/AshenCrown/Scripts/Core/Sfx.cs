@@ -30,6 +30,10 @@ namespace AshenCrown
         static AudioClip[] Variants(string name)
         {
             if (clips.TryGetValue(name, out var v)) return v;
+            // real recordings first (Resources/Audio/<name>_<n>.ogg, see Tools/Assets/fetch_sounds.py)
+            var rec = new List<AudioClip>();
+            for (int i = 1; i <= 12; i++) { var c = Resources.Load<AudioClip>("Audio/" + name + "_" + i); if (c) rec.Add(c); else if (i > 1) break; }
+            if (rec.Count > 0) { clips[name] = v = rec.ToArray(); return v; }
             v = new AudioClip[3];
             for (int k = 0; k < v.Length; k++)
             {

@@ -87,7 +87,7 @@ namespace AshenCrown
             GUI.Label(new Rect(0, h * 0.12f, w, 120 * k), "ASHEN CROWN", title);
             GUI.Label(new Rect(0, h * 0.12f + 110 * k, w, 40 * k), "A co-op descent into the cursed castle", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter });
             float bw = 420 * k, bh = 58 * k, x = (w - bw) / 2, y = h * 0.42f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 360 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 410 * k)); return; }
             if (campOpen) { CampPanel(g); return; }
             if (Button(new Rect(x, y, bw, bh), "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
@@ -120,6 +120,8 @@ namespace AshenCrown
             Settings.sensitivity = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Settings.sensitivity, 0.2f, 3f); y += 42 * k;
             GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Volume " + Mathf.RoundToInt(Settings.volume * 100), label);
             Settings.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Settings.volume, 0f, 1f); y += 42 * k;
+            GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Music " + Mathf.RoundToInt(Music.volume * 100), label);
+            Music.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Music.volume, 0f, 1f); y += 42 * k;
             bool fs = GUI.Toggle(new Rect(x, y, w, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (fs != Screen.fullScreen) Screen.fullScreen = fs;
             y += 50 * k;
@@ -234,7 +236,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.6f));
             float bw = 420 * k, bh = 56 * k, x = (w - bw) / 2, y = h * 0.35f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 360 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 410 * k)); return; }
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
             if (g.me != null && g.me.relics.Count > 0)
             {

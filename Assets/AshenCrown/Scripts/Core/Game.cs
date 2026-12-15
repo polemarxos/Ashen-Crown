@@ -79,6 +79,7 @@ namespace AshenCrown
             var camGo = new GameObject("Camera");
             cam = camGo.AddComponent<CamRig>();
             hud = gameObject.AddComponent<Hud>();
+            gameObject.AddComponent<Music>();
             gameObject.AddComponent<AudioListener>().enabled = false;
             ShowMenuScene();
             if (AutoTest.Requested) gameObject.AddComponent<AutoTest>();

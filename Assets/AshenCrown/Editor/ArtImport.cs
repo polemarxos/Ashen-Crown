@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -24,6 +24,19 @@ namespace AshenCrown.EditorTools
             else if (n.Contains("_rough") || n.Contains("_metal")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
             else { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = true; }
             ti.wrapMode = TextureWrapMode.Repeat;
+        }
+
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.Contains("/AshenCrown/Resources/Audio/")) return;
+            var ai = (AudioImporter)assetImporter;
+            var st = ai.defaultSampleSettings;
+            bool music = assetPath.Contains("/music_");
+            st.loadType = music ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
+            st.compressionFormat = AudioCompressionFormat.Vorbis;
+            st.quality = music ? 0.6f : 0.75f;
+            ai.defaultSampleSettings = st;
+            ai.forceToMono = !music;
         }
 
         void OnPreprocessModel()

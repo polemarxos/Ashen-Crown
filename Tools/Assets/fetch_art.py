@@ -6,7 +6,7 @@ import json, os, sys, time, urllib.request
 
 ROOT = os.path.join("Assets", "AshenCrown", "Resources", "Art")
 TEXTURES = ["castle_brick_07", "medieval_wall_01", "stone_tiles_02", "mixed_stone_tiles",
-            "dark_wooden_planks", "rusty_metal_02", "metal_plate", "brown_leather", "castle_wall_slates"]
+            "dark_wooden_planks", "rusty_metal_02", "metal_plate", "brown_leather", "castle_wall_slates", "rough_linen", "velour_velvet", "fabric_leather_02"]
 MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wooden_axe", "large_castle_door",
           "large_iron_gate", "treasure_chest", "wine_barrel_01", "wooden_crate_01", "Chandelier_01",
           "wooden_candlestick", "gothic_statue", "stone_fire_pit", "Lantern_01",

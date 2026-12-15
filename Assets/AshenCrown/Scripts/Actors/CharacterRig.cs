@@ -58,8 +58,9 @@ namespace AshenCrown
             {
                 var src = r.sharedMaterials;
                 var dst = new Material[src.Length];
+                var kitMat = Armor.BodyMat(Armor.For(mat)) ?? mat;
                 for (int i = 0; i < src.Length; i++)
-                    dst[i] = src[i] != null && src[i].name.Contains("Joint") ? Art.Mat("C_Joints") : Art.Mat(mat);
+                    dst[i] = src[i] != null && src[i].name.Contains("Joint") ? Art.Mat("C_Joints") : Art.Mat(kitMat);
                 r.sharedMaterials = dst;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r is SkinnedMeshRenderer sk) { sk.updateWhenOffscreen = true; }
@@ -76,6 +77,8 @@ namespace AshenCrown
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;
+            Armor.Dress(transform, model, Armor.For(mat));
+            renderers = model.GetComponentsInChildren<Renderer>();
 
             graph = PlayableGraph.Create("rig");
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
