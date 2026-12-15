@@ -119,7 +119,15 @@ namespace AshenCrown
                 case ZoneKind.Poison:
                 case ZoneKind.Bog:
                     {
-                        var col = kind == ZoneKind.Poison ? new Color(0.3f, 0.7f, 0.15f, 0.8f) : new Color(0.12f, 0.16f, 0.08f, 0.85f);
+                        var col = kind == ZoneKind.Poison ? new Color(0.3f, 0.7f, 0.15f, 0.8f) : new Color(0.1f, 0.13f, 0.06f, 0.6f);
+                        if (kind == ZoneKind.Bog)
+                        {
+                            // still black water that mirrors the sky, with a muddy rim
+                            var rim = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.012f, 0), new Vector3(radius * 2.3f, 0.01f, radius * 2.3f), Art.Mat("T_brown_mud_02"));
+                            rim.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            var water = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.03f, 0), new Vector3(radius * 2f, 0.01f, radius * 2f), Art.Color(new Color(0.025f, 0.04f, 0.03f), 0.93f));
+                            water.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        }
                         var r = Fx.Ring(pos, radius, col, 0, false, go.transform);
                         var m = Art.Alpha(col); m.mainTexture = Fx.Soft;
                         r.GetComponent<Renderer>().sharedMaterial = m;
@@ -131,8 +139,12 @@ namespace AshenCrown
                 case ZoneKind.Lava:
                     {
                         // a glowing pool (the light comes from the emissive surface and a point light)
-                        var disc = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.02f, 0), new Vector3(radius * 2f, 0.01f, radius * 2f), Art.Glow(new Color(1f, 0.32f, 0.05f), 3.2f));
+                        var crust = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.012f, 0), new Vector3(radius * 2.35f, 0.01f, radius * 2.35f), Art.Mat("T_burned_ground_01"));
+                        crust.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        var lm = Art.Lava(radius * 0.7f);
+                        var disc = CastleView.Prim(PrimitiveType.Cylinder, go.transform, new Vector3(0, 0.025f, 0), new Vector3(radius * 2f, 0.01f, radius * 2f), lm);
                         disc.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        disc.gameObject.AddComponent<UvScroll>().Init(lm, new Vector2(0.012f, 0.007f));
                         Fx.Ring(pos, radius * 1.05f, new Color(0.15f, 0.04f, 0.01f, 0.9f), 0, false, go.transform);
                         var fl = Fx.Embers(go.transform, Vector3.up * 0.1f, radius * 0.8f, new Color(1f, 0.5f, 0.15f));
                         var em = fl.emission; em.rateOverTime = 14 * radius;
@@ -171,5 +183,13 @@ namespace AshenCrown
         {
             if (go) Object.Destroy(go);
         }
+    }
+
+    /// <summary>Slowly moves a material's texture (flowing lava).</summary>
+    public class UvScroll : MonoBehaviour
+    {
+        Material m; Vector2 speed;
+        public void Init(Material mat, Vector2 v) { m = mat; speed = v; }
+        void Update() { if (m) m.mainTextureOffset += speed * Time.deltaTime; }
     }
 }

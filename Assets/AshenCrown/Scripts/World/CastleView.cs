@@ -165,7 +165,7 @@ namespace AshenCrown
             Seg(cur, hi, 0, h);
 
             // torches along this wall (inside face), skipping doors
-            if (outdoor && !biome.torches) return;
+            if (outdoor && biome.id != Area.Courtyard) return;   // no walls to hang torches on outdoors
             float len = hi - lo - 2 * Thick;
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 7.5f));
             for (int i = 0; i < n; i++)
@@ -196,9 +196,9 @@ namespace AshenCrown
             light.transform.SetParent(t, false);
             light.transform.localPosition = new Vector3(0, 0.5f, 0.6f);
             light.type = LightType.Point;
-            light.color = new Color(1f, 0.58f, 0.28f);
-            light.range = 12f;
-            light.intensity = 2.3f;
+            light.color = new Color(1f, 0.64f, 0.38f);
+            light.range = 11f;
+            light.intensity = 1.8f;
             light.shadows = LightShadows.None;
             light.gameObject.AddComponent<Flicker>();
         }
@@ -421,7 +421,7 @@ namespace AshenCrown
         /// <summary>Glowing lava gutters along the walls of forge rooms.</summary>
         void LavaChannels(MeshSet set, Room r)
         {
-            var lava = Art.Glow(new Color(1f, 0.35f, 0.06f), 3.2f);
+            var lava = Art.Lava(1f);
             var rect = r.rect;
             void Strip(Rect s)
             {

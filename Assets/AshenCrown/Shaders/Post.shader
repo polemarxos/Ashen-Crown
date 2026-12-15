@@ -8,6 +8,8 @@ Shader "Hidden/AshenCrown/Post"
     sampler2D _MainTex; float4 _MainTex_TexelSize; sampler2D _Bloom;
     float _Threshold, _Knee, _Intensity, _Vignette, _Exposure, _Saturation, _Contrast;
     float4 _Tint;
+    struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+    v2f vert (appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
     sampler2D_float _CameraDepthTexture;
     sampler2D _AO, _Shafts;
     float _AORadius, _AOStrength, _AOOn, _ShaftsOn;
@@ -80,8 +82,6 @@ Shader "Hidden/AshenCrown/Post"
         for (int k = 0; k < 24; k++) { acc += tex2D(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += delta; }
         return half4(acc / 10.0, 1);
     }
-    struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
-    v2f vert (appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
     half3 Box (float2 uv, float d)
     {
         float4 o = _MainTex_TexelSize.xyxy * float2(-d, d).xxyy;

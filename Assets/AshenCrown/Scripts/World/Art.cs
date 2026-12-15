@@ -47,6 +47,23 @@ namespace AshenCrown
             return m;
         }
 
+        /// <summary>Molten rock: the cracked ground texture glowing through its own cracks, slowly flowing.</summary>
+        public static Material Lava(float tiles)
+        {
+            var m = new Material(Mat("Base_StdEmit"));
+            var ground = Mat("T_cracked_red_ground");
+            if (ground && ground.mainTexture)
+            {
+                m.mainTexture = ground.mainTexture;
+                m.SetTexture("_EmissionMap", ground.mainTexture);
+            }
+            m.mainTextureScale = Vector2.one * tiles;
+            m.color = new Color(0.12f, 0.05f, 0.03f);
+            m.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 3.2f);
+            m.SetFloat("_Glossiness", 0.5f);
+            return m;
+        }
+
         public static Material Additive(Color c)
         {
             var m = new Material(Mat("Base_Add"));

@@ -56,7 +56,7 @@ namespace AshenCrown
             new Biome
             {
                 id = Area.Marsh, ambience = "amb_swamp", name = "The Drowned Marsh", subtitle = "Black water under a moonless sky", outdoor = true,
-                sky = "moonless_golf", skyExposure = 0.32f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.3f, sunEuler = new Vector3(35, 30, 0),
+                sky = "misty_pines", skyExposure = 0.1f, skyRotation = 120f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.3f, sunEuler = new Vector3(35, 30, 0),
                 ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.25f, fog = new Color(0.06f, 0.09f, 0.1f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.5f,
                 floor = "T_mud_forest", path = "T_muddy_tracks", hills = "T_brown_mud_02", wall = "T_rock_pitted_mossy",
                 bigProps = new[] { "proc_tree", "proc_tree", "dead_tree_trunk_02", "root_cluster_01", "dead_tree_trunk" },
@@ -89,7 +89,7 @@ namespace AshenCrown
             new Biome
             {
                 id = Area.Forge, ambience = "amb_fire", name = "The Ember Forge", subtitle = "Where the king's armies were made", outdoor = false,
-                ambient = new Color(0.24f, 0.12f, 0.08f), fog = new Color(0.12f, 0.04f, 0.02f), fogDensity = 0.025f, weather = Weather.Embers,
+                ambient = new Color(0.17f, 0.11f, 0.09f), fog = new Color(0.1f, 0.04f, 0.02f), fogDensity = 0.025f, weather = Weather.Embers,
                 floor = "T_cracked_red_ground", path = "T_burned_ground_01", wall = "T_rock_wall_15", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wine_barrel_01", "wooden_crate_01", "stone_fire_pit" },
                 enemies = new[] { EnemyType.Golem, EnemyType.Cultist, EnemyType.Hollow, EnemyType.Golem },
