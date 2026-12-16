@@ -149,7 +149,8 @@ namespace AshenCrown
                 holder.position = room.Center + new Vector3((i - 1.5f) * 1.6f, 0, -1f);
                 holder.rotation = Quaternion.Euler(0, 180 + (i - 1.5f) * 12, 0);
                 var rig = CharacterRig.Create(holder, def.mat, 1f, def.weaponR, def.weaponL);
-                rig.Loop(def.id == HeroClass.Pyromancer ? "Spell_Simple_Idle_Loop" : "Sword_Idle");
+                rig.Loop(Hero.CalmIdle(def.id));
+                rig.gameObject.AddComponent<MenuPoser>().Init(rig, def.id, i * 2.3f);
                 if (def.id == HeroClass.Pyromancer && rig.handR) Fx.Flame(rig.handR, Vector3.zero, 0.35f);
             }
             cam.Orbit(room.Center + Vector3.up * 1.2f, 7.5f);

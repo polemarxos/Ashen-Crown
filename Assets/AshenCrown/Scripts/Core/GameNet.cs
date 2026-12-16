@@ -328,6 +328,7 @@ namespace AshenCrown
                     won = r.Bool();
                     state = GameState.End;
                     RecordRun();
+                    if (won) Celebrate();
                     Sfx.Ui(won ? "chime" : "death");
                     break;
                 case Msg.GearOffer:
@@ -438,6 +439,12 @@ namespace AshenCrown
             Broadcast(mw, true);
         }
 
+        /// <summary>Every standing hero strikes their class's victory pose.</summary>
+        void Celebrate()
+        {
+            foreach (var p in players) if (p.hero) p.hero.Celebrate();
+        }
+
         public void HostNotice(string text)
         {
             Notice(text, 4);
@@ -451,6 +458,7 @@ namespace AshenCrown
             won = victory;
             state = GameState.End;
             RecordRun();
+            if (won) Celebrate();
             Sfx.Ui(won ? "chime" : "death");
             var mw = new Writer(); mw.Reset(Msg.GameEnd).Bool(victory);
             Broadcast(mw, true);

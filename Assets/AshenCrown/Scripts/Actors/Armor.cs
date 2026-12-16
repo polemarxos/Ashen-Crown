@@ -290,13 +290,111 @@ namespace AshenCrown
             AttachDown(c, "pelvis", m, mat, 0.06f);
         }
 
+        /// <summary>
+        /// Robe or skirt: a hanging tube with soft vertical folds and an uneven hem. RobeCloth moves it every
+        /// frame: legs push it out where they step, it trails back when running and keeps hanging upright.
+        /// </summary>
         static void Skirt(Ctx c, string mat, float length, float flare)
         {
             var p = c.B("pelvis");
             if (!p) return;
             var m = new Mb();
-            m.Tube(new[] { (0f, 0.165f), (0.5f, 0.17f + 0.05f * flare), (1f, 0.18f * flare) }, length, 1.22f, 1.05f, 20, 1f, down: true);
-            AttachDown(c, "pelvis", m, mat, 0.08f);
+            int segs = 28, rows = Mathf.Clamp(Mathf.RoundToInt(length * 14f), 4, 14);
+            int folds = 9;
+            float seed = Random.value * 10f;
+            for (int i = 0; i <= rows; i++)
+            {
+                float t = i / (float)rows;
+                // profile: snug at the waist, widening toward the hem
+                float r = Mathf.Lerp(0.165f, 0.18f * flare, Mathf.SmoothStep(0, 1, Mathf.Pow(t, 0.8f)));
+                for (int sgi = 0; sgi <= segs; sgi++)
+                {
+                    float f = sgi / (float)segs;
+                    float a = (f - 0.5f) * Mathf.PI * 2f;
+                    float fold = 1f + Mathf.Sin(a * folds + seed) * 0.07f * t * flare * 0.6f + Mathf.Sin(a * 4f + seed * 2f) * 0.03f * t;
+                    float hem = t >= 1f ? Mathf.Sin(a * 3f + seed) * 0.025f * length : 0f;   // uneven hem
+                    m.V(new Vector3(Mathf.Sin(a) * r * fold * 1.22f, -t * length + hem, Mathf.Cos(a) * r * fold * 1.05f), new Vector2(f * 3f, t * length * 4f));
+                }
+            }
+            for (int i = 0; i < rows; i++)
+                for (int sgi = 0; sgi < segs; sgi++)
+                {
+                    int a = i * (segs + 1) + sgi, b = a + segs + 1;
+                    m.Tri(a, a + 1, b + 1); m.Tri(a, b + 1, b);
+                }
+            m.doubleSided = true;
+            var go = Make(m, mat, p, "pelvis skirt");
+            go.transform.position = p.position + Vector3.up * 0.08f * c.scale;
+            go.transform.rotation = Quaternion.LookRotation(c.fwd, Vector3.up);
+            Unscale(go.transform, p);
+            if (length > 0.35f)
+            {
+                var cloth = go.AddComponent<RobeCloth>();
+                cloth.rig = c.rig;
+                cloth.legs = new[] { c.B("thigh_l"), c.B("calf_l"), c.B("foot_l"), c.B("thigh_r"), c.B("calf_r"), c.B("foot_r") };
+                cloth.length = length; cloth.scale = c.scale;
+            }
+        }
+
+        /// <summary>Robe cloth: legs push it out, it trails when moving, it hangs upright.</summary>
+        public class RobeCloth : MonoBehaviour
+        {
+            public Transform rig; public Transform[] legs; public float length, scale = 1f;
+            Mesh mesh; Vector3[] baseV, v; Vector3 lastPos; float sway, phase;
+            Quaternion baseLocal; bool started;
+            readonly Vector3[] lp = new Vector3[6];
+
+            void Start()
+            {
+                mesh = GetComponent<MeshFilter>().mesh;
+                baseV = mesh.vertices; v = (Vector3[])baseV.Clone();
+                phase = Random.value * 10f;
+                lastPos = transform.position;
+                baseLocal = transform.localRotation;
+                started = true;
+            }
+
+            void LateUpdate()
+            {
+                if (!started || mesh == null || !rig) return;
+                // hang upright, facing where the character faces (the pelvis rocks with every step)
+                var f = Vector3.ProjectOnPlane(rig.forward, Vector3.up);
+                if (f.sqrMagnitude > 1e-4f) transform.rotation = Quaternion.LookRotation(f.normalized, Vector3.up);
+                var vel = (transform.position - lastPos) / Mathf.Max(1e-4f, Time.deltaTime);
+                lastPos = transform.position;
+                float speed = Vector3.ProjectOnPlane(vel, Vector3.up).magnitude;
+                sway = Mathf.Lerp(sway, Mathf.Clamp01(speed / 6f), Time.deltaTime * 4f);
+                for (int i = 0; i < 6; i++) lp[i] = legs[i] ? transform.InverseTransformPoint(legs[i].position) : new Vector3(0, -99, 0);
+                float t0 = Time.time * (1.5f + sway * 5f) + phase;
+                var s = transform.lossyScale.x > 0 ? transform.lossyScale.x : 1f;
+                float margin = 0.07f * scale / s;
+                for (int i = 0; i < baseV.Length; i++)
+                {
+                    var p = baseV[i];
+                    float k = length > 0 ? Mathf.Clamp01(-p.y / length) : 0;
+                    var flat = new Vector2(p.x, p.z);
+                    float rad = flat.magnitude;
+                    var dir = rad > 1e-4f ? flat / rad : Vector2.up;
+                    float push = 0f;
+                    for (int leg = 0; leg < 2; leg++)
+                    {
+                        // the leg's position at this vertex's height (thigh → calf → foot)
+                        var a = lp[leg * 3]; var b = lp[leg * 3 + 1]; var c = lp[leg * 3 + 2];
+                        Vector3 at;
+                        if (p.y >= b.y) at = Vector3.Lerp(a, b, Mathf.InverseLerp(a.y, b.y, p.y));
+                        else at = Vector3.Lerp(b, c, Mathf.InverseLerp(b.y, c.y, p.y));
+                        float along = Vector2.Dot(new Vector2(at.x, at.z), dir);
+                        push = Mathf.Max(push, along + margin - rad);
+                    }
+                    float back = sway * 0.35f * k * k * length;
+                    float ripple = Mathf.Sin(t0 + Mathf.Atan2(p.x, p.z) * 4f + k * 4f) * (0.008f + 0.025f * sway) * k;
+                    var q = flat + dir * (Mathf.Max(0, push) + ripple);
+                    v[i] = new Vector3(q.x, p.y + sway * 0.12f * k * k * length, q.y - back);
+                }
+                mesh.vertices = v;
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+            }
         }
 
         static void Belt(Ctx c, string mat)
@@ -327,14 +425,14 @@ namespace AshenCrown
             if (!sp) return;
             var m = new Mb();
             // a gently curved sheet hanging from the shoulders down the back
-            int cols = 8, rows = 8;
+            int cols = 14, rows = 12;
             float w = 0.42f * wide;
             for (int y = 0; y <= rows; y++)
                 for (int x = 0; x <= cols; x++)
                 {
                     float u = x / (float)cols, v = y / (float)rows;
                     float px = (u - 0.5f) * w * (1f + v * 0.35f);
-                    float pz = -0.17f - 0.05f * Mathf.Sin(u * Mathf.PI) - v * 0.12f;
+                    float pz = -0.17f - 0.05f * Mathf.Sin(u * Mathf.PI) - v * 0.12f + Mathf.Sin(u * Mathf.PI * 7f) * 0.018f * v;   // pleats
                     m.V(new Vector3(px, 0.06f - v * length, pz), new Vector2(u * 2, v * 2 * length));
                 }
             for (int y = 0; y < rows; y++)
@@ -348,13 +446,15 @@ namespace AshenCrown
             go.transform.position = sp.position;
             go.transform.rotation = Quaternion.LookRotation(c.fwd, Vector3.up);
             Unscale(go.transform, sp);
-            go.AddComponent<Hang>().rig = c.rig;
+            var hang = go.AddComponent<Hang>();
+            hang.rig = c.rig;
+            hang.legs = new[] { c.B("calf_l"), c.B("calf_r"), c.B("thigh_l"), c.B("thigh_r") };
         }
 
         /// <summary>Keeps a cape hanging down from its shoulder point instead of swinging rigidly with the spine.</summary>
         public class Hang : MonoBehaviour
         {
-            public Transform rig;
+            public Transform rig; public Transform[] legs;
             Vector3 lastPos; float sway, phase;
             Mesh mesh; Vector3[] baseV, v; float length;
             void Start()
@@ -382,7 +482,16 @@ namespace AshenCrown
                     float back = (0.08f + 0.9f * sway) * k * k * length;
                     float ripple = Mathf.Sin(t0 + p.x * 9f + k * 5f) * (0.015f + 0.05f * sway) * k;
                     float lift = sway * 0.45f * k * k * length;
-                    v[i] = new Vector3(p.x, p.y + lift, p.z - back + ripple);
+                    float z = p.z - back + ripple;
+                    // never through the legs: stay behind the calves and thighs
+                    if (legs != null)
+                        foreach (var l in legs)
+                        {
+                            if (!l) continue;
+                            var lpp = transform.InverseTransformPoint(l.position);
+                            if (Mathf.Abs(lpp.y - (p.y + lift)) < 0.35f && Mathf.Abs(lpp.x - p.x) < 0.14f) z = Mathf.Min(z, lpp.z - 0.1f);
+                        }
+                    v[i] = new Vector3(p.x, p.y + lift, z);
                 }
                 mesh.vertices = v;
                 mesh.RecalculateNormals();

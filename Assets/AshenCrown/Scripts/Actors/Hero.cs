@@ -112,6 +112,7 @@ namespace AshenCrown
             rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
             Statuses(dt);
             if (spinT > 0) SpinTick(dt);
+            if (g.state == GameState.End && poseLoop != null) { cc.Move(Vector3.down * 4f * dt); BaseAnim(false, 0); return; }   // victory pose
             if (g.hud.photo || g.cam.Cinematic) { cc.Move(Vector3.down * 4f * dt); BaseAnim(false, 0); return; }   // photo mode / boss intro: the hero waits
 
             if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
@@ -191,9 +192,24 @@ namespace AshenCrown
             }
         }
 
+        public string poseLoop;   // victory pose held at the end of a won run
+
+        /// <summary>Per-class calm idle (menu) and victory flourish + held pose.</summary>
+        public static string CalmIdle(HeroClass c) => c switch { HeroClass.Knight => "Idle_Shield_Loop", HeroClass.Pyromancer => "Spell_Simple_Idle_Loop", HeroClass.Rogue => "Idle_FoldArms_Loop", _ => "Idle_Lantern_Loop" };
+        public static string Flourish(HeroClass c) => c switch { HeroClass.Knight => "Shield_OneShot", HeroClass.Pyromancer => "Spell_Simple_Shoot", HeroClass.Rogue => "Sword_Light_Combo", _ => "Idle_Rail_Call" };
+
+        public void Celebrate()
+        {
+            if (down || !rig) return;
+            rig.Play(Flourish(def.id), 0.9f, 0.1f, true);
+            poseLoop = CalmIdle(def.id);
+            Vfx.ElementBurst(Pos + Vector3.up * 1.2f, def.id == HeroClass.Pyromancer ? Elem.Fire : Elem.Holy, 1.2f);
+        }
+
         void BaseAnim(bool moving, float speed)
         {
             if (down) return;
+            if (!moving && poseLoop != null) { rig.moving = false; rig.Loop(poseLoop); return; }
             bool caster = def.id == HeroClass.Pyromancer;
             rig.moving = moving;
             if (moving) rig.Loop(def.id == HeroClass.Knight && guardT > 0 ? "Sprint_Shield_Loop" : speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / 4.2f, 0.6f, 1.6f));
@@ -573,6 +589,22 @@ namespace AshenCrown
             anim = an;
             if (!down) BaseAnim(an == 1 && speed > 0.3f, speed);
             rig.SetGhost(Vanished);
+        }
+    }
+}
+
+namespace AshenCrown
+{
+    /// <summary>Title-screen heroes: their calm idle, with a class flourish now and then.</summary>
+    public class MenuPoser : UnityEngine.MonoBehaviour
+    {
+        CharacterRig rig; HeroClass cls; float next;
+        public void Init(CharacterRig r, HeroClass c, float delay) { rig = r; cls = c; next = UnityEngine.Time.time + 4f + delay; }
+        void Update()
+        {
+            if (!rig || UnityEngine.Time.time < next) return;
+            next = UnityEngine.Time.time + UnityEngine.Random.Range(7f, 12f);
+            rig.Play(Hero.Flourish(cls), 0.9f, 0.15f, true);
         }
     }
 }

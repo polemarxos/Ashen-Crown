@@ -241,6 +241,22 @@ namespace AshenCrown
             go.AddComponent<Fade>().Init(life, m, 0);
         }
 
+        /// <summary>A body crumbling: a grey cloud sinking down, ash motes, a few bones.</summary>
+        public static void Ash(Vector3 pos, float scale)
+        {
+            Mist(pos - Vector3.up * 0.3f, new Color(0.35f, 0.33f, 0.31f, 0.55f), 1.2f * scale, 2.2f);
+            Debris(pos, new Color(0.78f, 0.74f, 0.64f), 0.8f * scale, 8);
+            var ps = Sys("Ash", pos, 2.5f);
+            var m = ps.main; m.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.4f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.02f, 0.05f); m.startColor = new Color(0.4f, 0.38f, 0.36f, 0.9f); m.gravityModifier = -0.04f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(0.6f, 1.4f, 0.6f) * scale;
+            var n = ps.noise; n.enabled = true; n.strength = 0.4f; n.frequency = 0.5f;
+            Burst(ps, 60); FadeOut(ps, 0.05f);
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = Fx.ParticleMat(Color.white, false);
+            ps.Play();
+            Decals.Add(DecalKind.Scorch, pos, 1.2f * scale, new Color(0.18f, 0.17f, 0.16f, 0.7f));
+        }
+
         /// <summary>Trail behind a non-fire bolt: frost mist, dripping poison, shadow smoke, holy motes, plain dust.</summary>
         public static ParticleSystem Trail(Transform parent, Elem e, float size, Color col)
         {

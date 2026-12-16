@@ -56,6 +56,7 @@ namespace AshenCrown
             e.id = id; e.def = def; e.hp = e.maxHp = hp; e.room = room; e.state = 0;
             e.rig = CharacterRig.Create(go.transform, def.mat, def.scale, def.weaponR, def.weaponL);
             e.modelRoot = e.rig.transform;
+            if (!def.boss) e.rig.Vary(id * 7919 + (int)type * 31);
             e.modelRoot.localPosition = Vector3.down * 2f * def.scale;
             e.riseT = 0;
             if (def.ranged && def.weaponL != "bow" && e.rig.handR)
@@ -77,8 +78,15 @@ namespace AshenCrown
                     l.type = LightType.Point; l.color = bc; l.range = 6; l.intensity = 2.2f;
                 }
             }
-            Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.25f, 0.22f, 0.2f), 1.2f * def.scale, 40, 1.0f, 0.4f);
-            Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.6f), 1f);
+            // they come up through the floor: cracked stone, dust, a few chips (bosses: their element)
+            if (def.boss) Vfx.Explosion(pos, 2.2f * def.scale, Vfx.FromColor(def.rainColor), 1.3f);
+            else
+            {
+                Vfx.ElementBurst(pos + Vector3.up * 0.2f, Elem.Earth, 0.8f * def.scale);
+                Vfx.Impact(pos + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 10);
+                Decals.Add(DecalKind.Crack, pos, 1.6f * def.scale);
+            }
+            Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.45f), 1f);
             // the undead claw their way out of the floor
             if (def.undead && !def.boss)
             {
@@ -116,7 +124,25 @@ namespace AshenCrown
             if (state == 5)
             {
                 deadT += dt;
-                if (deadT > 2.8f && !frozen) { frozen = true; rig.FreezeRagdoll(); }
+                if (deadT > 2.8f && !frozen)
+                {
+                    frozen = true; rig.FreezeRagdoll();
+                    var at = rig.Center;
+                    if (def.boss)
+                    {
+                        // the boss bursts apart in light
+                        Vfx.Explosion(at, 3f * def.scale, Elem.Holy, 2.5f);
+                        Vfx.ElementBurst(at + Vector3.up, Vfx.FromColor(def.rainColor), 2f);
+                        Sfx.Play("boom", at, 1f, 0.3f);
+                        rig.SetVisible(false);
+                    }
+                    else if (def.undead)
+                    {
+                        // the undead crumble to ash and bone
+                        Vfx.Ash(at, def.scale);
+                        rig.SetVisible(false);
+                    }
+                }
                 if (deadT > 2.8f) modelRoot.localPosition = Vector3.down * (deadT - 2.8f) * 0.8f;
                 if (deadT > 5f) Destroy(gameObject);
                 return;
@@ -380,8 +406,9 @@ namespace AshenCrown
             }
             Sfx.Play("death", transform.position, 0.7f);
             Decals.Add(DecalKind.Blood, transform.position, 1.3f * def.scale, BloodColor);
-            Fx.Burst(transform.position + Vector3.up, new Color(0.3f, 0.27f, 0.25f), 1.4f * def.scale, 40, 1.2f, 0.3f);
-            Fx.Embers(transform, Vector3.up * 0.2f, 0.6f * def.scale);
+            if (def.undead && !def.boss) Vfx.Impact(transform.position + Vector3.up * 0.8f, Vector3.up, ImpactKind.Bone, 30);
+            else if (!def.boss) Vfx.Impact(transform.position + Vector3.up * 0.4f, Vector3.up, ImpactKind.Dust, 10);
+            Fx.Embers(transform, Vector3.up * 0.2f, 0.4f * def.scale);
             if (handGlow) handGlow.Stop();
             if (def.boss) Sfx.Play("roar", transform.position, 1f, 0.3f);
         }

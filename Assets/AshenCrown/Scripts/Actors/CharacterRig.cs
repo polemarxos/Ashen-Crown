@@ -198,10 +198,61 @@ namespace AshenCrown
         readonly List<Rigidbody> bodies = new List<Rigidbody>();
 
         /// <summary>Switch from animation to physics: bones become linked bodies and fall, pushed by `impulse`.</summary>
+        /// <summary>Middle of the body (follows the ragdoll).</summary>
+        public Vector3 Center
+        {
+            get { var p = Find(model, "pelvis"); return p ? p.position : transform.position + Vector3.up * height * 0.5f; }
+        }
+
+        static readonly Dictionary<string, Material> variantMats = new Dictionary<string, Material>();
+
+        /// <summary>
+        /// Make one enemy differ from the next of its kind: a little taller or shorter, armour and cloth in a
+        /// slightly different shade, and some optional pieces (plume, cape, one pauldron, belt) left off.
+        /// Seeded by the enemy id, so every peer sees the same soldier.
+        /// </summary>
+        public void Vary(int seed)
+        {
+            var rng = new System.Random(seed);
+            float s = 0.93f + (float)rng.NextDouble() * 0.14f;
+            transform.localScale *= s;
+            int shade = rng.Next(4);
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                if (r is ParticleSystemRenderer) continue;
+                string n = r.name;
+                if (n.StartsWith("armor "))
+                {
+                    bool optional = n.Contains("plume") || n.Contains("cape") || n.Contains("belt") || n.Contains("mantle") || (n.Contains("pauldron") && n.Contains("_r"));
+                    if (optional && rng.NextDouble() < 0.35) { r.enabled = false; continue; }
+                }
+                var ms = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < ms.Length; i++)
+                {
+                    var m = ms[i];
+                    if (!m || !m.HasProperty("_Color") || m.shader.name.Contains("Particle") || m.shader.name.Contains("Additive")) continue;
+                    string key = m.name + "#" + shade;
+                    if (!variantMats.TryGetValue(key, out var vm) || !vm)
+                    {
+                        vm = new Material(m) { name = key };
+                        var tint = shade switch { 0 => new Color(0.82f, 0.8f, 0.78f), 1 => new Color(1.12f, 1.06f, 0.98f), 2 => new Color(0.92f, 0.95f, 1.05f), _ => new Color(1.04f, 0.94f, 0.88f) };
+                        vm.color = m.color * tint;
+                        variantMats[key] = vm;
+                    }
+                    ms[i] = vm; changed = true;
+                }
+                if (changed) r.sharedMaterials = ms;
+            }
+            renderers = model.GetComponentsInChildren<Renderer>();
+        }
+
         public void Ragdoll(Vector3 impulse)
         {
             if (ragdolled) return;
             ragdolled = true; dead = true;
+            foreach (var cl in model.GetComponentsInChildren<Armor.RobeCloth>()) cl.enabled = false;
+            foreach (var cl in model.GetComponentsInChildren<Armor.Hang>()) cl.enabled = false;
             if (graph.IsValid()) graph.Stop();
             animator.enabled = false;
             if (trail) trail.emitting = false;
