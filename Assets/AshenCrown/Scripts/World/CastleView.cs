@@ -44,8 +44,8 @@ namespace AshenCrown
             bool castleArea = b.id == Area.Castle;
             var wall = Art.Mat(b.wall);
             var corrWall = castleArea ? Art.Mat("T_medieval_wall_01") : wall;
-            var floorM = Art.Mat(b.floor);
-            var bossFloor = castleArea ? Art.Mat("T_mixed_stone_tiles") : Art.Mat(b.path);
+            var floorM = Damp(Art.Mat(b.floor));
+            var bossFloor = Damp(castleArea ? Art.Mat("T_mixed_stone_tiles") : Art.Mat(b.path));
             var ceil = Art.Mat(b.ceiling ?? "T_castle_wall_slates");
             var beam = Art.Mat("T_dark_wooden_planks");
             var rng = new System.Random(castle.seed + castle.floor * 31);
@@ -105,6 +105,85 @@ namespace AshenCrown
                     Prim(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(0.16f, 0.005f, 0.16f), hole).position = sp + new Vector3((i % 3 - 1) * 0.55f, 0.045f, (i / 3 - 1) * 0.55f);
             }
             set.Emit(transform, "Castle");
+            IndoorLighting();
+        }
+
+        /// <summary>Damp areas: the stone floor is glossier, so torches and probes show in it.</summary>
+        Material Damp(Material m)
+        {
+            float d = biome.id == Area.Catacombs ? 0.35f : biome.id == Area.Castle ? 0.15f : 0f;
+            if (!m || d <= 0 || !m.HasProperty("_GlossMapScale")) return m;
+            m = new Material(m);
+            m.SetFloat("_GlossMapScale", Mathf.Min(1f, m.GetFloat("_GlossMapScale") + d));
+            m.SetFloat("_Glossiness", Mathf.Min(1f, m.GetFloat("_Glossiness") + d));
+            return m;
+        }
+
+        /// <summary>
+        /// Indoor light pass: a soft fill in every room and corridor (vertex lights: cheap, no hard edges) so
+        /// nothing is pitch black between torches, and a reflection probe per room so wet stone and metal
+        /// mirror the torches and walls around them.
+        /// </summary>
+        void IndoorLighting()
+        {
+            var fillCol = biome.id switch
+            {
+                Area.Forge => new Color(1f, 0.45f, 0.22f),
+                Area.Catacombs => new Color(0.75f, 0.68f, 0.55f),
+                _ => new Color(1f, 0.72f, 0.48f),
+            };
+            void Fill(Vector3 p, float range, float intensity)
+            {
+                var l = new GameObject("Fill").AddComponent<Light>();
+                l.transform.SetParent(transform, false);
+                l.transform.position = p;
+                l.type = LightType.Point; l.color = fillCol; l.range = range; l.intensity = intensity;
+                l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForceVertex;
+            }
+            foreach (var r in castle.rooms)
+            {
+                float span = Mathf.Max(r.rect.width, r.rect.height);
+                Fill(r.Center + Vector3.up * (r.height * 0.6f), span * 0.85f, r.type == RoomType.Boss ? 0.9f : 0.7f);
+                if (Quality.preset >= 1) probes.Add(RoomProbe(r));
+            }
+            foreach (var c in castle.corridors)
+                Fill(new Vector3(c.rect.center.x, 2.4f, c.rect.center.y), Mathf.Max(c.rect.width, c.rect.height) * 0.7f, 0.5f);
+            if (probes.Count > 0) StartCoroutine(RenderProbes());
+        }
+
+        readonly List<ReflectionProbe> probes = new List<ReflectionProbe>();
+
+        ReflectionProbe RoomProbe(Room r)
+        {
+            var p = new GameObject("RoomProbe").AddComponent<ReflectionProbe>();
+            p.transform.SetParent(transform, false);
+            p.transform.position = r.Center + Vector3.up * 1.6f;
+            p.size = new Vector3(r.rect.width, r.height, r.rect.height) + Vector3.one * 0.5f;
+            p.center = new Vector3(0, r.height / 2f - 1.6f, 0);
+            p.boxProjection = true;
+            p.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            p.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            p.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+            p.resolution = Quality.preset >= 2 ? 128 : 64;
+            p.cullingMask = 1 << Layers.World;
+            p.hdr = true;
+            p.intensity = 1f;
+            p.blendDistance = 1.5f;
+            p.importance = 2;
+            return p;
+        }
+
+        /// <summary>One probe per frame after the floor is built, so the lights and props are in place.</summary>
+        System.Collections.IEnumerator RenderProbes()
+        {
+            yield return null;
+            yield return null;
+            foreach (var p in probes)
+            {
+                if (!p) yield break;
+                p.RenderProbe();
+                yield return null;
+            }
         }
 
         void WallBox(MeshB b, Vector3 min, Vector3 max)

@@ -74,9 +74,9 @@ namespace AshenCrown
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = b.fog * 0.6f;
                 RenderSettings.ambientMode = AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = b.ambient;
-                RenderSettings.ambientEquatorColor = b.ambient * 0.75f;
-                RenderSettings.ambientGroundColor = b.ambient * 0.4f;
+                RenderSettings.ambientSkyColor = b.ambient * 1.3f;
+                RenderSettings.ambientEquatorColor = b.ambient * 1.05f;
+                RenderSettings.ambientGroundColor = b.ambient * 0.55f;
                 RenderSettings.ambientIntensity = 1f;
                 // indoors: the warm generated reflection cube from Game.Awake
                 if (RenderSettings.customReflection) RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;

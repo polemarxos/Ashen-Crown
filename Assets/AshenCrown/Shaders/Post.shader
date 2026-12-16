@@ -7,7 +7,7 @@ Shader "Hidden/AshenCrown/Post"
     #include "UnityCG.cginc"
     sampler2D _MainTex; float4 _MainTex_TexelSize; sampler2D _Bloom;
     float _Threshold, _Knee, _Intensity, _Vignette, _Exposure, _Saturation, _Contrast;
-    float4 _Tint;
+    float4 _Tint, _GradeLo, _GradeHi;
     struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
     v2f vert (appdata_img v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord; return o; }
     sampler2D_float _CameraDepthTexture;
@@ -131,9 +131,33 @@ Shader "Hidden/AshenCrown/Post"
         half l = dot(col, half3(0.2126, 0.7152, 0.0722));
         col = lerp(l.xxx, col, _Saturation);
         col = lerp(0.18, col, _Contrast) * _Tint.rgb;
+        col *= lerp(_GradeLo.rgb, _GradeHi.rgb, smoothstep(0.03, 0.55, l));   // per-area split tone
         float2 d = i.uv - 0.5;
         col *= saturate(1 - dot(d, d) * _Vignette);
         return half4(max(col, 0), c.a);
+    }
+    // FXAA (lite): blur only along detected edges
+    half Luma (half3 c) { return dot(c, half3(0.299, 0.587, 0.114)); }
+    half4 fragFXAA (v2f i) : SV_Target
+    {
+        float2 t = _MainTex_TexelSize.xy;
+        half4 cM = tex2D(_MainTex, i.uv);
+        half lNW = Luma(tex2D(_MainTex, i.uv + float2(-1, -1) * t).rgb);
+        half lNE = Luma(tex2D(_MainTex, i.uv + float2(1, -1) * t).rgb);
+        half lSW = Luma(tex2D(_MainTex, i.uv + float2(-1, 1) * t).rgb);
+        half lSE = Luma(tex2D(_MainTex, i.uv + float2(1, 1) * t).rgb);
+        half lM = Luma(cM.rgb);
+        half lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+        half lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+        if (lMax - lMin < max(0.04, lMax * 0.12)) return cM;
+        float2 dir = float2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE));
+        float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
+        float rcpMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
+        dir = clamp(dir * rcpMin, -8, 8) * t;
+        half3 a = 0.5 * (tex2D(_MainTex, i.uv + dir * (1.0 / 3.0 - 0.5)).rgb + tex2D(_MainTex, i.uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+        half3 b = a * 0.5 + 0.25 * (tex2D(_MainTex, i.uv - dir * 0.5).rgb + tex2D(_MainTex, i.uv + dir * 0.5).rgb);
+        half lB = Luma(b);
+        return half4((lB < lMin || lB > lMax) ? a : b, cM.a);
     }
     ENDCG
     SubShader
@@ -174,6 +198,11 @@ Shader "Hidden/AshenCrown/Post"
         Pass { CGPROGRAM
                #pragma vertex vert
                #pragma fragment fragShaftBlur
+               #pragma target 3.0
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragFXAA
                #pragma target 3.0
                ENDCG }
     }

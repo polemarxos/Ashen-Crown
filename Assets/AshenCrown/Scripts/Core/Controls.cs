@@ -97,6 +97,7 @@ namespace AshenCrown
             Music.volume = PlayerPrefs.GetFloat("music", 0.5f);
             PostFx.enabledByUser = PlayerPrefs.GetInt("bloom", 1) == 1;
             PostFx.aoByUser = PlayerPrefs.GetInt("ao", 1) == 1;
+            PostFx.fxaa = PlayerPrefs.GetInt("fxaa", 1) == 1;
             lastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
             Quality.Load();
             Sfx.volume = volume;
@@ -112,6 +113,7 @@ namespace AshenCrown
             PlayerPrefs.SetFloat("music", Music.volume);
             PlayerPrefs.SetInt("bloom", PostFx.enabledByUser ? 1 : 0);
             PlayerPrefs.SetInt("ao", PostFx.aoByUser ? 1 : 0);
+            PlayerPrefs.SetInt("fxaa", PostFx.fxaa ? 1 : 0);
             PlayerPrefs.SetString("ip", lastIp);
             Quality.Save();
             PlayerPrefs.Save();

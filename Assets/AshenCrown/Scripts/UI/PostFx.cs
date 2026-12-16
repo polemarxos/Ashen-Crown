@@ -13,6 +13,7 @@ namespace AshenCrown
         readonly RenderTexture[] chain = new RenderTexture[6];
         public static bool enabledByUser = true;
         public static bool aoByUser = true;
+        public static bool fxaa = true;
         Camera cam;
 
         void Start()
@@ -22,6 +23,16 @@ namespace AshenCrown
             var src = Resources.Load<Material>("Mats/Post");
             if (src && src.shader && src.shader.isSupported) m = new Material(src);
             else Debug.LogWarning("[PostFx] post shader missing or unsupported");
+        }
+
+        /// <summary>Grade and combine, then FXAA on top when it's on.</summary>
+        void FinalBlit(RenderTexture src, RenderTexture dst)
+        {
+            if (!fxaa || Quality.preset == 0) { Graphics.Blit(src, dst, m, 3); return; }
+            var tmp = RenderTexture.GetTemporary(src.width, src.height, 0, src.format);
+            Graphics.Blit(src, tmp, m, 3);
+            Graphics.Blit(tmp, dst, m, 8);
+            RenderTexture.ReleaseTemporary(tmp);
         }
 
         void OnRenderImage(RenderTexture src, RenderTexture dst)
@@ -91,15 +102,19 @@ namespace AshenCrown
                 m.SetFloat("_Intensity", 0f); m.SetFloat("_Exposure", 1f); m.SetFloat("_Saturation", 1f); m.SetFloat("_Contrast", 1f);
                 m.SetColor("_Tint", Color.white); m.SetFloat("_Vignette", 0f);
                 m.SetTexture("_Bloom", Texture2D.blackTexture);
-                Graphics.Blit(src, dst, m, 3);
+                m.SetColor("_GradeLo", Color.white); m.SetColor("_GradeHi", Color.white);
+                FinalBlit(src, dst);
                 if (ao) RenderTexture.ReleaseTemporary(ao);
                 return;
             }
+            var gb = Sky.current;
+            m.SetColor("_GradeLo", gb != null ? gb.gradeLo : Color.white);
+            m.SetColor("_GradeHi", gb != null ? gb.gradeHi : Color.white);
             m.SetFloat("_Threshold", 1.0f);
             m.SetFloat("_Knee", 0.5f);
             m.SetFloat("_Intensity", 0.55f);
             m.SetFloat("_Exposure", 1.05f);
-            m.SetFloat("_Saturation", 1.08f);
+            m.SetFloat("_Saturation", 1.08f * (gb != null ? gb.gradeSat : 1f));
             m.SetFloat("_Contrast", 1.08f);
             m.SetColor("_Tint", new Color(1.03f, 0.99f, 0.94f));
             m.SetFloat("_Vignette", 1.1f);
@@ -118,7 +133,7 @@ namespace AshenCrown
             }
             for (int i = n - 2; i >= 0; i--) { Graphics.Blit(cur, chain[i], m, 2); cur = chain[i]; }
             m.SetTexture("_Bloom", cur);
-            Graphics.Blit(src, dst, m, 3);
+            FinalBlit(src, dst);
             for (int i = 0; i < n; i++) { RenderTexture.ReleaseTemporary(chain[i]); chain[i] = null; }
             if (ao) RenderTexture.ReleaseTemporary(ao);
             if (shafts) RenderTexture.ReleaseTemporary(shafts);
