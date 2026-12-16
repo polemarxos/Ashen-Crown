@@ -47,10 +47,10 @@ namespace AshenCrown
 
         static readonly float[,] Mul =
         {   //           Flesh  Armored Bone  Stone
-            /* Slash  */ { 1.2f, 0.75f, 0.9f, 0.6f },
-            /* Blunt  */ { 0.95f, 1.25f, 1.35f, 1.15f },
-            /* Pierce */ { 1.15f, 0.9f, 0.75f, 0.6f },
-            /* Fire   */ { 1.0f, 0.9f, 1.3f, 0.6f },
+            /* Slash  */ { 1.2f, 0.8f, 0.9f, 0.78f },
+            /* Blunt  */ { 0.95f, 1.25f, 1.3f, 1.15f },
+            /* Pierce */ { 1.15f, 0.9f, 0.8f, 0.78f },
+            /* Fire   */ { 1.0f, 0.9f, 1.3f, 0.75f },   // softened after the Forge test: no class gets walled
         };
         public static float Factor(DmgType d, ArmorType a) => Mul[(int)d, (int)a];
     }
