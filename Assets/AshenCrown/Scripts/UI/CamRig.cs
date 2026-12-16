@@ -108,6 +108,15 @@ namespace AshenCrown
 
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
 
+        /// <summary>A short push of the camera along a direction (hits land with weight), springing back.</summary>
+        public void Kick(Vector3 dir, float amount)
+        {
+            if (dir.sqrMagnitude < 1e-4f) return;
+            kick += dir.normalized * amount;
+            if (kick.magnitude > 0.35f) kick = kick.normalized * 0.35f;
+        }
+        Vector3 kick;
+
         void LateUpdate()
         {
             var g = Game.I;
@@ -163,6 +172,7 @@ namespace AshenCrown
                 if (!Physics.SphereCast(pos, 0.25f, Vector3.up, out _, up.magnitude, Layers.WorldMask)) pos += up;
                 rot = Quaternion.LookRotation(pivot + rot * Vector3.forward * 2f - pos);
             }
+            if (kick.sqrMagnitude > 1e-6f) { pos += kick; kick = Vector3.Lerp(kick, Vector3.zero, Time.unscaledDeltaTime * 12f); }
             if (shake > 0)
             {
                 pos += Random.insideUnitSphere * shake * 0.25f;

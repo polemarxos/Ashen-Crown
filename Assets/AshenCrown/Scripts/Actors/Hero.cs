@@ -139,7 +139,22 @@ namespace AshenCrown
                 }
                 if (rollT <= 0)
                 {
-                    if (Controls.Attack) TryCast(0);
+                    // tap: combo swings · hold: charge a heavy blow, released on let-go
+                    if (Controls.AttackDown) { holdingAttack = true; holdT = 0; }
+                    if (holdingAttack)
+                    {
+                        if (Controls.Attack)
+                        {
+                            holdT += dt;
+                            if (holdT >= ChargeStart) Charging(dt);
+                        }
+                        else
+                        {
+                            holdingAttack = false;
+                            if (holdT >= ChargeStart) { TryCast(0, 3); chargeFx = 0; }
+                            else TryCast(0);
+                        }
+                    }
                     for (int s = 1; s <= 4; s++) if (Controls.Ability(s)) TryCast(s);
                 }
                 if (Controls.Interact) TryInteract();
@@ -156,7 +171,7 @@ namespace AshenCrown
             {
                 bool strafe = locked != null && castLock <= 0;
                 float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f)
-                              * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f);
+                              * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f) * (ChargingNow ? 0.45f : 1f);
                 var target = move * speed;
                 // weight: speed builds up and bleeds off (heavier classes take longer)
                 float accel = def.id switch { HeroClass.Knight => 20f, HeroClass.Warden => 23f, HeroClass.Pyromancer => 27f, _ => 32f };
@@ -234,8 +249,56 @@ namespace AshenCrown
         Vector3 lastAnimPos;
 
         /// <summary>Faint afterimage while the dodge's invulnerability lasts.</summary>
+        /// <summary>Parry (guard raised just in time) or perfect dodge: time slows, the attacker reels, a counter is ready.</summary>
+        void Counter(Vector3 from, bool parry)
+        {
+            riposteT = 1.6f;
+            Fx.Num(Pos + Vector3.up * 2.3f, parry ? "PARRY" : "PERFECT DODGE", new Color(1f, 0.9f, 0.5f), 1.3f);
+            if (parry)
+            {
+                var sp = Pos + Vector3.up * 1.2f + Flat(from - Pos).normalized * 0.5f;
+                Vfx.Sparks(sp, new Color(1f, 0.9f, 0.6f), 9f, 40, 1f, Flat(sp - from) + Vector3.up * 0.4f, 140);
+                Fx.Light(sp, new Color(1f, 0.85f, 0.5f), 6, 6, 0.2f);
+                Sfx.Play("metal", Pos, 1f);
+            }
+            else
+            {
+                stamina = Mathf.Min(maxStamina, stamina + DodgeCost * 0.5f);
+                Vfx.Sparks(rig.Center, new Color(0.7f, 0.85f, 1f), 4f, 24, -0.2f);
+                Sfx.Play("chime", Pos, 0.5f);
+            }
+            Game.I.SlowMo(0.3f, 0.45f);
+            Game.I.cam.Kick(Flat(Pos - from), 0.12f);
+            // the attacker reels (host decides)
+            Enemy best = null; float bd = 4.5f;
+            foreach (var e in Game.I.enemies.Values)
+            {
+                if (!e || !e.Alive) continue;
+                float d = Flat(e.transform.position - from).magnitude;
+                if (d < bd) { bd = d; best = e; }
+            }
+            if (best) Game.I.SendParry(best.id, parry);
+        }
+
+        /// <summary>Finisher / heavy / counter: a brighter, wider arc; the heavy one cracks the floor.</summary>
+        void BigSwingFx(Vector3 pos, Vector3 dir, AbilityDef ab, int variant)
+        {
+            if (ab.fx == Eff.Cone)
+            {
+                var c = variant == 4 ? new Color(1f, 0.9f, 0.5f, 0.7f) : new Color(1f, 0.85f, 0.6f, 0.6f);
+                Fx.Slash(pos + Vector3.up * 0.1f, dir, ab.range, ab.radius, c);
+                if (variant == 3)
+                {
+                    var at = pos + dir * Mathf.Min(1.6f, ab.range * 0.7f);
+                    Game.I.After(0.12f, () => { Vfx.Explosion(at, ab.range * 0.7f, Elem.Earth, 0.6f); if (local) Game.I.cam.Shake(0.25f); });
+                }
+            }
+            Sfx.Play(variant == 3 ? "boom" : "swing", pos, variant == 3 ? 0.5f : 0.9f);
+        }
+
         void IFrameFx()
         {
+            dodgeStartT = Time.time;
             var at = rig.Center;
             Vfx.Sparks(at, new Color(0.7f, 0.85f, 1f), 1.5f, 10, -0.2f);
         }
@@ -267,11 +330,73 @@ namespace AshenCrown
             rig.SetGhost(vanishT > 0);
         }
 
-        void TryCast(int slot)
+        // ------------------------------------------------------------ combos, heavy, counters
+
+        const float ChargeStart = 0.3f;
+        bool holdingAttack; float holdT, chargeFx, lastSwingT; int comboStep;
+        public float riposteT;               // after a parry or perfect dodge: the next basic attack is a counter
+        float dodgeStartT = -9, guardStartT = -9;
+        public bool ChargingNow => holdingAttack && holdT >= ChargeStart;
+        public float LastSwingAge => Time.time - lastSwingT;
+
+        /// <summary>Basic attack variants: 0 first swing, 1 second, 2 combo finisher, 3 charged heavy, 4 counter.</summary>
+        public static AbilityDef Vary(AbilityDef ab, int v)
+        {
+            if (v <= 0) return ab;
+            var a = ab.Clone();
+            switch (v)
+            {
+                case 1: a.damage *= 1.1f; break;
+                case 2: a.damage *= 1.7f; a.stun = Mathf.Max(a.stun, 0.25f);
+                    if (a.fx == Eff.Cone) { a.range += 0.4f; a.radius += 30f; } else a.radius *= 1.6f; break;
+                case 3: a.damage *= 2.4f; a.stun = Mathf.Max(a.stun, 0.5f);
+                    if (a.fx == Eff.Cone) { a.range += 0.7f; a.radius += 50f; }
+                    else if (a.fx == Eff.Bolt) { a.fx = Eff.Fireball; a.radius = 2.2f; a.fire = true; }
+                    break;
+                case 4: a.damage *= 2.6f; if (a.fx == Eff.Cone) a.radius += 20f; break;
+            }
+            return a;
+        }
+
+        /// <summary>Swing used for the finisher / heavy / counter of each class.</summary>
+        string VariantClip(int v) => (def.id, v) switch
+        {
+            (HeroClass.Knight, 2) => "Sword_Heavy_C", (HeroClass.Knight, 3) => "Sword_GroundPound", (HeroClass.Knight, 4) => "Sword_Heavy_A",
+            (HeroClass.Rogue, 2) => "Sword_Light_D", (HeroClass.Rogue, 3) => "Sword_UpperCut", (HeroClass.Rogue, 4) => "Sword_Light_Combo",
+            (HeroClass.Warden, 2) => "Sword_Regular_C", (HeroClass.Warden, 3) => "Sword_Heavy_D", (HeroClass.Warden, 4) => "Sword_Heavy_B",
+            (HeroClass.Pyromancer, _) => "Spell_Simple_Shoot",
+            _ => null,
+        };
+
+        void Charging(float dt)
+        {
+            // first frame of the charge: wind the swing back slowly
+            if (chargeFx <= 0) { rig.Play(VariantClip(3) ?? "Sword_Attack", 0.12f, 0.1f); Sfx.Play("swing", Pos, 0.25f); }
+            chargeFx += dt;
+            float k = Mathf.Clamp01((holdT - ChargeStart) / 0.6f);
+            if (Mathf.Repeat(chargeFx, 0.12f) < dt) Vfx.Sparks(rig.WeaponTip, Color.Lerp(new Color(1f, 0.85f, 0.6f), def.color, 0.3f), 1f + k * 2f, 3 + Mathf.RoundToInt(k * 5), -0.2f);
+            if (k >= 1f && chargeFx - dt < 0.6f + ChargeStart && chargeFx >= 0.6f) Fx.Light(rig.WeaponTip, new Color(1f, 0.8f, 0.5f), 3f, 3f, 0.25f);   // fully charged
+        }
+
+        void TryCast(int slot, int variant = -1)
         {
             var ab = Ability(slot);
             if (cd[slot] > 0) return;
             if (slot == 0 && castLock > 0.1f) return;
+            if (slot == 0)
+            {
+                if (variant < 0)
+                {
+                    comboStep = Time.time - lastSwingT < 1.1f ? comboStep + 1 : 0;
+                    if (comboStep > 2) comboStep = 0;
+                    variant = comboStep;
+                }
+                if (riposteT > 0 && variant != 3) { variant = 4; riposteT = 0; }
+                if (variant >= 2) comboStep = -1;   // the chain starts over after a finisher, heavy or counter
+                lastSwingT = Time.time;
+                ab = Vary(ab, variant);
+            }
+            else variant = 0;
             var g = Game.I;
             Vector3 pos = Pos;
             Vector3 aim = g.cam.AimPoint(Mathf.Max(ab.range, 3f), this);
@@ -280,9 +405,9 @@ namespace AshenCrown
             dir.Normalize();
             int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
             float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
-            cd[slot] = ab.cooldown * mul;
+            cd[slot] = ab.cooldown * mul * (variant == 2 ? 1.35f : variant == 3 ? 1.5f : 1f);
             cdMax[slot] = cd[slot];
-            castLock = ab.lockTime;
+            castLock = ab.lockTime * (variant == 2 || variant == 3 ? 1.4f : 1f);
             yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
 
@@ -301,13 +426,13 @@ namespace AshenCrown
                         iframeT = 0.25f;
                         break;
                     }
-                case Eff.Guard: guardT = ab.duration; break;
+                case Eff.Guard: guardT = ab.duration; guardStartT = Time.time; break;
                 case Eff.Taunt: tauntT = ab.duration; break;
                 case Eff.Vanish: vanishT = ab.duration; break;
                 case Eff.Spin: spinT = ab.duration; spinTick = 0; break;
             }
-            g.SendCast(slot, pos, dir, aim, target);
-            CastVisual(slot, pos, dir, aim, target);
+            g.SendCast(slot | (variant << 4), pos, dir, aim, target);
+            CastVisual(slot | (variant << 4), pos, dir, aim, target);
             if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)
         }
 
@@ -366,13 +491,16 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ visuals for any hero's cast
 
-        public void CastVisual(int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
+        public void CastVisual(int packed, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {
-            var ab = Ability(slot);
+            int slot = packed & 15, variant = packed >> 4;
+            var ab = slot == 0 ? Vary(Ability(0), variant) : Ability(slot);
             float spd = slot == 0 ? Mathf.Clamp(1.1f / Mathf.Max(0.2f, ab.cooldown), 1f, 2.4f) : 1.2f;
             if (!local) { yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
             string clip = ab.anim;
             if (ab.anims != null && ab.anims.Length > 0) clip = ab.anims[swing++ % ab.anims.Length];
+            if (slot == 0 && variant >= 2 && VariantClip(variant) is string vc && Art.HasClip(vc)) clip = vc;
+            if (slot == 0 && variant >= 2) BigSwingFx(pos, dir, ab, variant);
             if (clip == "Crouch_Idle_Loop") clip = "Interact";
             var cl = Art.Clip(clip);
             // fit the swing into the attack time so a fast weapon swings fast
@@ -382,7 +510,13 @@ namespace AshenCrown
             switch (ab.fx)
             {
                 case Eff.Cone:
-                    if (local && ConeHits(pos, dir, ab)) { Game.I.HitStop(0.045f); Game.I.cam.Shake(0.06f); }
+                    if (local && ConeHits(pos, dir, ab))
+                    {
+                        float big = variant >= 2 ? 2f : 1f;
+                        Game.I.HitStop(0.045f * big);
+                        Game.I.cam.Shake(0.06f * big);
+                        Game.I.cam.Kick(dir, 0.08f * big);
+                    }
                     Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
                     Sfx.Play("swing", pos, 0.7f);
                     break;
@@ -519,7 +653,13 @@ namespace AshenCrown
         public void TakeHit(int amount, Vector3 from, HitFx fx = HitFx.None)
         {
             if (down || Game.I.godMode) return;
-            if (iframeT > 0 || rollT > 0.1f) { if (amount >= 10) Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f); return; }
+            if (iframeT > 0 || rollT > 0.1f)
+            {
+                if (Time.time - dodgeStartT < 0.25f && amount >= 5) Counter(from, false);
+                else if (amount >= 10) Fx.Num(Pos + Vector3.up * 2.1f, "dodged", new Color(0.7f, 0.85f, 1f), 0.8f);
+                return;
+            }
+            if (guardT > 0 && Time.time - guardStartT < 0.3f && amount > 0) { Counter(from, true); return; }
             if (fx != HitFx.None) ApplyStatus(fx);
             if (amount <= 0) return;
             float mul = 1f;

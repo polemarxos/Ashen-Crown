@@ -134,6 +134,12 @@ namespace AshenCrown
                         if (!p.local && p.hero) p.hero.CastVisual(slot, pos, dir, aim, target);
                         break;
                     }
+                case Msg.Parry:
+                    {
+                        int eid = r.U16(); bool par = r.Bool();
+                        if (state == GameState.Play && enemies.TryGetValue((ushort)eid, out var pe)) sim?.Parried(pe, par);
+                        break;
+                    }
                 case Msg.Interact:
                     if (state == GameState.Play) { int ri = r.U8(); int opt = r.U8(); sim?.Interact(p, ri, opt); }
                     break;
@@ -549,6 +555,14 @@ namespace AshenCrown
         }
 
         public void SendInteract(int room, int option = 0) => Send(w.Reset(Msg.Interact).U8(room).U8(option), true);
+
+        public void SendParry(int enemyId, bool parry)
+        {
+            if (IsHost) { if (enemies.TryGetValue((ushort)enemyId, out var e)) sim?.Parried(e, parry); return; }
+            var cw = new Writer();
+            cw.Reset(Msg.Parry).U16(enemyId).Bool(parry);
+            Send(cw, true);
+        }
 
         public void SendCast(int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {

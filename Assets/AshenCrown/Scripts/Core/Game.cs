@@ -426,6 +426,14 @@ namespace AshenCrown
 
         float stopUntil;
         /// <summary>A few frames of near-freeze on a solid hit (local feel only).</summary>
+        /// <summary>Slow motion for a moment (solo only: in co-op everyone shares one clock).</summary>
+        public void SlowMo(float scale, float seconds)
+        {
+            if (net != null || state != GameState.Play) return;
+            stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
+            Time.timeScale = Mathf.Min(Time.timeScale, scale);
+        }
+
         public void HitStop(float seconds)
         {
             if (AutoTest.Running || state != GameState.Play) return;

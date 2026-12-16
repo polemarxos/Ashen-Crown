@@ -888,11 +888,12 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ hero abilities
 
-        public void ResolveCast(PlayerInfo p, int slot, Vector3 pos, Vector3 dir, Vector3 aim, int target)
+        public void ResolveCast(PlayerInfo p, int packed, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {
             var hero = p.hero;
             if (!hero || hero.down) return;
-            var ab = hero.Ability(slot);
+            int slot = packed & 15, variant = slot == 0 ? Mathf.Clamp(packed >> 4, 0, 4) : 0;
+            var ab = slot == 0 ? Hero.Vary(hero.Ability(0), variant) : hero.Ability(slot);
             pos.y = 0; aim.y = 0;
             dir = Hero.Flat(dir); if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward; dir.Normalize();
             float aimDist = Mathf.Min(Hero.Flat(aim - pos).magnitude, Mathf.Max(ab.range, 1f));
@@ -902,6 +903,7 @@ namespace AshenCrown
             stunCombo = false;
             curFrom = pos;
             curKnock = ab.fx == Eff.Cone ? 0.6f : ab.fx == Eff.Dash ? 1.2f : 0f;
+            if (slot == 0) curKnock = variant switch { 2 => 1.6f, 3 => 2.4f, 4 => 1.8f, _ => curKnock };
             try { Resolve(p, hero, ab, slot, pos, dir, aim, aimDist, big, target); } finally { curSlot = -1; curKnock = 0; }
         }
 
@@ -1096,6 +1098,20 @@ namespace AshenCrown
                 if (e && e.Alive && Hero.Flat(e.transform.position - center).magnitude < radius + e.def.radius) HitEnemy(e, damage, owner, fire, stun);
             if (fire) IgniteOil(center, radius);
             if (owner != null) BreakProps(Breakables.HitCircle(center, radius), center);
+        }
+
+        /// <summary>A hero parried or perfectly dodged this enemy: it reels.</summary>
+        public void Parried(Enemy e, bool parry)
+        {
+            if (!e || !e.Alive || e.def.boss && !parry) return;
+            e.stunT = Mathf.Max(e.stunT, e.def.boss ? 0.8f : 1.3f);
+            e.state = 4;
+            e.pendingClear();
+            e.hp -= 1;
+            e.ShowDamage(1, 0, e.transform.position + e.transform.forward);
+            w.Reset(Msg.Damage).U16(e.id).U16(1).U8(0).V2(e.transform.position + e.transform.forward);
+            g.Broadcast(w, true);
+            if (e.hp <= 0) Kill(e, null);
         }
 
         /// <summary>Shatter the props an attack broke, here and on every client.</summary>

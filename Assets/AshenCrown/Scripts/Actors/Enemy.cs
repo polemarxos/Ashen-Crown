@@ -357,6 +357,7 @@ namespace AshenCrown
         }
 
         readonly List<(float t, System.Action a)> pending = new List<(float, System.Action)>();
+        public void pendingClear() { pending.Clear(); rig.Warn(0.01f); }
         void Pending(float delay, System.Action a) => pending.Add((Time.time + delay, a));
         void LateUpdate()
         {
@@ -425,6 +426,14 @@ namespace AshenCrown
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
             Sfx.Play("death", transform.position, 0.7f);
+            // your blow killed it: a beat of weight
+            var mh = Game.I.me?.hero;
+            if (mh && !mh.down && mh.LastSwingAge < 0.6f && Hero.Flat(mh.Pos - transform.position).magnitude < 5f)
+            {
+                Game.I.HitStop(def.boss ? 0.2f : 0.07f);
+                Game.I.cam.Kick(Hero.Flat(transform.position - mh.Pos), def.boss ? 0.25f : 0.1f);
+                Sfx.Play("boom", transform.position, 0.25f);
+            }
             Decals.Add(DecalKind.Blood, transform.position, 1.3f * def.scale, BloodColor);
             if (def.undead && !def.boss) Vfx.Impact(transform.position + Vector3.up * 0.8f, Vector3.up, ImpactKind.Bone, 30);
             else if (!def.boss) Vfx.Impact(transform.position + Vector3.up * 0.4f, Vector3.up, ImpactKind.Dust, 10);
