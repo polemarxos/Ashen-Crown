@@ -56,8 +56,8 @@ namespace AshenCrown
             new Biome
             {
                 id = Area.Marsh, ambience = "amb_swamp", name = "The Drowned Marsh", subtitle = "Black water under a moonless sky", outdoor = true,
-                sky = "misty_pines", skyExposure = 0.1f, skyRotation = 120f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.3f, sunEuler = new Vector3(35, 30, 0),
-                ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.25f, fog = new Color(0.06f, 0.09f, 0.1f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.5f,
+                sky = "misty_pines", skyExposure = 0.2f, skyRotation = 120f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.45f, sunEuler = new Vector3(35, 30, 0),
+                ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.7f, fog = new Color(0.06f, 0.09f, 0.1f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.5f,
                 floor = "T_mud_forest", path = "T_muddy_tracks", hills = "T_brown_mud_02", wall = "T_rock_pitted_mossy",
                 bigProps = new[] { "proc_tree", "proc_tree", "dead_tree_trunk_02", "root_cluster_01", "dead_tree_trunk" },
                 smallProps = new[] { "tree_stump_01", "moss_01", "rock_07" },
@@ -73,7 +73,7 @@ namespace AshenCrown
                 floor = "T_snow_02", path = "T_snow_floor", hills = "T_snow_02", wall = "T_rock_wall_08",
                 bigProps = new[] { "boulder_01", "namaqualand_boulder_02", "rock_07", "proc_tree" },
                 smallProps = new[] { "rock_07", "tree_stump_01" },
-                ground = new[] { "grass_bermuda_01" },
+                ground = new string[0],   // grass tufts read as dark specks on snow
                 enemies = new[] { EnemyType.Wraith, EnemyType.Hollow, EnemyType.Wraith, EnemyType.Brute },
                 boss = EnemyType.RimeWarden, torches = false,
             },
