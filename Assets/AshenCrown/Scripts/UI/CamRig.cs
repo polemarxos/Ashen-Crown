@@ -189,9 +189,10 @@ namespace AshenCrown
         {
             get
             {
+                if (useShot) return 0f;   // fixed test / showcase shots: everything sharp
                 if (introT > 0 && introBoss) return Vector3.Distance(transform.position, introBoss.transform.position + Vector3.up * introBoss.rig.height * 0.6f);
                 if (photo && follow) return Vector3.Distance(transform.position, follow.transform.position + Vector3.up);
-                if (orbit || Game.I.state == GameState.Menu || Game.I.state == GameState.Lobby) return Mathf.Max(2f, orbitDist);
+                if ((orbit && follow == null) || Game.I.state == GameState.Menu || Game.I.state == GameState.Lobby) return Mathf.Max(2f, orbitDist);
                 return 0f;
             }
         }
