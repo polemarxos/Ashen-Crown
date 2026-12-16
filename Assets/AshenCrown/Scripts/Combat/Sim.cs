@@ -36,7 +36,8 @@ namespace AshenCrown
         }
 
         int N => Mathf.Max(1, g.players.Count);
-        float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1));
+        // ×1.12 / ×1.08: combos and charged blows raised hero damage
+        float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1)) * (boss ? 1.08f : 1.12f);
         float DmgScale => (1f + 0.12f * g.floor) * (cursed ? 1.25f : 1f);
 
         void After(float delay, Action a) => timers.Add((now + delay, a));
@@ -50,7 +51,7 @@ namespace AshenCrown
 
             Rooms(dt);
             flowT -= dt;
-            if (flowT <= 0) { flowT = 0.25f; Flow(); }
+            if (flowT <= 0) { flowT = 0.25f; Flow(); Surround(); }
             var list = new List<Enemy>(g.enemies.Values);
             foreach (var e in list) if (e && e.Alive) Ai(e, dt);
             Projectiles(dt);
@@ -338,6 +339,69 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ enemy AI
 
+        // ------------------------------------------------------------ surround: a few attack, the rest circle and wait
+
+        /// <summary>
+        /// For each hero: the nearest melee enemies (2, +1 when the hero has allies nearby... kept simple) get to
+        /// attack; the others take spots on a ring around the hero and circle, waiting their turn. Roles move to
+        /// whoever is closest every quarter second, so the pressure keeps shifting.
+        /// </summary>
+        public int unstuck;   // enemies pulled free (test log)
+
+        /// <summary>
+        /// An enemy that wants to reach its hero but hasn't moved for 3 s is caught on something: step it back
+        /// to the middle of its room (or along the flow field), out of sight of the players when we can.
+        /// </summary>
+        void Unstick(Enemy e, float dt, bool wantsToMove)
+        {
+            if (!wantsToMove) { e.stuckT = 0; e.stuckFrom = e.transform.position; return; }
+            if (Hero.Flat(e.transform.position - e.stuckFrom).sqrMagnitude > 0.25f) { e.stuckT = 0; e.stuckFrom = e.transform.position; return; }
+            e.stuckT += dt;
+            if (e.stuckT < 3f) return;
+            e.stuckT = 0;
+            Vector3 to = e.room >= 0 ? c.rooms[e.room].Center : e.transform.position + FlowDir(e.transform.position) * 2f;
+            var p = Vector3.MoveTowards(e.transform.position, to, 2.5f);
+            if (c.Walkable(p)) e.transform.position = p;
+            e.stuckFrom = e.transform.position;
+            unstuck++;
+            Debug.Log($"[AI] {e.def.name} {e.id} was stuck, moved toward the room centre");
+        }
+
+        void Surround()
+        {
+            var byTarget = new Dictionary<int, List<Enemy>>();
+            foreach (var e in g.enemies.Values)
+            {
+                if (!e || !e.Alive || e.def.boss || e.def.ranged || e.targetPid < 0) { if (e) e.engage = true; continue; }
+                if (!byTarget.TryGetValue(e.targetPid, out var l)) byTarget[e.targetPid] = l = new List<Enemy>();
+                l.Add(e);
+            }
+            foreach (var kv in byTarget)
+            {
+                var hero = g.Player(kv.Key)?.hero;
+                if (!hero) continue;
+                var list = kv.Value;
+                list.Sort((a, b) => Hero.Flat(a.transform.position - hero.Pos).sqrMagnitude.CompareTo(Hero.Flat(b.transform.position - hero.Pos).sqrMagnitude));
+                int attackers = list.Count <= 3 ? list.Count : 2 + (list.Count >= 7 ? 1 : 0);
+                // heavy enemies always count as attackers (they don't dance around)
+                int waiting = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var e = list[i];
+                    bool atk = i < attackers || e.def.scale >= 1.4f || e.state == 2;
+                    e.engage = atk;
+                    if (!atk)
+                    {
+                        // spread the waiters evenly on the ring, starting from where they already are
+                        var from = Hero.Flat(e.transform.position - hero.Pos);
+                        float baseAng = Mathf.Atan2(from.x, from.z) * Mathf.Rad2Deg;
+                        e.ringAngle = Mathf.LerpAngle(baseAng, baseAng + (waiting % 2 == 0 ? 1 : -1) * 18f * (waiting / 2 + 1), 0.5f);
+                        waiting++;
+                    }
+                }
+            }
+        }
+
         Hero Target(Enemy e)
         {
             Hero best = null; float bd = float.MaxValue;
@@ -396,18 +460,31 @@ namespace AshenCrown
                         var to = Hero.Flat(target.Pos - pos);
                         float d = to.magnitude;
                         if (def.boss) { BossThink(e, target, d); if (e.state != 1) return; }
-                        else if (e.attackCd <= 0 && d <= def.range && (!def.ranged || Clear(pos, target.Pos)))
+                        else if (e.engage && e.attackCd <= 0 && d <= def.range && (!def.ranged || Clear(pos, target.Pos)))
                         {
                             StartAttack(e, target);
                             return;
                         }
                         Vector3 dir;
+                        if (!def.ranged && !def.boss && !e.engage && d < 9f)
+                        {
+                            // wait on the ring: keep a distance, slide around the hero, face it
+                            float ringR = 3.4f + def.radius;
+                            var slot = target.Pos + Quaternion.Euler(0, e.ringAngle + Mathf.Sin(Time.time * 0.6f + e.id) * 12f, 0) * Vector3.forward * ringR;
+                            var toSlot = Hero.Flat(slot - pos);
+                            dir = toSlot.magnitude > 0.4f ? toSlot.normalized : Vector3.zero;
+                            if (d < ringR - 0.8f) dir = (dir - to.normalized).normalized;
+                            Move(e, dir, def.speed * speedMul * 0.65f, dt);
+                            Face(e, to, dt * 6f);
+                            break;
+                        }
                         if (def.ranged && d < 6.5f) dir = -to.normalized;          // keep distance
                         else if (def.ranged && d < def.range * 0.8f && Clear(pos, target.Pos)) dir = Vector3.Cross(Vector3.up, to.normalized) * (e.id % 2 == 0 ? 1 : -1) * 0.5f;
                         else if (d < 4f && Clear(pos, target.Pos)) dir = to.normalized;
                         else { dir = FlowDir(pos); if (dir == Vector3.zero) dir = to.normalized; }
                         Move(e, dir, def.speed * speedMul, dt);
                         Face(e, to, dt * 6f);
+                        Unstick(e, dt, d > def.range + 1f);
                         break;
                     }
                 case 2:

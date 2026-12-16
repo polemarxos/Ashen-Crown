@@ -25,7 +25,17 @@ namespace AshenCrown
         float staminaWait, dashT, spinT, spinTick;
         int swing;
         public Vector3? autoMove;     // autotest pilot
-        public void AutoCast(int slot) { if (!down && rollT <= 0) TryCast(slot); }
+        public void AutoCast(int slot) { if (!down && rollT <= 0) { if (slot == 0 && Random.value < 0.12f) TryCast(0, 3); else TryCast(slot); } }
+
+        /// <summary>Autotest: a dodge timed into a blow, which must count as a perfect dodge.</summary>
+        public bool TestPerfectDodge()
+        {
+            rollT = 0.4f; iframeT = 0.35f; IFrameFx();
+            TakeHit(20, Pos + Flat(transform.forward) * 2f);
+            bool ok = riposteT > 0;
+            rollT = 0; iframeT = 0;
+            return ok;
+        }
         Vector3 dashDir, rollDir;
         float dashSpeed;
         ParticleSystem handFlame;
@@ -689,7 +699,8 @@ namespace AshenCrown
 
         public void TakeHit(int amount, Vector3 from, HitFx fx = HitFx.None)
         {
-            if (down || Game.I.godMode) return;
+            if (down) return;
+            if (Game.I.godMode) { if (iframeT <= 0 && rollT <= 0.1f) Game.I.godDamage += amount; return; }
             if (iframeT > 0 || rollT > 0.1f)
             {
                 if (Time.time - dodgeStartT < 0.25f && amount >= 5) Counter(from, false);

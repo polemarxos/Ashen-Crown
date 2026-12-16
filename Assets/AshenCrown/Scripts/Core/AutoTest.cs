@@ -121,6 +121,12 @@ namespace AshenCrown
                 Vfx.Impact(hp0 + cf * 2f - cr + Vector3.up, -cf, ImpactKind.Spark, 30);
                 yield return new WaitForSeconds(0.08f);
                 yield return Shot("vfx_impacts");
+                bool god = g.godMode; g.godMode = false;
+                bool perfect = g.me.hero.TestPerfectDodge();
+                g.godMode = god;
+                yield return new WaitForSeconds(0.1f);
+                yield return Shot("perfect_dodge");
+                Log($"perfect dodge test: counter ready {perfect}, timescale {Time.timeScale:0.00}");
                 int bi = Breakables.Nearest(hp0, out var bat);
                 Log($"breakables on floor: {Breakables.Count}, nearest {bi} at {Hero.Flat(bat - hp0).magnitude:0.0} m");
                 if (bi >= 0)
@@ -520,6 +526,8 @@ namespace AshenCrown
             hero.yaw = Quaternion.LookRotation(-door.outward).eulerAngles.y;
             g.cam.Follow(hero);
             Log($"fight {tag} in room {room.index} ({room.type})");
+            g.godDamage = 0;
+            int startEnemies = g.enemies.Count;
             float t = 0, nextShot = 2.5f;
             int shots = 0, slot = 1;
             float castT = 0;
@@ -558,6 +566,7 @@ namespace AshenCrown
             }
             hero.autoMove = null;
             Log($"fight {tag} ended after {t:0.0}s, room state {g.roomState[room.index]}, enemies left {g.enemies.Count}");
+            Log($"balance {tag}: floor {g.floor} {g.area}, damage the hero would have taken {g.godDamage:0} ({g.godDamage / Mathf.Max(1, hero.maxHp) * 100:0}% of {hero.maxHp:0} hp) in {t:0.0}s, stuck enemies freed {g.sim?.unstuck ?? 0}");
             yield return Shot($"{tag}_after");
             if (g.offerT > 0 && g.offerSlot >= 0) g.TakeOffer();
             // clear leftovers so the next test starts clean

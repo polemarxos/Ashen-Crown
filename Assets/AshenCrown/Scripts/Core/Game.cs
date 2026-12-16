@@ -53,6 +53,7 @@ namespace AshenCrown
         public bool won;
         public string notice; public float noticeT;
         public bool godMode;     // autotest
+        public float godDamage;  // autotest: what god mode swallowed (balance log)
         public bool bossAlive => FindBoss() != null;
 
         readonly Writer w = new Writer();

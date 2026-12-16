@@ -23,6 +23,8 @@ namespace AshenCrown
         // host
         public float stateT, attackCd, stunT, slowT, burnT, burnDps, hookT;
         public int targetPid = -1;
+        public bool engage = true; public float ringAngle;
+        public float stuckT; public Vector3 stuckFrom;   // surround AI (host): attacker or waiting on the ring
         public int attackKind;
         public Vector3 attackAim, attackDir;
         public float attackRadius;
@@ -152,6 +154,8 @@ namespace AshenCrown
         }
 
         Vector3 lastPos;
+        Vector3 lastStrafePos;
+
         void Animate()
         {
             float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
@@ -160,6 +164,20 @@ namespace AshenCrown
             if (state == 7) { rig.Loop(def.boss ? "Sprint_Shield_Loop" : "Sprint_Loop", 1.3f); return; }
             if (state == 1 && speed > 0.2f)
             {
+                // moving sideways or backwards while facing the hero (circling): side-step clips
+                var mv = Hero.Flat(transform.position - lastStrafePos);
+                lastStrafePos = transform.position;
+                if (mv.sqrMagnitude > 1e-6f && !def.boss)
+                {
+                    float ang = Vector3.SignedAngle(Hero.Flat(transform.forward), mv.normalized, Vector3.up);
+                    if (Mathf.Abs(ang) > 55f)
+                    {
+                        bool zombie = (def.move ?? "").StartsWith("Zombie") || def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow;
+                        string pre = zombie ? "Zombie_Walk_" : "Walk_";
+                        string clip = Mathf.Abs(ang) > 135f ? pre + "Bwd_Loop" : ang > 0 ? pre + "R_Loop" : pre + "L_Loop";
+                        if (Art.HasClip(clip)) { rig.Loop(clip, Mathf.Clamp(speed / 1.5f, 0.6f, 2f)); return; }
+                    }
+                }
                 switch (def.id)
                 {
                     case EnemyType.Ghoul: rig.Loop("Zombie_Run_Fwd_Loop", Mathf.Clamp(speed / 3.6f, 0.6f, 2f)); break;
