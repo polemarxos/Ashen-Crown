@@ -570,6 +570,13 @@ namespace AshenCrown
         readonly Dictionary<Renderer, Material> armourBase = new Dictionary<Renderer, Material>();
 
         /// <summary>Show equipped gear: a glowing, smoking weapon and a re-coloured (or spiked) armour set.</summary>
+        static Material BladeGlow(Color c, Rarity r)
+        {
+            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.16f + 0.05f * (int)r));
+            m.mainTexture = Fx.Soft;
+            return m;
+        }
+
         public void ApplyGear(Gear w, Gear a, HeroClass cls)
         {
             foreach (var g in gearFx) if (g) Destroy(g);
@@ -585,12 +592,19 @@ namespace AshenCrown
                 {
                     float r = 1f + 0.25f * (int)w.rarity;
                     var at = weaponR ? Vector3.up * 0.55f * height / 1.8f : Vector3.zero;
-                    var emb = Fx.Embers(holder, at, 0.08f * r, col);
-                    var em = emb.emission; em.rateOverTime = 18 * r;
-                    var main = emb.main; main.startSize = new ParticleSystem.MinMaxCurve(0.03f * r, 0.08f * r);
+                    // a soft glow along the blade, a few tiny motes, flames only for fire and blood
+                    if (weaponR)
+                    {
+                        var sleeve = CastleView.Prim(PrimitiveType.Capsule, weaponR, Vector3.up * weaponLen * 0.55f, new Vector3(0.09f, weaponLen * 0.5f, 0.09f) * Mathf.Lerp(1f, 1.3f, (int)w.rarity / 4f), BladeGlow(col, w.rarity));
+                        sleeve.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                        gearFx.Add(sleeve.gameObject);
+                    }
+                    var emb = Fx.Embers(holder, at, 0.05f * r, col);
+                    var em = emb.emission; em.rateOverTime = 4 + 2 * (int)w.rarity;
+                    var main = emb.main; main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.03f); main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
                     gearFx.Add(emb.gameObject);
-                    if (w.W == WMod.Flame || w.W == WMod.Blood || w.rarity >= Rarity.Epic)
-                        gearFx.Add(Fx.Flame(holder, at, 0.35f * r, col).gameObject);
+                    if (w.W == WMod.Flame || w.W == WMod.Blood)
+                        gearFx.Add(Fx.Flame(holder, at, 0.22f * r, col).gameObject);
                     var l = new GameObject("WeaponGlow").AddComponent<Light>();
                     l.transform.SetParent(holder, false);
                     l.transform.localPosition = at;
@@ -632,6 +646,8 @@ namespace AshenCrown
                 if (spine)
                 {
                     var aura = Fx.Embers(spine, Vector3.zero, 0.25f, Gear.RarityColor(a.rarity));
+                    var am = aura.main; am.startSize = new ParticleSystem.MinMaxCurve(0.01f, 0.025f);
+                    var ae = aura.emission; ae.rateOverTime = 5;
                     gearFx.Add(aura.gameObject);
                 }
             }

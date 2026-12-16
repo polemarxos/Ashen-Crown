@@ -64,14 +64,14 @@ namespace AshenCrown
             }
         }
 
-        static Material FlameMat(Color c)
+        internal static Material FlameMat(Color c)
         {
             var m = Art.Additive(c);
             m.mainTexture = FlameTex;
             return m;
         }
 
-        static Texture2D RingTex
+        internal static Texture2D RingTex
         {
             get
             {
@@ -89,7 +89,7 @@ namespace AshenCrown
             }
         }
 
-        static Mesh Disc
+        internal static Mesh Disc
         {
             get
             {
@@ -103,7 +103,7 @@ namespace AshenCrown
             }
         }
 
-        static Material ParticleMat(Color c, bool additive = true)
+        internal static Material ParticleMat(Color c, bool additive = true)
         {
             var m = additive ? Art.Additive(c) : Art.Alpha(c);
             m.mainTexture = Soft;
@@ -189,7 +189,7 @@ namespace AshenCrown
             var main = ps.main;
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.5f, 3f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.9f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.018f, 0.045f);
             main.startColor = tint ?? new Color(1f, 0.55f, 0.2f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.gravityModifier = -0.05f;
@@ -231,7 +231,7 @@ namespace AshenCrown
         }
 
         /// <summary>Dark smoke rising after an explosion.</summary>
-        static void SmokePuff(Vector3 pos, float radius)
+        internal static void SmokePuff(Vector3 pos, float radius)
         {
             var go = new GameObject("SmokePuff");
             go.transform.position = pos;

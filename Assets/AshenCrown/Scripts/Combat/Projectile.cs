@@ -16,12 +16,19 @@ namespace AshenCrown
             go.transform.position = from;
             var p = go.AddComponent<Projectile>();
             p.dir = dir.normalized; p.speed = speed; p.left = range; p.onEnd = onEnd; p.size = size; p.vsEnemies = vsEnemies;
-            p.trail = Fx.Flame(go.transform, Vector3.zero, size * 2.2f, col);
-            var main = p.trail.main; main.startSpeed = 0.2f;
-            var core = CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * 0.55f, Art.Glow(col, 2.2f));
+            var el = Vfx.FromColor(col);
+            if (el == Elem.Fire)
+            {
+                p.trail = Fx.Flame(go.transform, Vector3.zero, size * 2.2f, col);
+                var main = p.trail.main; main.startSpeed = 0.2f;
+            }
+            else p.trail = Vfx.Trail(go.transform, el, size, col);
+            var core = el == Elem.Frost
+                ? Vfx.ShardObject(go.transform, size, col, dir)
+                : CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * (el == Elem.Fire ? 0.55f : 0.45f), Art.Glow(el == Elem.Shadow ? new Color(0.35f, 0.15f, 0.6f) : col, el == Elem.Fire ? 2.2f : 1.4f));
             core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var l = go.AddComponent<Light>();
-            l.type = LightType.Point; l.color = col; l.range = 3 + size * 10; l.intensity = 2f; l.shadows = LightShadows.None;
+            l.type = LightType.Point; l.color = el == Elem.Shadow ? new Color(0.5f, 0.3f, 0.9f) : col; l.range = 3 + size * 10; l.intensity = el == Elem.Earth ? 0f : 2f; l.shadows = LightShadows.None;
             all.Add(p);
         }
 
@@ -62,7 +69,7 @@ namespace AshenCrown
             all.Remove(this);
             var pos = transform.position;
             if (onEnd != null) onEnd(pos);
-            else Fx.Burst(pos, trail.main.startColor.colorMin, 0.6f + size, 16, 0.35f);
+            else if (trail) { var c = trail.main.startColor.colorMin; Vfx.ElementBurst(pos, Vfx.FromColor(c), 0.5f + size); }
             if (trail) { trail.transform.SetParent(null); trail.Stop(); Destroy(trail.gameObject, 1f); }
             Destroy(gameObject);
         }
@@ -172,8 +179,7 @@ namespace AshenCrown
 
         public void ExplodeVisual()
         {
-            Fx.Burst(pos + Vector3.up * 0.5f, new Color(1f, 0.55f, 0.15f), radius, 120, 0.9f, 0.3f);
-            Fx.Light(pos + Vector3.up, new Color(1, 0.5f, 0.2f), 18, 7, 0.6f);
+            Vfx.Explosion(pos, radius, Elem.Fire, 1.6f);
             Sfx.Play("boom", pos, 1f);
             var me = Game.I.me?.hero;
             if (me && (me.Pos - pos).magnitude < 15) Game.I.cam.Shake(0.4f);

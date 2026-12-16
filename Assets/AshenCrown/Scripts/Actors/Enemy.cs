@@ -95,6 +95,7 @@ namespace AshenCrown
         }
 
         public bool Alive => state != 5 && hp > 0;
+        ImpactKind Impact => def.undead ? ImpactKind.Bone : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? ImpactKind.Spark : def.id == EnemyType.Wretch || def.id == EnemyType.BogMother ? ImpactKind.Ichor : ImpactKind.Blood;
         Color BloodColor => def.undead ? new Color(0.09f, 0.08f, 0.04f, 0.9f) : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? new Color(0.05f, 0.04f, 0.035f, 0.85f) : new Color(0.32f, 0.02f, 0.02f, 0.92f);
         public bool Burning => Game.I.IsHost ? burnT > 0 : burnShowT > 0;
         public bool Slowed => Game.I.IsHost && slowT > 0;
@@ -236,9 +237,7 @@ namespace AshenCrown
                         Fx.Telegraph(aim, radius, windup, red);
                         Pending(windup, () =>
                         {
-                            Fx.Burst(aim + Vector3.up * 0.2f, new Color(0.55f, 0.45f, 0.35f), radius * 0.5f, 60, 0.8f);
-                            Decals.Add(DecalKind.Crack, aim, radius * 1.1f);
-                            Fx.Ring(aim, radius, new Color(1f, 0.6f, 0.3f, 0.6f), 0.5f, true);
+                            Vfx.Explosion(aim, radius, Elem.Earth, 0.9f);
                             Sfx.Play("boom", aim, 0.9f);
                             var me = Game.I.me?.hero;
                             if (me && (me.Pos - aim).magnitude < radius + 6) Game.I.cam.Shake(0.3f);
@@ -252,8 +251,7 @@ namespace AshenCrown
                         Fx.Telegraph(aim, radius, windup, new Color(rc.r, rc.g, rc.b, 0.8f));
                         Pending(windup, () =>
                         {
-                            Fx.Burst(aim + Vector3.up * 0.3f, rc, radius * 0.6f, 50, 0.7f);
-                            Fx.Light(aim + Vector3.up, rc, 9, 4, 0.35f);
+                            Vfx.Explosion(aim, radius, Vfx.FromColor(rc), 0.8f);
                             Sfx.Play("boom", aim, 0.55f);
                         });
                         break;
@@ -265,7 +263,7 @@ namespace AshenCrown
                 case 6: // volley: a fan of bolts
                     {
                         rig.Play(def.ranged ? "Spell_Simple_Shoot" : "OverhandThrow", 0.8f, 0.08f);
-                        Fx.Burst(transform.position + Vector3.up * 1.6f * def.scale, def.bolt, 0.8f, 20, windup);
+                        Vfx.ElementBurst(transform.position + Vector3.up * 1.6f * def.scale, Vfx.FromColor(def.bolt), 0.8f);
                         int n = hpFrac() < 0.5f ? 7 : 5;
                         var from = pos + Vector3.up * 1.4f * def.scale;
                         var bc = def.bolt;
@@ -291,7 +289,7 @@ namespace AshenCrown
                         rig.Play("MonsterTransformation", 1.3f, 0.06f, true);
                         Sfx.Play("roar", transform.position, 1f, 0.4f);
                         Fx.Ring(transform.position, radius, new Color(1f, 0.25f, 0.1f, 0.7f), 0.8f, true);
-                        Fx.Burst(transform.position + Vector3.up * rig.height * 0.5f, new Color(1f, 0.35f, 0.1f), radius * 0.5f, 70, 0.9f, 0.3f);
+                        Vfx.Explosion(transform.position, radius * 0.6f, Elem.Fire, 1.2f);
                         if (rig.head) { var f = Fx.Flame(rig.head, Vector3.up * 0.1f, 1.2f, new Color(1f, 0.25f, 0.08f)); }
                         var me = Game.I.me?.hero;
                         if (me && (me.Pos - transform.position).magnitude < 25) Game.I.cam.Shake(0.5f);
@@ -334,7 +332,7 @@ namespace AshenCrown
             {
                 // blocked by a shield: sparks, a clang, a small number
                 var sp = transform.position + Vector3.up * rig.height * 0.55f + transform.forward * 0.5f * def.scale;
-                Fx.Burst(sp, new Color(1f, 0.85f, 0.45f), 0.7f, 24, 0.35f);
+                Vfx.Sparks(sp, new Color(1f, 0.82f, 0.45f), 7f, 22, 1.3f, Hero.Flat(sp - from).normalized * -1f + Vector3.up * 0.3f, 120);
                 Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
                 Sfx.Play("metal", transform.position, 0.8f);
                 Fx.NumStack(transform, rig.height + 0.3f, amount, new Color(0.7f, 0.7f, 0.7f), 0.8f, id + 200000);
@@ -352,7 +350,13 @@ namespace AshenCrown
             Sfx.Play((flags & 2) != 0 ? "fire" : "hit", transform.position, 0.55f);
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
-            Fx.Burst(at, (flags & 2) != 0 ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.85f, 0.6f), 0.5f + amount * 0.01f, 10 + Mathf.Min(20, amount / 2), 0.3f);
+            var hitDir = Hero.Flat(at - from); hitDir = hitDir.sqrMagnitude > 0.01f ? hitDir.normalized : transform.forward;
+            if ((flags & 2) != 0) Vfx.Sparks(at, new Color(1f, 0.6f, 0.25f), 4f, 10, -0.3f);
+            else
+            {
+                Vfx.Impact(at, hitDir, Impact, amount);
+                if (Impact != ImpactKind.Spark && (def.boss || def.weaponL != null && def.weaponL.Contains("shield"))) Vfx.Impact(at, hitDir, ImpactKind.Spark, amount * 0.5f);
+            }
             rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
             if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, 0.5f + amount * 0.012f, BloodColor);
             if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)

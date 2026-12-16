@@ -28,10 +28,8 @@ namespace AshenCrown
                         var f = rock.gameObject.AddComponent<Faller>();
                         f.Init(pos + new Vector3(-6f, 28f, -10f), pos + Vector3.up * 0.5f, wind, () =>
                         {
-                            Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.5f, 0.42f, 0.35f), rad * 0.7f, 70, 0.9f);
-                            Fx.Ring(pos, rad, new Color(1f, 0.6f, 0.3f, 0.6f), 0.5f, true);
-                            Decals.Add(DecalKind.Crack, pos, rad * 1.3f); Decals.Add(DecalKind.Scorch, pos, rad * 1.1f);
-                            Fx.Light(pos + Vector3.up, new Color(1f, 0.6f, 0.3f), 10, 3, 0.3f);
+                            Vfx.Explosion(pos, rad, Elem.Earth, 1.2f);
+                            Decals.Add(DecalKind.Scorch, pos, rad * 1.1f);
                             Sfx.Play("boom", pos, 1f);
                             var me = Game.I.me?.hero;
                             if (me && (me.Pos - pos).magnitude < rad + 8) Game.I.cam.Shake(0.35f);
@@ -46,7 +44,7 @@ namespace AshenCrown
                         var f = ice.gameObject.AddComponent<Faller>();
                         f.Init(pos + Vector3.up * 16f, pos + Vector3.up * 0.9f, wind, () =>
                         {
-                            Fx.Burst(pos + Vector3.up * 0.4f, new Color(0.8f, 0.92f, 1f), rad, 40, 0.6f);
+                            Vfx.Explosion(pos, rad, Elem.Frost, 1f);
                             Sfx.Play("ice", pos, 0.9f);
                         });
                         break;

@@ -328,7 +328,7 @@ namespace AshenCrown
                 case Eff.Fireball:
                     foreach (var d in SplitDirs(Flat(aim - pos).normalized))
                     Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
-                        p => { Fx.Burst(p, new Color(1f, 0.5f, 0.15f), ab.radius, 60, 0.7f); Fx.Light(p, new Color(1, 0.5f, 0.2f), 12, 5, 0.4f); Sfx.Play("boom", p, 0.8f); });
+                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1f); Sfx.Play("boom", p, 0.8f); });
                     Sfx.Play("fire", pos, 0.7f);
                     break;
                 case Eff.Dash:
@@ -336,8 +336,7 @@ namespace AshenCrown
                     Sfx.Play(def.id == HeroClass.Knight ? "metal" : "roll", pos, 0.7f);
                     break;
                 case Eff.Blink:
-                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.45f, 0.1f), ab.radius, 50, 0.6f);
-                    Fx.Light(pos + Vector3.up, new Color(1, 0.5f, 0.2f), 8, 4, 0.3f);
+                    Vfx.Explosion(pos + Vector3.up * 0.2f, ab.radius, Elem.Fire, 0.7f);
                     Sfx.Play("fire", pos, 0.8f);
                     break;
                 case Eff.Taunt:
@@ -345,13 +344,11 @@ namespace AshenCrown
                     Sfx.Play("roar", pos, 0.35f);
                     break;
                 case Eff.Guard:
-                    Fx.Burst(pos + Vector3.up * 1.2f, new Color(0.6f, 0.7f, 1f), 0.8f, 18, 0.4f);
+                    Vfx.ElementBurst(pos + Vector3.up * 1.2f, Elem.Holy, 0.8f);
                     Sfx.Play("metal", pos, 0.7f);
                     break;
                 case Eff.Slam:
-                    Fx.Ring(pos, ab.radius, new Color(1f, 0.85f, 0.5f, 0.8f), 0.7f, true);
-                    Fx.Burst(pos + Vector3.up * 0.3f, new Color(1f, 0.8f, 0.5f), ab.radius * 0.6f, 90, 0.8f);
-                    Fx.Light(pos + Vector3.up, new Color(1, 0.8f, 0.5f), 14, 5, 0.5f);
+                    Vfx.Explosion(pos, ab.radius, ab.fire ? Elem.Fire : Elem.Earth, 1.2f);
                     Sfx.Play("boom", pos, 1f);
                     if (local) { Game.I.cam.Shake(0.35f); Game.I.HitStop(0.09f); }
                     break;
@@ -363,8 +360,7 @@ namespace AshenCrown
                         Fx.Telegraph(aim, ab.radius, 1f, new Color(1f, 0.4f, 0.1f, 0.8f));
                         Game.I.After(1f, () =>
                         {
-                            Fx.Burst(aim + Vector3.up * 0.4f, new Color(1f, 0.5f, 0.15f), ab.radius, 140, 1f, 0.3f);
-                            Fx.Light(aim + Vector3.up * 2, new Color(1, 0.5f, 0.2f), 25, 8, 0.7f);
+                            Vfx.Explosion(aim, ab.radius, Elem.Fire, 2f);
                             Sfx.Play("boom", aim, 1f);
                             var mh = Game.I.me?.hero;
                             if (mh && (mh.Pos - aim).magnitude < 18) Game.I.cam.Shake(0.5f);
@@ -373,7 +369,7 @@ namespace AshenCrown
                     Sfx.Play(ab.fx == Eff.OilZone ? "swing" : "fire", pos, 0.6f);
                     break;
                 case Eff.Vanish:
-                    Fx.Burst(pos + Vector3.up, new Color(0.15f, 0.15f, 0.2f), 1.2f, 40, 0.8f);
+                    Vfx.ElementBurst(pos + Vector3.up, Elem.Shadow, 1.2f);
                     Sfx.Play("roll", pos, 0.5f);
                     break;
                 case Eff.Spin:
@@ -382,7 +378,7 @@ namespace AshenCrown
                     break;
                 case Eff.Heal:
                     Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.35f), 0.8f, true);
-                    Fx.Burst(pos + Vector3.up, new Color(1f, 0.85f, 0.45f), 1.2f, 40, 1f, 0.4f);
+                    Vfx.ElementBurst(pos + Vector3.up, Elem.Holy, 1.2f);
                     Sfx.Play("heal", pos, 0.8f);
                     break;
                 case Eff.Ward: case Eff.Sanctuary:
@@ -471,13 +467,13 @@ namespace AshenCrown
             hp -= dmg;
             rig.Flash();
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
-            Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.5f, 0.05f, 0.03f), 0.8f, 14, 0.4f);
+            if (guardT <= 0) Vfx.Impact(Pos + Vector3.up * 1.2f, Flat(Pos - from), ImpactKind.Blood, dmg);
             Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
             if (guardT > 0)
             {
                 // the blow lands on the raised shield
                 var sp = Pos + Vector3.up * 1.2f + transform.forward * 0.5f;
-                Fx.Burst(sp, new Color(1f, 0.85f, 0.45f), 0.8f, 26, 0.35f);
+                Vfx.Sparks(sp, new Color(1f, 0.82f, 0.45f), 7f, 24, 1.3f, Flat(sp - from) + Vector3.up * 0.3f, 120);
                 Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
             }
             else rig.Flinch(from, dmg * 0.8f);
