@@ -158,14 +158,15 @@ namespace AshenCrown
         }
 
         /// <summary>Knocked into lava, bog or poison: the world finishes the job.</summary>
-        void EnvCheck(Enemy e)
+        void EnvCheck(Enemy e, Vector3 ahead)
         {
             if (e.def.boss || !e.Alive) return;
             foreach (var z in g.zones.Values)
             {
                 if (z.kind != ZoneKind.Lava && z.kind != ZoneKind.Bog && z.kind != ZoneKind.Poison) continue;
-                if (Hero.Flat(z.pos - e.transform.position).magnitude > z.radius + e.def.radius * 0.5f) continue;
-                var at = e.transform.position;
+                if (Hero.Flat(z.pos - ahead).magnitude > z.radius) continue;
+                var at = ahead;
+                e.transform.position = new Vector3(ahead.x, 0, ahead.z);   // over the edge
                 if (z.kind == ZoneKind.Lava) { Combo("Into the lava", at); HitEnemy(e, e.maxHp * 2f, null, true, 0, false); }
                 else if (z.kind == ZoneKind.Bog) { Combo("Swallowed by the bog", at); HitEnemy(e, e.maxHp * 0.65f, null, false, 2f, false); }
                 else { Combo("Poisoned pit", at); HitEnemy(e, e.maxHp * 0.45f, null, false, 1f, false); }
@@ -574,7 +575,8 @@ namespace AshenCrown
                 var np = e.transform.position + e.knockVel * dt;
                 bool inRoom = e.room < 0 || g.roomState[e.room] != 1 || c.rooms[e.room].Contains(np, 0.5f);
                 if (c.Walkable(np) && inRoom) e.transform.position = np;
-                if (e.knockVel.sqrMagnitude > 4f) { EnvCheck(e); if (!e.Alive) return; }
+                // knocked into a pool (pool cells can be off the walk grid: the blow carries them over the edge)
+                if (e.knockVel.sqrMagnitude > 4f) { EnvCheck(e, e.transform.position + e.knockVel.normalized * (e.def.radius + 0.3f)); if (!e.Alive) return; }
                 e.knockVel = Vector3.MoveTowards(e.knockVel, Vector3.zero, 40f * dt);
             }
             if (e.stunT > 0) { e.stunT -= dt; e.state = 4; if (e.stunT <= 0) e.state = 1; return; }
