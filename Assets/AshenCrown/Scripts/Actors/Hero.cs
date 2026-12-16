@@ -107,9 +107,38 @@ namespace AshenCrown
             return abil[slot];
         }
 
+        float lookScanT;
+        Vector3? lastAim;
+
+        /// <summary>Where the head looks (target or nearest enemy), the upper body aims while casting, breath and pain.</summary>
+        void Senses(float dt)
+        {
+            lookScanT -= dt;
+            if (lookScanT <= 0)
+            {
+                lookScanT = 0.25f;
+                Enemy best = local ? Game.I.cam.Locked : null;
+                if (!best)
+                {
+                    float bd = 10f;
+                    foreach (var e in Game.I.enemies.Values)
+                    {
+                        if (!e || !e.Alive) continue;
+                        float d = Flat(e.transform.position - Pos).magnitude;
+                        if (d < bd) { bd = d; best = e; }
+                    }
+                }
+                rig.lookTarget = best ? best.transform.position + Vector3.up * best.rig.height * 0.85f : (Vector3?)null;
+            }
+            rig.aimTarget = castLock > 0 && lastAim.HasValue ? lastAim : null;
+            rig.fatigue = Mathf.Lerp(rig.fatigue, local ? Mathf.Clamp01(1f - stamina / Mathf.Max(1f, maxStamina)) * (sprinting || rollT > 0 ? 1f : 0.8f) : 0f, dt * 1.5f);
+            rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
+            if (rig) Senses(dt);
             for (int i = 0; i < 5; i++) if (cd[i] > 0) cd[i] -= dt;
             if (local) LocalUpdate(dt); else RemoteUpdate();
         }
@@ -478,6 +507,7 @@ namespace AshenCrown
                 case Eff.Vanish: vanishT = ab.duration; break;
                 case Eff.Spin: spinT = ab.duration; spinTick = 0; break;
             }
+            lastAim = aim + Vector3.up * 1.2f;
             g.SendCast(slot | (variant << 4), pos, dir, aim, target);
             CastVisual(slot | (variant << 4), pos, dir, aim, target);
             if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)

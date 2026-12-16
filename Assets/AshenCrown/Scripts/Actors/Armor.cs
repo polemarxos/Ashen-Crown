@@ -62,6 +62,7 @@ namespace AshenCrown
                     Plate(c, "C_Warden", 0.9f);
                     OpenHelm(c, "C_Warden");
                     Face(c, "C_Warden", null, lower: true);
+                    Human(c, new Color(0.62f, 0.45f, 0.36f), new Color(0.25f, 0.35f, 0.5f), true);
                     Skirt(c, "C_Cloth_White", 0.58f, 1.15f);
                     Cape(c, "C_Cloth_Blue", 0.8f);
                     break;
@@ -70,12 +71,14 @@ namespace AshenCrown
                     Torso(c, "C_Cloth_Red", 1.06f);
                     Mantle(c, "C_Cloth_Dark");
                     Hood(c, "C_Cloth_Red", false);
+                    Human(c, new Color(0.7f, 0.52f, 0.42f), new Color(0.35f, 0.22f, 0.1f), false);
                     Bracers(c, "C_Leather");
                     Belt(c, "C_Leather");
                     break;
                 case Kit.Rogue:
                     Torso(c, "C_Leather", 1.04f);
                     Hood(c, "C_Cloth_Dark", true);
+                    Human(c, new Color(0.55f, 0.4f, 0.32f), new Color(0.2f, 0.4f, 0.25f), true);
                     Bracers(c, "C_Leather");
                     Belt(c, "C_Leather");
                     Skirt(c, "C_Cloth_Dark", 0.3f, 1.05f);
@@ -118,12 +121,14 @@ namespace AshenCrown
                     Plate(c, "C_Mail", 0.95f);
                     KettleHelm(c, "C_Rust");
                     Face(c, "C_Mail", null, lower: true);
+                    Human(c, new Color(0.6f, 0.45f, 0.36f), new Color(0.3f, 0.25f, 0.2f), true);
                     Tassets(c, "C_Rust", 0.3f, 1f);
                     Cape(c, "C_Cloth_Red", 0.55f);
                     break;
                 case Kit.Bandit:
                     Torso(c, "C_Leather", 1.04f);
                     Hood(c, "C_Cloth_Brown", true);
+                    Human(c, new Color(0.58f, 0.42f, 0.33f), new Color(0.25f, 0.2f, 0.15f), true);
                     Bracers(c, "C_Leather");
                     Belt(c, "C_Leather");
                     Skirt(c, "C_Cloth_Brown", 0.32f, 1.05f);
@@ -532,6 +537,76 @@ namespace AshenCrown
 
                 var eye = CastleView.Prim(PrimitiveType.Sphere, go.transform, new Vector3(x, 0.03f, 0.113f), Vector3.one * 0.011f, Art.Glow(eyes.Value, 5f));
                 eye.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        /// <summary>
+        /// A living face for the ones who show it: skin, a nose, brows and eyes that blink and look around
+        /// (FaceLife). eyesOnly: just the eyes and brows, for masks, bevors and open helms.
+        /// </summary>
+        static void Human(Ctx c, Color skin, Color iris, bool eyesOnly)
+        {
+            var skinM = Art.Color(skin, 0.35f, 0f);
+            var m = new Mb();
+            if (!eyesOnly)
+            {
+                m.Dome(0.096f, 0.15f, 0.114f, 14, 7, 0.5f, y0: -0.06f);
+                m.Box(new Vector3(-0.012f, -0.005f, 0.108f), new Vector3(0.012f, 0.03f, 0.128f));   // nose
+            }
+            var face = HeadPiece(c, m, "C_Black", "face human");
+            if (!face) return;
+            face.GetComponent<Renderer>().sharedMaterial = skinM;
+            var life = face.AddComponent<FaceLife>();
+            life.rig = c.rig;
+            var white = Art.Color(new Color(0.85f, 0.83f, 0.8f), 0.6f, 0f);
+            var irisM = Art.Color(iris, 0.7f, 0f);
+            var brow = Art.Color(skin * 0.35f, 0.2f, 0f);
+            var lids = new List<Transform>(); var irises = new List<Transform>();
+            foreach (var x in new[] { -0.034f, 0.034f })
+            {
+                var eye = CastleView.Prim(PrimitiveType.Sphere, face.transform, new Vector3(x, 0.03f, 0.1f), new Vector3(0.026f, 0.02f, 0.018f), white);
+                var ir = CastleView.Prim(PrimitiveType.Sphere, face.transform, new Vector3(x, 0.03f, 0.109f), new Vector3(0.011f, 0.011f, 0.006f), irisM);
+                var lid = CastleView.Prim(PrimitiveType.Sphere, face.transform, new Vector3(x, 0.036f, 0.104f), new Vector3(0.029f, 0.006f, 0.02f), skinM);
+                CastleView.Prim(PrimitiveType.Cube, face.transform, new Vector3(x, 0.05f, 0.106f), new Vector3(0.03f, 0.006f, 0.008f), brow).localRotation = Quaternion.Euler(0, 0, x < 0 ? -8 : 8);
+                foreach (var t in new[] { eye, ir, lid }) t.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                lids.Add(lid); irises.Add(ir);
+            }
+            life.lids = lids.ToArray(); life.irises = irises.ToArray();
+        }
+
+        /// <summary>Blinks, glances toward what the character is looking at, squints when hurt.</summary>
+        public class FaceLife : MonoBehaviour
+        {
+            public Transform rig; public Transform[] lids, irises;
+            Vector3[] irisBase; float nextBlink, blinkT; CharacterRig cr;
+            void Start()
+            {
+                irisBase = new Vector3[irises.Length];
+                for (int i = 0; i < irises.Length; i++) irisBase[i] = irises[i].localPosition;
+                nextBlink = Time.time + Random.Range(1f, 4f);
+                cr = rig ? rig.GetComponentInChildren<CharacterRig>() ?? rig.GetComponentInParent<CharacterRig>() : null;
+            }
+            void LateUpdate()
+            {
+                if (Time.time > nextBlink) { blinkT = 0.13f; nextBlink = Time.time + Random.Range(2f, 6f); }
+                blinkT -= Time.deltaTime;
+                float hurt = cr ? cr.hurt : 0f;
+                float close = blinkT > 0 ? Mathf.Sin(blinkT / 0.13f * Mathf.PI) : Mathf.Lerp(0.15f, 0.55f, hurt);
+                foreach (var l in lids)
+                {
+                    var s = l.localScale; s.y = Mathf.Lerp(0.006f, 0.024f, close);
+                    l.localScale = s;
+                    var p = l.localPosition; p.y = Mathf.Lerp(0.036f, 0.03f, close);
+                    l.localPosition = p;
+                }
+                // eyes slide toward the look target
+                Vector3 off = Vector3.zero;
+                if (cr && cr.lookTarget.HasValue)
+                {
+                    var local = transform.InverseTransformPoint(cr.lookTarget.Value);
+                    off = new Vector3(Mathf.Clamp(local.x * 0.01f, -0.006f, 0.006f), Mathf.Clamp(local.y * 0.01f, -0.003f, 0.003f), 0);
+                }
+                for (int i = 0; i < irises.Length; i++) irises[i].localPosition = Vector3.Lerp(irises[i].localPosition, irisBase[i] + off, Time.deltaTime * 10f);
             }
         }
 

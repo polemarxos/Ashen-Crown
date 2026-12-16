@@ -156,8 +156,25 @@ namespace AshenCrown
         Vector3 lastPos;
         Vector3 lastStrafePos;
 
+        float lookScanT;
+
         void Animate()
         {
+            // eyes on the nearest hero; badly hurt ones hunch and limp
+            lookScanT -= Time.deltaTime;
+            if (lookScanT <= 0)
+            {
+                lookScanT = 0.3f;
+                Hero best = null; float bd = 14f;
+                foreach (var p in Game.I.players)
+                {
+                    if (!p.hero || p.hero.down) continue;
+                    float d = Hero.Flat(p.hero.Pos - transform.position).magnitude;
+                    if (d < bd) { bd = d; best = p.hero; }
+                }
+                rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
+                rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+            }
             float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
             lastPos = transform.position;
             rig.moving = state == 1 && speed > 0.2f;

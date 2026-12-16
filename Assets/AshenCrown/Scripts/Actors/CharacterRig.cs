@@ -154,6 +154,70 @@ namespace AshenCrown
         // ------------------------------------------------------------ lean: into turns, forward when speeding up, back when braking
 
         public Vector3 accel;            // set by the mover (world, m/s²)
+        public Vector3? lookTarget;      // head (and eyes) turn toward this
+        public Vector3? aimTarget;       // casting: the upper body turns toward this
+        public float fatigue, hurt;      // 0..1: out of breath, badly hurt
+        float breathPhase, lookW;
+        Transform neck, chest, upperArmR;
+
+        /// <summary>Head and eyes toward the look target; upper body toward the aim target while casting.</summary>
+        void LookAndAim()
+        {
+            if (dead || !head) return;
+            if (!neck) { neck = Find(model, "neck_01"); chest = Find(model, "spine_03") ?? spine; }
+            var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            // aim: twist the chest toward the target (up to 50°)
+            if (aimTarget.HasValue && chest)
+            {
+                var to = Vector3.ProjectOnPlane(aimTarget.Value - chest.position, Vector3.up);
+                if (to.sqrMagnitude > 0.1f)
+                {
+                    float ang = Mathf.Clamp(Vector3.SignedAngle(f, to.normalized, Vector3.up), -50f, 50f);
+                    chest.rotation = Quaternion.AngleAxis(ang * 0.7f, Vector3.up) * chest.rotation;
+                }
+            }
+            // look: the head turns toward the target if it's in front (±75°), smoothly
+            bool want = false; float yawA = 0, pitchA = 0;
+            if (lookTarget.HasValue)
+            {
+                var to = lookTarget.Value - head.position;
+                var flat = Vector3.ProjectOnPlane(to, Vector3.up);
+                if (flat.sqrMagnitude > 0.25f)
+                {
+                    yawA = Vector3.SignedAngle(Vector3.ProjectOnPlane(head.forward.sqrMagnitude > 0 ? transform.forward : f, Vector3.up), flat.normalized, Vector3.up);
+                    if (Mathf.Abs(yawA) < 75f) { want = true; pitchA = -Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg; }
+                }
+            }
+            lookW = Mathf.MoveTowards(lookW, want ? 1f : 0f, Time.deltaTime * 3f);
+            if (lookW > 0.01f)
+            {
+                yawA = Mathf.Clamp(yawA, -60f, 60f) * lookW; pitchA = Mathf.Clamp(pitchA, -25f, 25f) * lookW;
+                var r = Vector3.Cross(Vector3.up, f);
+                var q = Quaternion.AngleAxis(yawA, Vector3.up) * Quaternion.AngleAxis(pitchA, r);
+                if (neck) neck.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.4f) * neck.rotation;
+                head.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.6f) * head.rotation;
+            }
+        }
+
+        /// <summary>Breathing (deeper and faster when tired), a hunch when badly hurt.</summary>
+        void Breathe()
+        {
+            if (!spine) spine = Find(model, "spine_02");
+            if (dead || !chest) return;
+            float rate = Mathf.Lerp(1.6f, 4.2f, fatigue);
+            breathPhase += Time.deltaTime * rate;
+            float amp = Mathf.Lerp(1.2f, 4.5f, fatigue);
+            var r = Vector3.Cross(Vector3.up, Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized);
+            chest.rotation = Quaternion.AngleAxis(-Mathf.Sin(breathPhase) * amp * 0.5f, r) * chest.rotation;
+            if (hurt > 0.6f)
+            {
+                float k = (hurt - 0.6f) / 0.4f;
+                if (spine) spine.rotation = Quaternion.AngleAxis(9f * k, r) * spine.rotation;   // hunched over
+                if (head) head.rotation = Quaternion.AngleAxis(6f * k, r) * head.rotation;
+                // limp: the pelvis drops on one side with each step
+                if (moving && pelvis) pelvis.rotation = Quaternion.AngleAxis(Mathf.Sin(Time.time * 7f) * 5f * k, Vector3.ProjectOnPlane(transform.forward, Vector3.up)) * pelvis.rotation;
+            }
+        }
         float leanFwd, leanSide;
         Transform spine01;
 
@@ -625,6 +689,8 @@ namespace AshenCrown
             if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
             Lean();
+            LookAndAim();
+            Breathe();
             Warning();
             GetUp();
             Trail();
