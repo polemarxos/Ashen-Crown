@@ -72,7 +72,11 @@ namespace AshenCrown
                 m = Bodies.Body(look, seed);
                 var rng = new System.Random(seed);
                 int shade = look.shade >= 0 ? look.shade : rng.Next(3);
-                if (look.outfit != null) Bodies.Attach(m.transform, (look.female ? "Female_" : "Male_") + look.outfit, "CH_" + look.outfit + (shade == 0 ? "" : "_" + (shade + 1)), look.hide, 0.006f);
+                if (look.outfit != null)
+                {
+                    Bodies.Attach(m.transform, (look.female ? "Female_" : "Male_") + look.outfit, "CH_" + look.outfit + (shade == 0 ? "" : "_" + (shade + 1)), look.hide, 0.006f);
+                    Bodies.MaskBody(m.transform, (look.female ? "F" : "M") + look.outfit + string.Join(",", look.hide ?? new string[0]));
+                }
                 if (look.hair != null) Bodies.Attach(m.transform, look.hair, rng.NextDouble() < 0.5 ? "CH_Hair_1" : "CH_Hair_2", null, 0f);
                 if (look.beard) Bodies.Attach(m.transform, "Hair_Beard", "CH_Hair_1", null, 0f);
             }

@@ -94,6 +94,64 @@ namespace AshenCrown
             Object.Destroy(inst);
         }
 
+        static readonly Dictionary<string, Mesh> masked = new Dictionary<string, Mesh>();
+
+        /// <summary>
+        /// Body masking: drop the body triangles that lie under the clothes (within a few cm of an outfit
+        /// vertex, in the bind pose), so the bulkier base body never shows through. Cached per body + outfit.
+        /// </summary>
+        public static void MaskBody(Transform body, string key)
+        {
+            SkinnedMeshRenderer skin = null;
+            var clothes = new List<SkinnedMeshRenderer>();
+            foreach (var r in body.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (r.name.StartsWith("outfit ")) { if (!r.name.Contains("Hood")) clothes.Add(r); }
+                else if (!r.name.ToLowerInvariant().Contains("eye") && !r.name.ToLowerInvariant().Contains("brow") && r.sharedMesh && (skin == null || r.sharedMesh.vertexCount > skin.sharedMesh.vertexCount)) skin = r;
+            }
+            if (!skin || clothes.Count == 0 || !skin.sharedMesh.isReadable) return;
+            if (masked.TryGetValue(key, out var cached) && cached) { skin.sharedMesh = cached; return; }
+            // outfit vertices in world space (bind pose: nothing has animated yet), hashed into 4 cm cells
+            const float cell = 0.04f, near = 0.035f;
+            var grid = new HashSet<(int, int, int)>();
+            var tmp = new Mesh();
+            foreach (var c in clothes)
+            {
+                c.BakeMesh(tmp);
+                var m = c.transform.localToWorldMatrix;
+                foreach (var v in tmp.vertices)
+                {
+                    var w = m.MultiplyPoint3x4(v);
+                    grid.Add((Mathf.FloorToInt(w.x / cell), Mathf.FloorToInt(w.y / cell), Mathf.FloorToInt(w.z / cell)));
+                }
+            }
+            skin.BakeMesh(tmp);
+            var sm = skin.transform.localToWorldMatrix;
+            var bv = tmp.vertices;
+            var covered = new bool[bv.Length];
+            for (int i = 0; i < bv.Length; i++)
+            {
+                var w = sm.MultiplyPoint3x4(bv[i]);
+                int cx = Mathf.FloorToInt(w.x / cell), cy = Mathf.FloorToInt(w.y / cell), cz = Mathf.FloorToInt(w.z / cell);
+                bool hit = false;
+                for (int x = -1; x <= 1 && !hit; x++) for (int y = -1; y <= 1 && !hit; y++) for (int z = -1; z <= 1 && !hit; z++)
+                    if (grid.Contains((cx + x, cy + y, cz + z))) hit = true;
+                covered[i] = hit && near > 0;
+            }
+            Object.Destroy(tmp);
+            var mesh = Object.Instantiate(skin.sharedMesh);
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                var tris = mesh.GetTriangles(s);
+                var keep = new List<int>(tris.Length);
+                for (int t = 0; t < tris.Length; t += 3)
+                    if (!(covered[tris[t]] && covered[tris[t + 1]] && covered[tris[t + 2]])) { keep.Add(tris[t]); keep.Add(tris[t + 1]); keep.Add(tris[t + 2]); }
+                mesh.SetTriangles(keep, s);
+            }
+            masked[key] = mesh;
+            skin.sharedMesh = mesh;
+        }
+
         /// <summary>Clothes pushed out along their normals a few millimetres, so a broader body underneath doesn't show through.</summary>
         static Mesh Inflated(Mesh m, float d)
         {
