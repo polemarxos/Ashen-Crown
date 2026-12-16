@@ -19,7 +19,7 @@ namespace AshenCrown
         public Weather weather;
         public string floor, path, hills, wall, ceiling;   // T_<texture> materials
         public float wet;                   // 0..1 extra gloss on the ground (rain, marsh)
-        public float heightFog = 0.03f;     // low-lying fog density at floor level (post effect)
+        public float heightFog = 0.015f;     // low-lying fog density at floor level (post effect)
         public string[] bigProps, smallProps, ground;      // trees / rocks, clutter, grass / plants
         public EnemyType[] enemies;
         public EnemyType boss;
@@ -32,7 +32,7 @@ namespace AshenCrown
         {
             new Biome
             {
-                id = Area.Courtyard, heightFog = 0.03f, ambience = "amb_fire", ambienceVolume = 0.35f, name = "The Ashen Courtyard", subtitle = "The castle grounds burn under siege", outdoor = true,
+                id = Area.Courtyard, heightFog = 0.012f, ambience = "amb_fire", ambienceVolume = 0.35f, name = "The Ashen Courtyard", subtitle = "The castle grounds burn under siege", outdoor = true,
                 sky = "belfast_sunset_puresky", skyExposure = 0.55f, sun = new Color(1f, 0.72f, 0.52f), sunIntensity = 0.95f, sunEuler = new Vector3(16, 250, 0),
                 ambient = new Color(0.32f, 0.24f, 0.22f), fog = new Color(0.32f, 0.2f, 0.15f), fogDensity = 0.012f, weather = Weather.Ash,
                 floor = "T_cobblestone_floor_08", path = "T_grassy_cobblestone", hills = "T_brown_mud_leaves_01", wall = "T_castle_brick_07",
@@ -44,7 +44,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Forest, heightFog = 0.09f, ambience = "amb_rain", name = "Blackwood", subtitle = "A drowned wood of dead trees and mist", outdoor = true,
+                id = Area.Forest, heightFog = 0.03f, ambience = "amb_rain", name = "Blackwood", subtitle = "A drowned wood of dead trees and mist", outdoor = true,
                 sky = "misty_pines", skyExposure = 0.45f, sun = new Color(0.75f, 0.8f, 0.85f), sunIntensity = 0.55f, sunEuler = new Vector3(40, 120, 0),
                 ambient = new Color(0.22f, 0.25f, 0.24f), fog = new Color(0.2f, 0.23f, 0.23f), fogDensity = 0.03f, weather = Weather.Rain, wet = 0.6f,
                 floor = "T_forest_ground_04", path = "T_forest_leaves_02", hills = "T_leaves_forest_ground", wall = "T_mossy_rock",
@@ -56,7 +56,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Marsh, heightFog = 0.13f, ambience = "amb_swamp", name = "The Drowned Marsh", subtitle = "Black water under a moonless sky", outdoor = true,
+                id = Area.Marsh, heightFog = 0.045f, ambience = "amb_swamp", name = "The Drowned Marsh", subtitle = "Black water under a moonless sky", outdoor = true,
                 sky = "misty_pines", skyExposure = 0.2f, skyRotation = 120f, sun = new Color(0.55f, 0.65f, 0.85f), sunIntensity = 0.45f, sunEuler = new Vector3(35, 30, 0),
                 ambient = new Color(0.12f, 0.16f, 0.2f), ambientBoost = 1.7f, fog = new Color(0.06f, 0.09f, 0.1f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.5f,
                 floor = "T_mud_forest", path = "T_muddy_tracks", hills = "T_brown_mud_02", wall = "T_rock_pitted_mossy",
@@ -68,7 +68,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Frostpeak, heightFog = 0.06f, ambience = "amb_wind", name = "Frostpeak Pass", subtitle = "Wind and ice on the mountain road", outdoor = true,
+                id = Area.Frostpeak, heightFog = 0.02f, ambience = "amb_wind", name = "Frostpeak Pass", subtitle = "Wind and ice on the mountain road", outdoor = true,
                 sky = "horn-koppe_snow", skyExposure = 0.6f, sun = new Color(0.85f, 0.9f, 1f), sunIntensity = 0.9f, sunEuler = new Vector3(25, 200, 0),
                 ambient = new Color(0.32f, 0.36f, 0.42f), fog = new Color(0.6f, 0.65f, 0.72f), fogDensity = 0.03f, weather = Weather.Snow,
                 floor = "T_snow_02", path = "T_snow_floor", hills = "T_snow_02", wall = "T_rock_wall_08",
@@ -80,7 +80,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Catacombs, heightFog = 0.05f, ambience = "amb_cave", name = "The Catacombs", subtitle = "Bones of a thousand years", outdoor = false,
+                id = Area.Catacombs, heightFog = 0.018f, ambience = "amb_cave", name = "The Catacombs", subtitle = "Bones of a thousand years", outdoor = false,
                 ambient = new Color(0.14f, 0.13f, 0.12f), fog = new Color(0.02f, 0.02f, 0.02f), fogDensity = 0.035f, weather = Weather.Dust,
                 floor = "T_stone_pathway", path = "T_stone_pathway", wall = "T_old_stone_wall", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wooden_candlestick", "wooden_crate_01" },
@@ -89,7 +89,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Forge, heightFog = 0.025f, ambience = "amb_fire", name = "The Ember Forge", subtitle = "Where the king's armies were made", outdoor = false,
+                id = Area.Forge, heightFog = 0.01f, ambience = "amb_fire", name = "The Ember Forge", subtitle = "Where the king's armies were made", outdoor = false,
                 ambient = new Color(0.17f, 0.11f, 0.09f), fog = new Color(0.1f, 0.04f, 0.02f), fogDensity = 0.025f, weather = Weather.Embers,
                 floor = "T_cracked_red_ground", path = "T_burned_ground_01", wall = "T_rock_wall_15", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wine_barrel_01", "wooden_crate_01", "stone_fire_pit" },
@@ -98,7 +98,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Castle, heightFog = 0.03f, ambience = "amb_cave", ambienceVolume = 0.25f, name = "The Throne of Ash", subtitle = "The Ashen King waits", outdoor = false,
+                id = Area.Castle, heightFog = 0.012f, ambience = "amb_cave", ambienceVolume = 0.25f, name = "The Throne of Ash", subtitle = "The Ashen King waits", outdoor = false,
                 ambient = new Color(0.2f, 0.19f, 0.22f), fog = new Color(0.035f, 0.028f, 0.025f), fogDensity = 0.022f,
                 floor = "T_stone_tiles_02", path = "T_stone_tiles_02", wall = "T_castle_wall_slates", ceiling = "T_castle_wall_slates",
                 smallProps = new[] { "wine_barrel_01", "wooden_crate_01", "wooden_candlestick", "wooden_bookshelf_worn" },

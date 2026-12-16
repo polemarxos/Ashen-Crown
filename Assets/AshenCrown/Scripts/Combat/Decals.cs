@@ -31,7 +31,7 @@ namespace AshenCrown
             var m = new Material(baseMat) { mainTexture = tex[(int)kind * 2 + Random.Range(0, 2)] };
             var c = tint ?? kind switch { DecalKind.Blood => new Color(0.32f, 0.02f, 0.02f, 0.92f), DecalKind.Scorch => new Color(0.03f, 0.025f, 0.02f, 0.85f), _ => new Color(0.05f, 0.045f, 0.04f, 0.9f) };
             m.SetColor("_Color", c);
-            m.SetFloat("_Smooth", kind == DecalKind.Blood ? 0.75f : 0.05f);
+            m.SetFloat("_Smooth", kind == DecalKind.Blood ? 0.45f : 0.05f);
             var r = go.GetComponent<Renderer>();
             r.sharedMaterial = m;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

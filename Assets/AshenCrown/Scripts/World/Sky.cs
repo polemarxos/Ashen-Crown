@@ -25,7 +25,7 @@ namespace AshenCrown
             RenderSettings.fogDensity = b.fogDensity;
 
             // the day wears on as the run goes deeper: later outdoor floors are lit by a lower, redder sun
-            float dusk = Mathf.Clamp01((floor - 1) / 4f) * (b.skyExposure > 0.5f ? 0.8f : 0.3f);
+            float dusk = Mathf.Clamp01(floor / 4f) * (b.skyExposure > 0.5f ? 0.8f : 0.3f);
             if (b.outdoor)
             {
                 var sky = Resources.Load<Material>("Mats/Sky_" + b.sky);

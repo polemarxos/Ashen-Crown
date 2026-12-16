@@ -53,6 +53,14 @@ namespace AshenCrown
                 QualitySettings.vSyncCount = vsync ? 1 : 0;
                 Application.targetFrameRate = FpsCaps[fpsCap] == 0 ? -1 : FpsCaps[fpsCap];
             }
+            if (AutoTest.Running)
+            {
+                // the test machine renders on the CPU: same effects, but no MSAA and lighter shadows
+                QualitySettings.antiAliasing = 0;
+                QualitySettings.pixelLightCount = 3;
+                QualitySettings.shadowCascades = 2;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+            }
             if (preset == 0) PostFx.aoByUser = false;
             ApplyScale();
         }

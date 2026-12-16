@@ -44,6 +44,7 @@ namespace AshenCrown
                 }
             };
             QualitySettings.vSyncCount = 0;
+            Quality.Apply();
             Time.maximumDeltaTime = 0.1f;
             StartCoroutine(Run());
         }
@@ -99,9 +100,11 @@ namespace AshenCrown
                 Log($"photo mode timescale back to {Time.timeScale}");
                 // floor marks and breakable props
                 var hp0 = g.me.hero.Pos;
-                Decals.Add(DecalKind.Blood, hp0 + new Vector3(1.5f, 0, 2f), 1.4f);
-                Decals.Add(DecalKind.Scorch, hp0 + new Vector3(-1.5f, 0, 2.5f), 2f);
-                Decals.Add(DecalKind.Crack, hp0 + new Vector3(0, 0, 3.5f), 2f);
+                var cf = Hero.Flat(g.cam.transform.forward).normalized; var cr = Vector3.Cross(Vector3.up, cf);
+                Decals.Add(DecalKind.Blood, hp0 + cf * 2f + cr * 1.6f, 1.4f);
+                Decals.Add(DecalKind.Scorch, hp0 + cf * 2.5f - cr * 1.6f, 2f);
+                Decals.Add(DecalKind.Crack, hp0 + cf * 4f, 2f);
+                Log($"decals placed in front of the camera, base material {(Art.Mat("Base_Decal") ? Art.Mat("Base_Decal").shader.name : "missing")}");
                 yield return new WaitForSeconds(0.3f);
                 yield return Shot("decals");
                 int bi = Breakables.Nearest(hp0, out var bat);
