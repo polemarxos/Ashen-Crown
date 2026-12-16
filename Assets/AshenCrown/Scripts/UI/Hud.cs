@@ -546,8 +546,8 @@ namespace AshenCrown
             if (Button(new Rect(x, y, bw, bh), "Leave to menu")) { MenuOpen = false; g.Leave(); }
             y += bh + 30 * k;
             GUI.Label(new Rect(x - 160 * k, y, bw + 320 * k, 200 * k),
-                "<b>Keyboard</b>  WASD move · Mouse look · Space/Shift dodge · LMB attack · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on · P photo mode\n\n" +
-                "<b>Gamepad</b>  L stick move · R stick look · A dodge · RT attack · X, Y, B abilities · LT ultimate · D-pad \u2191 use · D-pad \u2193 take gear · LB lock on · Back photo mode",
+                "<b>Keyboard</b>  WASD move · Shift sprint · Mouse look · Space dodge · LMB attack (hold to charge) · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on · P photo mode\n\n" +
+                "<b>Gamepad</b>  L stick move (click: sprint) · R stick look · A dodge · RT attack (hold to charge) · X, Y, B abilities · LT ultimate · D-pad \u2191 use · D-pad \u2193 take gear · D-pad \u2190\u2192 map · LB lock on · Back photo mode",
                 new GUIStyle(small) { alignment = TextAnchor.UpperCenter, wordWrap = true });
         }
 
@@ -790,7 +790,7 @@ namespace AshenCrown
             if (mapFor != c) { mapFor = c; visited = new bool[c.rooms.Count]; }
             int here = c.RoomAt(hero.Pos);
             if (here >= 0) visited[here] = true;
-            if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton8)) bigMap = !bigMap;
+            if (Controls.BigMap) bigMap = !bigMap;
 
             // which rooms to draw: visited ones, and the ones a door away (as outlines)
             var known = new bool[c.rooms.Count];
@@ -871,7 +871,7 @@ namespace AshenCrown
                 }
                 else Box(new Rect(pp.x - 4 * k, pp.y - 4 * k, 8 * k, 8 * k), p.hero.def.color);
             }
-            GUI.Label(new Rect(area.x, area.yMax + 6 * k, area.width, 20 * k), Controls.UsingPad ? "L-stick click: bigger map" : "M: bigger map", new GUIStyle(small) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(13 * k) });
+            GUI.Label(new Rect(area.x, area.yMax + 6 * k, area.width, 20 * k), Controls.UsingPad ? "D-pad \u2190/\u2192: bigger map" : "M: bigger map", new GUIStyle(small) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(13 * k) });
         }
 
         string Objective(Game g, Hero hero)

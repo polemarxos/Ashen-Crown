@@ -125,15 +125,17 @@ namespace AshenCrown
                 move = Controls.Move(g.cam.Yaw);
                 if (Controls.Dodge && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
                 {
-                    rollDir = move.sqrMagnitude > 0.01f ? move.normalized : -Flat(transform.forward);
-                    if (move.sqrMagnitude < 0.01f) rollDir = Flat(transform.forward);
-                    rollT = 0.55f; iframeT = 0.4f;
-                    stamina -= DodgeCost; staminaWait = 0.6f;
+                    // roll toward the stick / keys (relative to the camera); standing still = a quick backstep
+                    backstep = move.sqrMagnitude < 0.01f;
+                    rollDir = backstep ? -Flat(transform.forward) : move.normalized;
+                    rollT = backstep ? 0.32f : 0.55f; iframeT = backstep ? 0.25f : 0.4f;
+                    stamina -= backstep ? DodgeCost * 0.6f : DodgeCost; staminaWait = 0.6f;
                     if (info.Has(R.ShadowCloak)) vanishT = Mathf.Max(vanishT, 1f);
-                    yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
-                    rig.Play("Roll", 1.25f, 0.05f, true);
+                    if (!backstep) yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
+                    rig.Play(backstep ? "Walk_Bwd_Loop" : "Roll", backstep ? 2.2f : 1.25f, 0.05f, true);
                     Sfx.Play("roll", Pos, 0.6f);
                     castLock = 0;
+                    IFrameFx();
                 }
                 if (rollT <= 0)
                 {
@@ -144,21 +146,42 @@ namespace AshenCrown
             }
 
             Vector3 vel;
-            if (dashT > 0) vel = dashDir * dashSpeed;
-            else if (rollT > 0) vel = rollDir * 8.2f;
+            var locked = g.cam.Locked;
+            // sprint: out of casts and guard, while moving, costs stamina (not with a target locked)
+            sprinting = input && Controls.Sprint && move.sqrMagnitude > 0.2f && castLock <= 0 && guardT <= 0 && rollT <= 0 && locked == null && stamina > 1f;
+            if (sprinting) { stamina = Mathf.Max(0, stamina - 14f * dt); staminaWait = 0.5f; }
+            if (dashT > 0) vel = curVel = dashDir * dashSpeed;
+            else if (rollT > 0) vel = curVel = rollDir * (backstep ? 6.5f : 8.2f);
             else
             {
-                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f);
-                vel = move * speed;
-                if (move.sqrMagnitude > 0.01f && castLock <= 0)
+                bool strafe = locked != null && castLock <= 0;
+                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f)
+                              * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f);
+                var target = move * speed;
+                // weight: speed builds up and bleeds off (heavier classes take longer)
+                float accel = def.id switch { HeroClass.Knight => 20f, HeroClass.Warden => 23f, HeroClass.Pyromancer => 27f, _ => 32f };
+                if (target.sqrMagnitude < curVel.sqrMagnitude) accel *= 1.4f;
+                if (Vector3.Dot(target, curVel) < 0) accel *= 1.8f;   // reversing: plant and push off
+                var prevVel = curVel;
+                curVel = Vector3.MoveTowards(curVel, target, accel * dt);
+                vel = curVel;
+                rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
+                if (strafe)
                 {
-                    float target = Mathf.Atan2(move.x, move.z) * Mathf.Rad2Deg;
-                    yaw = Mathf.MoveTowardsAngle(yaw, target, 720 * dt);
-                }
-                else if (g.cam.Locked != null && castLock <= 0)
-                {
-                    var to = Flat(g.cam.Locked.transform.position - Pos);
+                    // locked on: keep facing the target and walk around it
+                    var to = Flat(locked.transform.position - Pos);
                     if (to.sqrMagnitude > 0.1f) yaw = Mathf.MoveTowardsAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, 540 * dt);
+                }
+                else if (move.sqrMagnitude > 0.01f && castLock <= 0)
+                {
+                    float targetYaw = Mathf.Atan2(move.x, move.z) * Mathf.Rad2Deg;
+                    yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, (sprinting ? 480 : 720) * dt);
+                }
+                // skidding to a stop from a run: a puff of dust
+                if (prevVel.magnitude > 6f && curVel.magnitude < prevVel.magnitude - 0.25f && target.sqrMagnitude < 0.01f && Time.time > skidFxAt)
+                {
+                    skidFxAt = Time.time + 0.6f;
+                    Vfx.Impact(Pos + Vector3.up * 0.35f + Flat(prevVel).normalized * 0.4f, Vector3.up, ImpactKind.Dust, 6);
                 }
             }
             if (cc.enabled)
@@ -206,13 +229,40 @@ namespace AshenCrown
             Vfx.ElementBurst(Pos + Vector3.up * 1.2f, def.id == HeroClass.Pyromancer ? Elem.Fire : Elem.Holy, 1.2f);
         }
 
+        public bool sprinting, backstep;
+        Vector3 curVel; float skidFxAt;
+        Vector3 lastAnimPos;
+
+        /// <summary>Faint afterimage while the dodge's invulnerability lasts.</summary>
+        void IFrameFx()
+        {
+            var at = rig.Center;
+            Vfx.Sparks(at, new Color(0.7f, 0.85f, 1f), 1.5f, 10, -0.2f);
+        }
+
         void BaseAnim(bool moving, float speed)
         {
             if (down) return;
             if (!moving && poseLoop != null) { rig.moving = false; rig.Loop(poseLoop); return; }
             bool caster = def.id == HeroClass.Pyromancer;
             rig.moving = moving;
-            if (moving) rig.Loop(def.id == HeroClass.Knight && guardT > 0 ? "Sprint_Shield_Loop" : speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / 4.2f, 0.6f, 1.6f));
+            // moving sideways or backwards relative to where we face (lock-on, casting while moving): strafe clips
+            var mv = Flat(transform.position - lastAnimPos); lastAnimPos = transform.position;
+            if (moving && mv.sqrMagnitude > 1e-6f)
+            {
+                var f = Flat(transform.forward);
+                float ang = Vector3.SignedAngle(f, mv.normalized, Vector3.up);
+                if (Mathf.Abs(ang) > 50f)
+                {
+                    string clip = Mathf.Abs(ang) > 135f ? "Walk_Bwd_Loop" : ang > 0 ? (Mathf.Abs(ang) < 80f ? "Walk_Fwd_R_Loop" : "Walk_R_Loop") : (Mathf.Abs(ang) < 80f ? "Walk_Fwd_L_Loop" : "Walk_L_Loop");
+                    if (Mathf.Abs(ang) > 135f && Mathf.Abs(ang) < 160f) clip = ang > 0 ? "Walk_Bwd_R_Loop" : "Walk_Bwd_L_Loop";
+                    if (!Art.HasClip(clip)) clip = "Walk_Bwd_Loop";
+                    rig.Loop(clip, Mathf.Clamp(speed / 2.4f, 0.7f, 1.9f));
+                    rig.SetGhost(vanishT > 0);
+                    return;
+                }
+            }
+            if (moving) rig.Loop(def.id == HeroClass.Knight && guardT > 0 ? "Sprint_Shield_Loop" : speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / (speed > 6.5f ? 6.5f : 4.2f), 0.6f, 1.6f));
             else rig.Loop(guardT > 0 && def.id == HeroClass.Knight ? "Idle_Shield_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop");
             rig.SetGhost(vanishT > 0);
         }
@@ -494,7 +544,17 @@ namespace AshenCrown
                 Vfx.Sparks(sp, new Color(1f, 0.82f, 0.45f), 7f, 24, 1.3f, Flat(sp - from) + Vector3.up * 0.3f, 120);
                 Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
             }
-            else rig.Flinch(from, dmg * 0.8f);
+            else
+            {
+                rig.Flinch(from, dmg * 0.8f);
+                // a heavy blow staggers: a short stumble away from it, the swing in progress is lost
+                if (dmg >= maxHp * 0.2f && rollT <= 0 && dashT <= 0)
+                {
+                    rig.Play("Hit_Knockback", 1.6f, 0.04f, true);
+                    castLock = Mathf.Max(castLock, 0.35f);
+                    curVel = Flat(Pos - from).normalized * 4f;
+                }
+            }
             if (dmg >= 15 && Random.value < 0.4f) Decals.Add(DecalKind.Blood, Pos + Random.insideUnitSphere * 0.4f, 0.45f + dmg * 0.01f);
             Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
             if (dmg >= 20) Game.I.HitStop(0.06f);

@@ -151,6 +151,59 @@ namespace AshenCrown
             flinchT = 0.28f;
         }
 
+        // ------------------------------------------------------------ lean: into turns, forward when speeding up, back when braking
+
+        public Vector3 accel;            // set by the mover (world, m/s²)
+        float leanFwd, leanSide;
+        Transform spine01;
+
+        void Lean()
+        {
+            if (dead || !pelvis) return;
+            if (!spine01) spine01 = Find(model, "spine_01") ?? spine;
+            var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            var r = Vector3.Cross(Vector3.up, f);
+            float wantF = Mathf.Clamp(Vector3.Dot(accel, f) * 0.45f, -9f, 7f);
+            float speed = moving ? 1f : 0.3f;
+            float wantS = Mathf.Clamp(-yawRate * 0.035f * speed, -10f, 10f);
+            leanFwd = Mathf.Lerp(leanFwd, wantF, Time.deltaTime * 8f);
+            leanSide = Mathf.Lerp(leanSide, wantS, Time.deltaTime * 6f);
+            if (Mathf.Abs(leanFwd) < 0.05f && Mathf.Abs(leanSide) < 0.05f) return;
+            // the whole body tilts from the hips; the upper body adds a little more
+            var q = Quaternion.AngleAxis(leanFwd, r) * Quaternion.AngleAxis(leanSide, f);
+            pelvis.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.6f) * pelvis.rotation;
+            if (spine01) spine01.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.4f) * spine01.rotation;
+        }
+
+        /// <summary>Tip of the right-hand weapon (or the hand).</summary>
+        public Vector3 WeaponTip => weaponR ? weaponR.position + weaponR.up * weaponLen * 0.9f : handR ? handR.position : transform.position + Vector3.up * height * 0.6f;
+
+        /// <summary>A short red-orange glow on the body just before a big blow lands.</summary>
+        public void Warn(float time) { warnT = warnDur = Mathf.Max(0.05f, time); }
+        float warnT, warnDur;
+        void Warning()
+        {
+            if (warnT <= 0) return;
+            warnT -= Time.deltaTime;
+            float k = Mathf.Sin(Mathf.Clamp01(1f - warnT / warnDur) * Mathf.PI) * 0.45f;
+            if (warnT <= 0) Tint(null, 0); else Tint(new Color(1f, 0.25f, 0.08f), k);
+        }
+
+        /// <summary>Knocked off the feet by a big hit, then back up.</summary>
+        public void Knockdown(float down)
+        {
+            if (dead) return;
+            Play(Art.HasClip("LiftAir_Fall_Impact") ? "LiftAir_Fall_Impact" : "Hit_Knockback", 1f, 0.05f, true);
+            knockUpAt = Time.time + Mathf.Max(0.4f, down);
+        }
+        float knockUpAt = -1;
+        void GetUp()
+        {
+            if (knockUpAt < 0 || Time.time < knockUpAt || dead) return;
+            knockUpAt = -1;
+            Play(Art.HasClip("LayToIdle") ? "LayToIdle" : "KipUp", 1.4f, 0.1f, true);
+        }
+
         void Flinching()
         {
             if (flinchT <= 0 || !spine) return;
@@ -571,6 +624,9 @@ namespace AshenCrown
             TrackTurn();
             if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
+            Lean();
+            Warning();
+            GetUp();
             Trail();
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
             if (weaponR && handR && indexR && pinkyR && middleR) Grip(weaponR, handR, indexR, pinkyR, middleR, weaponRName);

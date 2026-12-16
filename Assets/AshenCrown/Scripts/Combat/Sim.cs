@@ -491,7 +491,7 @@ namespace AshenCrown
             var dir = Hero.Flat(target.Pos - pos).normalized;
             e.transform.rotation = Quaternion.LookRotation(dir);
             e.state = 2;
-            e.stateT = def.windup;
+            e.stateT = def.ranged ? def.windup : def.windup * 1.12f;   // melee: a touch longer to read and dodge
             e.attackDir = dir;
             if (def.ranged) { e.attackKind = 1; e.attackAim = target.Pos; e.attackRadius = 0.3f; }
             else if (def.scale >= 1.4f) { e.attackKind = 2; e.attackAim = pos + dir * 1.9f * def.scale * 0.8f; e.attackRadius = 3.1f; }
@@ -610,7 +610,7 @@ namespace AshenCrown
                 e.state = 2;
                 if (!def.slam || roll < 0.6f)
                 {
-                    e.attackKind = 0; e.attackAim = pos + e.attackDir * 2.6f * def.scale / 2.1f; e.attackRadius = 3.2f * Mathf.Max(0.85f, def.scale / 2.1f); e.stateT = def.windup * wmul;
+                    e.attackKind = 0; e.attackAim = pos + e.attackDir * 2.6f * def.scale / 2.1f; e.attackRadius = 3.2f * Mathf.Max(0.85f, def.scale / 2.1f); e.stateT = def.windup * wmul * 1.12f;
                 }
                 else
                 {
@@ -1166,13 +1166,16 @@ namespace AshenCrown
             }
             int amount = Mathf.Max(1, Mathf.RoundToInt(d));
             e.hp -= amount;
-            int flags = (crit ? 1 : 0) | (fire ? 2 : 0) | (blocked ? 4 : 0);
+            // big blows (and slams) knock ordinary, man-sized enemies off their feet
+            bool knock = !blocked && !e.def.boss && e.def.scale < 1.4f && e.hp > 0 && (amount >= Mathf.Max(45f, e.maxHp * 0.55f) || (curKnock >= 2f && amount >= 12));
+            int flags = (crit ? 1 : 0) | (fire ? 2 : 0) | (blocked ? 4 : 0) | (knock ? 8 : 0);
             e.ShowDamage(amount, flags, from);
             w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags).V2(from);
             g.Broadcast(w, true);
             if (blocked) { if (e.hp <= 0) Kill(e, src); return; }
             // heavy blows stagger ordinary enemies
-            if (!e.def.boss && amount >= Mathf.Max(30f, e.maxHp * 0.3f) && e.Alive) { e.stunT = Mathf.Max(e.stunT, 0.45f); e.state = 4; }
+            if (knock) { e.stunT = Mathf.Max(e.stunT, 1.7f); e.state = 4; }
+            else if (!e.def.boss && amount >= Mathf.Max(30f, e.maxHp * 0.3f) && e.Alive) { e.stunT = Mathf.Max(e.stunT, 0.45f); e.state = 4; }
             if (combo != null) Combo(combo, e.transform.position);
             if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = Mathf.Max(e.burnDps, 4); }
 

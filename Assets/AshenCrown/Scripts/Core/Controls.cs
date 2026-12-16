@@ -25,7 +25,10 @@ namespace AshenCrown
         /// <summary>Called once per frame (Game.Update) for trigger and d-pad edges and the pad/mouse switch.</summary>
         public static void Tick()
         {
-            ltPrev = lt; rtPrev = rt; dyPrev = dy;
+            ltPrev = lt; rtPrev = rt; dyPrev = dy; dxPrev = dx;
+            dx = Axis("Pad DX");
+            if (BtnDown(8)) sprintToggle = !sprintToggle;
+            if (Mathf.Abs(Axis("Pad LX")) + Mathf.Abs(Axis("Pad LY")) < 0.2f) sprintToggle = false;
             float tri = Axis("Pad Triggers");                         // Windows: one axis, LT +, RT -
             lt = Mathf.Max(Axis("Pad LT"), tri > 0 ? tri : 0);
             rt = Mathf.Max(Axis("Pad RT"), tri < 0 ? -tri : 0);
@@ -51,8 +54,15 @@ namespace AshenCrown
         /// <summary>Right stick, degrees per second scaled to feel like the mouse.</summary>
         public static Vector2 Look => new Vector2(Axis("Pad RX"), Axis("Pad RY")) * 170f * Time.deltaTime;
 
-        public static bool Dodge => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift) || BtnDown(0);
+        public static bool Dodge => Input.GetKeyDown(KeyCode.Space) || BtnDown(0);
+        /// <summary>Hold Shift (or click the left stick) to sprint.</summary>
+        public static bool Sprint => Input.GetKey(KeyCode.LeftShift) || sprintToggle;
+        static bool sprintToggle;
+        static float dx, dxPrev;
+        public static bool BigMap => Input.GetKeyDown(KeyCode.M) || (Mathf.Abs(dx) > 0.5f && Mathf.Abs(dxPrev) <= 0.5f);
         public static bool Attack => Input.GetMouseButton(0) || rt > 0.4f || Btn(5);
+        public static bool AttackDown => Input.GetMouseButtonDown(0) || (rt > 0.4f && rtPrev <= 0.4f) || BtnDown(5);
+        public static bool AttackUp => Input.GetMouseButtonUp(0) || (rt <= 0.4f && rtPrev > 0.4f) || Input.GetKeyUp(KeyCode.JoystickButton5);
         public static bool Interact => Input.GetKeyDown(KeyCode.F) || (dy > 0.5f && dyPrev <= 0.5f);
         public static bool TakeGear => Input.GetKeyDown(KeyCode.G) || (dy < -0.5f && dyPrev >= -0.5f);
         public static bool Lock => Input.GetKeyDown(KeyCode.Tab) || Input.GetMouseButtonDown(2) || BtnDown(4) || BtnDown(9);

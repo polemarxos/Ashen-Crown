@@ -215,6 +215,16 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ shared visuals
 
+        /// <summary>Readable wind-up: a glint on the weapon as the swing starts, a red flash just before it lands.</summary>
+        void WindupCues(float windup)
+        {
+            var tip = rig.WeaponTip;
+            Vfx.Sparks(tip, new Color(1f, 0.9f, 0.7f), 1.2f, 6, 0f);
+            Fx.Light(tip, new Color(1f, 0.85f, 0.6f), 2.5f, 2.5f, 0.15f);
+            float warnAt = Mathf.Max(0f, windup - 0.32f);
+            Pending(warnAt, () => { rig.Warn(0.3f); Sfx.Play("swing", transform.position, 0.25f); });
+        }
+
         public void AttackVisual(int kind, Vector3 pos, Vector3 dir, Vector3 aim, float windup, float radius)
         {
             if (!Alive) return;
@@ -235,6 +245,7 @@ namespace AshenCrown
                         float hitAt = (c ? c.length : 1f) * 0.42f;
                         rig.Play(clip, Mathf.Clamp(hitAt / Mathf.Max(0.1f, windup), 0.3f, 2.5f), 0.08f);
                         Fx.Telegraph(aim, radius, windup, red);
+                        WindupCues(windup);
                         Pending(windup, () => { Fx.Slash(transform.position, transform.forward, def.range + 0.4f, 110, new Color(1f, 0.3f, 0.2f, 0.35f)); Sfx.Play("swing", transform.position, 0.6f); });
                         break;
                     }
@@ -261,6 +272,7 @@ namespace AshenCrown
                         var c = Art.Clip("Sword_GroundPound");
                         rig.Play("Sword_GroundPound", Mathf.Clamp((c ? c.length : 1f) * 0.5f / Mathf.Max(0.1f, windup), 0.25f, 2f), 0.1f, true);
                         Fx.Telegraph(aim, radius, windup, red);
+                        WindupCues(windup);
                         Pending(windup, () =>
                         {
                             Vfx.Explosion(aim, radius, Elem.Earth, 0.9f);
@@ -285,6 +297,7 @@ namespace AshenCrown
                 case 4: // charge
                     rig.Play("Sword_Dash", 0.7f, 0.1f, true);
                     Fx.Telegraph(aim, radius, windup, red);
+                    WindupCues(windup);
                     break;
                 case 6: // volley: a fan of bolts
                     {
@@ -385,8 +398,15 @@ namespace AshenCrown
             }
             rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
             if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, 0.5f + amount * 0.012f, BloodColor);
-            if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
-                rig.Play(amount >= 35 ? "Hit_Knockback" : Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.5f, 0.04f, amount >= 35);
+            if ((flags & 8) != 0) { rig.Knockdown(1.1f); Vfx.Impact(transform.position + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 14); }
+            else if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
+            {
+                // react to where the blow came from: from the front they reel back, from behind they stumble forward
+                var toFrom = Hero.Flat(from - transform.position).normalized;
+                bool front = Vector3.Dot(transform.forward, toFrom) > 0.2f;
+                string clip = amount >= 35 ? "Hit_Knockback" : front ? (Random.value < 0.5f ? "Hit_Chest" : "Hit_Head") : "Hit_Knockback";
+                rig.Play(clip, front ? 1.5f : 1.9f, 0.04f, amount >= 35);
+            }
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
         }
 
