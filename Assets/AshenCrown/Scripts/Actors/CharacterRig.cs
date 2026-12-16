@@ -258,6 +258,7 @@ namespace AshenCrown
         }
 
         public bool HasWeapon => weaponR != null;
+        public bool ShortWeapon => weaponLen < 0.55f;
         public Vector3 HandPos => handR ? handR.position : transform.position + Vector3.up * height * 0.55f;
 
         /// <summary>Tip of the right-hand weapon (or the hand).</summary>

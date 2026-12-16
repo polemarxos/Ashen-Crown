@@ -424,7 +424,7 @@ namespace AshenCrown
                 foreach (var e in new List<Enemy>(Game.I.enemies.Values))   // a hit can kill (and remove) an enemy
                 {
                     if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
-                    float r = e.def.radius + 0.28f, top = e.rig.height + 0.2f;
+                    float r = e.def.radius + (rig.ShortWeapon ? 0.45f : 0.28f), top = e.rig.height + 0.2f;   // daggers: a little more reach for the trace
                     var c = e.transform.position;
                     bool hit = false;
                     for (int a = 0; a <= 3 && !hit; a++)
@@ -448,7 +448,7 @@ namespace AshenCrown
                 {
                     if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
                     var to = Flat(e.transform.position - Pos);
-                    if (to.magnitude < sweepAb.range * 0.6f + e.def.radius && Vector3.Angle(sweepDir, to) < 35f) SweepHit(e);
+                    if (to.magnitude < sweepAb.range * 0.75f + e.def.radius && Vector3.Angle(sweepDir, to) < 45f) SweepHit(e);
                 }
                 sweepAb = null;
             }
@@ -580,6 +580,7 @@ namespace AshenCrown
             float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
             // swings and spells cost stamina; with too little you still swing, but slow and open
             float cost = slot == 0 ? variant switch { 2 => 10f, 3 => 18f, 4 => 0f, _ => 6f } : slot == 4 ? 0f : 8f;
+            if (slot == 0 && variant < 3) cost *= Mathf.Clamp(ab.cooldown / 0.6f, 0.45f, 1f);   // quick weapons: cheaper swings
             bool tired = stamina < cost;
             stamina = Mathf.Max(0f, stamina - cost);
             if (cost > 0) staminaWait = Mathf.Max(staminaWait, 0.6f);
