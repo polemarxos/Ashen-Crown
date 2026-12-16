@@ -571,7 +571,17 @@ namespace AshenCrown
         {
             var def = e.def;
             float hpFrac = e.hp / e.maxHp;
-            if (e.phase == 0 && hpFrac < 0.5f) { e.phase = 1; g.HostNotice(def.name + " grows furious!"); }
+            if (e.phase == 0 && hpFrac < 0.5f)
+            {
+                // enrage: a roar and a burst of fire, then the faster second phase
+                e.phase = 1; g.HostNotice(def.name + " grows furious!");
+                e.state = 3; e.stateT = 1.7f;
+                e.attackDir = Hero.Flat(target.Pos - e.transform.position).normalized;
+                Announce(e, 7, e.transform.position, 1.2f, 5f);
+                var at = e.transform.position;
+                After(0.9f, () => { if (e && e.Alive) HeroesInCircle(at, 5f, Mathf.RoundToInt(15 * e.damageMul), at); });
+                return;
+            }
             if (def.summons != null && def.summons.Length > 0 && ((e.summons == 0 && hpFrac < 0.7f) || (e.summons == 1 && hpFrac < 0.35f)))
             {
                 e.summons++;
@@ -593,6 +603,8 @@ namespace AshenCrown
             var pos = e.transform.position;
             e.attackDir = Hero.Flat(target.Pos - pos).normalized;
             float roll = Random.value;
+            // each boss has one move of its own, more often once enraged
+            if (e.sigCd <= now && Random.value < (e.phase > 0 ? 0.45f : 0.22f)) { Signature(e, target); e.sigCd = now + 9f; return; }
             if (d < 5f && !def.ranged)
             {
                 e.state = 2;
@@ -664,6 +676,76 @@ namespace AshenCrown
                     e.transform.rotation = Quaternion.LookRotation(e.attackDir);
                     Announce(e, 1, e.attackAim, e.stateT, e.attackRadius);
                     e.attackCd = Random.Range(0.8f, 1.4f);
+                    break;
+            }
+        }
+
+        /// <summary>The boss's own move, built from hazards and ground zones so every peer sees it.</summary>
+        void Signature(Enemy e, Hero target)
+        {
+            var def = e.def; var pos = e.transform.position;
+            e.attackDir = Hero.Flat(target.Pos - pos).normalized;
+            e.transform.rotation = Quaternion.LookRotation(e.attackDir);
+            e.state = 3; e.stateT = 2.2f;
+            e.attackCd = Random.Range(1.5f, 2.2f);
+            Announce(e, 8, target.Pos, 1.1f, 0f);
+            var room = c.rooms[e.room];
+            System.Func<Vector3, bool> ok = p => c.Walkable(p) && room.Contains(p, 0.8f);
+            switch (def.id)
+            {
+                case EnemyType.SiegeCaptain:   // "Call the catapults": boulders around every hero
+                    g.HostNotice("The Siege Captain calls the catapults!");
+                    foreach (var p in g.players)
+                        if (p.hero && !p.hero.down)
+                            for (int i = 0; i < 3; i++)
+                            {
+                                var at = p.hero.Pos + Quaternion.Euler(0, i * 120 + Random.Range(0, 60), 0) * Vector3.forward * Random.Range(0.5f, 3f);
+                                if (ok(at)) After(i * 0.35f, () => Hazard(HazardKind.SiegeStrike, at));
+                            }
+                    break;
+                case EnemyType.Huntmaster:     // "Hunting horn": bandits rush in, then a charge
+                    g.HostNotice("The Huntmaster sounds his horn!");
+                    for (int i = 0; i < 1 + N; i++) SpawnEnemy(EnemyType.Bandit, SpawnPoint(room, false), e.room);
+                    After(1.2f, () => { if (e && e.Alive && target) { e.state = 2; e.attackKind = 4; e.stateT = 0.6f; e.attackAim = target.Pos; e.attackRadius = 1.6f; Announce(e, 4, e.attackAim, e.stateT, e.attackRadius); } });
+                    break;
+                case EnemyType.BogMother:      // "Bog eruption": poison pools burst under every hero
+                    foreach (var p in g.players)
+                        if (p.hero && !p.hero.down)
+                        {
+                            var at = p.hero.Pos;
+                            Announce(e, 3, at, 1.2f, 2.6f);
+                            After(1.2f, () => { HeroesInCircle(at, 2.6f, Mathf.RoundToInt(14 * e.damageMul), at, null, HitFx.Poison); AddZone(ZoneKind.Poison, at, 2.6f, 7f, 255); });
+                        }
+                    break;
+                case EnemyType.RimeWarden:     // "Glacial ring": icicles fall in a circle around him
+                    for (int i = 0; i < 10; i++)
+                    {
+                        var at = pos + Quaternion.Euler(0, i * 36, 0) * Vector3.forward * 5.5f;
+                        if (ok(at)) After(i * 0.08f, () => Hazard(HazardKind.Icicle, at));
+                    }
+                    break;
+                case EnemyType.BoneAbbot:      // "Bone prison": spikes close in around the target
+                    for (int i = 0; i < 6; i++)
+                    {
+                        var at = target.Pos + Quaternion.Euler(0, i * 60, 0) * Vector3.forward * 2.2f;
+                        if (ok(at)) Hazard(HazardKind.Spikes, at);
+                    }
+                    After(0.5f, () => { if (target && ok(target.Pos)) Hazard(HazardKind.Spikes, target.Pos); });
+                    break;
+                case EnemyType.Forgemaster:    // "Molten fissure": a line of lava toward the target
+                    for (int i = 1; i <= 4; i++)
+                    {
+                        var at = pos + e.attackDir * (i * 2.6f);
+                        if (!ok(at)) break;
+                        After(0.5f + i * 0.2f, () => { AddZone(ZoneKind.Lava, at, 1.6f, 6f, 255); HeroesInCircle(at, 1.6f, Mathf.RoundToInt(16 * e.damageMul), at, null, HitFx.Burn); });
+                    }
+                    break;
+                default:                       // the Ashen King: "Crown of embers", a ring of fire around him
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var at = pos + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 4.5f;
+                        if (ok(at)) After(0.8f, () => AddZone(ZoneKind.Burn, at, 1.8f, 5f, 255));
+                    }
                     break;
             }
         }
@@ -1058,12 +1140,24 @@ namespace AshenCrown
                 crit = Random.value < critChance;
                 if (crit) d *= 1.5f;
             }
+            // where the blow came from (flinch direction, shield blocks, ragdoll push)
+            var from = curFrom != Vector3.zero ? curFrom : src?.hero ? src.hero.Pos : e.transform.position - e.transform.forward;
+            // shield bearers turn some frontal blows aside
+            bool blocked = false;
+            if (scale && src != null && !fire && !e.def.boss && e.def.weaponL == "kite_shield" && e.state != 4 && e.stunT <= 0)
+            {
+                var toFrom = Hero.Flat(from - e.transform.position).normalized;
+                if (Vector3.Dot(e.transform.forward, toFrom) > 0.35f && Random.value < 0.28f) { blocked = true; d *= 0.25f; crit = false; }
+            }
             int amount = Mathf.Max(1, Mathf.RoundToInt(d));
             e.hp -= amount;
-            int flags = (crit ? 1 : 0) | (fire ? 2 : 0);
-            e.ShowDamage(amount, flags);
-            w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags);
+            int flags = (crit ? 1 : 0) | (fire ? 2 : 0) | (blocked ? 4 : 0);
+            e.ShowDamage(amount, flags, from);
+            w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags).V2(from);
             g.Broadcast(w, true);
+            if (blocked) { if (e.hp <= 0) Kill(e, src); return; }
+            // heavy blows stagger ordinary enemies
+            if (!e.def.boss && amount >= Mathf.Max(30f, e.maxHp * 0.3f) && e.Alive) { e.stunT = Mathf.Max(e.stunT, 0.45f); e.state = 4; }
             if (combo != null) Combo(combo, e.transform.position);
             if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = Mathf.Max(e.burnDps, 4); }
 

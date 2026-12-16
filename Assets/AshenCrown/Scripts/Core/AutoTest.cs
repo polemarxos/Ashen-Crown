@@ -14,6 +14,7 @@ namespace AshenCrown
     public class AutoTest : MonoBehaviour
     {
         public static bool Running;
+        public static bool SkipIntros;   // world tours skip the boss fly-ins to save time
         public static bool Requested => Environment.GetCommandLineArgs().Contains("-autotest");
         string dir, scenario;
         int shot;
@@ -473,6 +474,7 @@ namespace AshenCrown
 
         IEnumerator Fight(Game g, Room room, string tag, float timeout = 45f)
         {
+            bool introShot = false;
             var hero = g.me.hero;
             var door = room.doors.OrderBy(d => (d.pos - hero.Pos).sqrMagnitude).First();
             hero.Teleport(door.pos - door.outward * 3f);
@@ -511,6 +513,7 @@ namespace AshenCrown
                     yield return Shot($"{tag}_fight{shots}");
                 }
                 if (g.offerT > 0 && g.offerSlot >= 0 && shots >= 1) { yield return Shot($"{tag}_gear_offer"); g.TakeOffer(); }
+                if (g.cam.Cinematic && !introShot && g.cam.introT < g.cam.introDur * 0.45f) { introShot = true; yield return Shot($"{tag}_intro"); }
                 if (g.roomState[room.index] == 2 || g.state == GameState.End) break;
                 yield return null;
             }

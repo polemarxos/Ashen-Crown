@@ -31,12 +31,18 @@ namespace AshenCrown
         AvatarMask upperMask, fullMask;
         Transform rootBone; Vector3 rootBind;
         public bool moving;          // set every frame by Hero / Enemy: attacks then play on the upper body only
+        public bool dead;            // no foot IK or turn steps on corpses
+        public bool footIK = true;
+        float lastYaw, yawRate, calmT; int turning;   // turn-in-place
+        Transform thighL, calfL, footL, thighR, calfR, footR, pelvis;
+        float ankle;
         Transform weaponR, weaponL;
         string weaponRName, weaponLName;
         Renderer[] renderers;
         float flashT;
         MaterialPropertyBlock mpb;
         public float height = 1.8f;
+        float weaponLen = 0.8f;
 
         public static CharacterRig Create(Transform parent, string mat, float scale, string weaponR, string weaponL)
         {
@@ -107,11 +113,20 @@ namespace AshenCrown
             graph.Play();
             rootBone = Find(model, "root");
             if (rootBone) rootBind = rootBone.localPosition;
+            thighL = Find(model, "thigh_l"); calfL = Find(model, "calf_l"); footL = Find(model, "foot_l");
+            thighR = Find(model, "thigh_r"); calfR = Find(model, "calf_r"); footR = Find(model, "foot_r");
+            pelvis = Find(model, "pelvis");
+            ankle = 0.1f * scale;
+            lastYaw = transform.eulerAngles.y;
             Loop("Idle_Loop");
 
             weaponRName = wR; weaponLName = wL;
             float ws = scale;
-            if (wR != null && handR) weaponR = Art.Weapon(wR, (wR.Contains("dagger") ? 0.4f : wR.Contains("axe") ? 0.8f : 0.78f) * ws, transform, wR.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
+            if (wR != null && handR)
+            {
+                weaponLen = (wR.Contains("dagger") ? 0.4f : wR.Contains("axe") ? 0.8f : 0.78f) * ws;
+                weaponR = Art.Weapon(wR, weaponLen, transform, wR.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
+            }
             if (wL != null && handL)
             {
                 if (wL.Contains("Lantern")) weaponL = Art.Prop(wL, 0.42f * ws, transform, Vector3.zero).transform;
@@ -119,6 +134,203 @@ namespace AshenCrown
                 else weaponL = Art.Weapon(wL, (wL.Contains("shield") ? 1.0f : 0.4f) * ws, transform, wL.Contains("shield") ? Art.Grip.Shield : wL.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
             }
             mpb = new MaterialPropertyBlock();
+        }
+
+        // ------------------------------------------------------------ directional flinch (procedural, on top of any clip)
+
+        Transform spine; Vector3 flinchAxis; float flinchT, flinchAmt;
+
+        /// <summary>Bend the upper body away from a blow coming from `from` (world).</summary>
+        public void Flinch(Vector3 from, float strength)
+        {
+            if (!spine) spine = Find(model, "spine_02");
+            var dir = transform.position - from; dir.y = 0;
+            if (dir.sqrMagnitude < 1e-4f) dir = -transform.forward;
+            flinchAxis = Vector3.Cross(Vector3.up, dir.normalized);
+            flinchAmt = Mathf.Clamp(strength, 6f, 28f);
+            flinchT = 0.28f;
+        }
+
+        void Flinching()
+        {
+            if (flinchT <= 0 || !spine) return;
+            flinchT -= Time.deltaTime;
+            float k = Mathf.Sin(Mathf.Clamp01(1f - flinchT / 0.28f) * Mathf.PI);   // snap in, ease back
+            spine.rotation = Quaternion.AngleAxis(flinchAmt * k, flinchAxis) * spine.rotation;
+        }
+
+        // ------------------------------------------------------------ weapon trail
+
+        TrailRenderer trail;
+        public Color trailColor = new Color(1f, 0.95f, 0.85f, 0.5f);
+
+        void Trail()
+        {
+            if (!weaponR || weaponRName == null) return;
+            if (!trail)
+            {
+                var tip = new GameObject("tip").transform;
+                tip.SetParent(weaponR, false);
+                tip.localPosition = Vector3.up * weaponLen * 0.9f;
+                trail = tip.gameObject.AddComponent<TrailRenderer>();
+                trail.time = 0.13f; trail.minVertexDistance = 0.04f;
+                trail.widthCurve = new AnimationCurve(new Keyframe(0, 0.16f * weaponLen), new Keyframe(1, 0));
+                trail.material = Art.Additive(Color.white);
+                trail.material.mainTexture = Fx.Soft;
+                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                trail.emitting = false;
+            }
+            bool swinging = oneShot != null && !held && actWeight > 0.4f &&
+                            (oneShot.StartsWith("Sword_") || oneShot.StartsWith("Melee_") || oneShot.StartsWith("Zombie_Scratch") || oneShot == "Punch_Jab" || oneShot.StartsWith("Shield_Dash"))
+                            && !oneShot.Contains("Idle") && !oneShot.Contains("Block");
+            trail.emitting = swinging;
+            if (swinging)
+            {
+                var g = new Gradient();
+                g.SetKeys(new[] { new GradientColorKey(trailColor, 0), new GradientColorKey(trailColor, 1) }, new[] { new GradientAlphaKey(trailColor.a, 0), new GradientAlphaKey(0, 1) });
+                trail.colorGradient = g;
+            }
+        }
+
+        // ------------------------------------------------------------ ragdoll
+
+        bool ragdolled;
+        readonly List<Rigidbody> bodies = new List<Rigidbody>();
+
+        /// <summary>Switch from animation to physics: bones become linked bodies and fall, pushed by `impulse`.</summary>
+        public void Ragdoll(Vector3 impulse)
+        {
+            if (ragdolled) return;
+            ragdolled = true; dead = true;
+            if (graph.IsValid()) graph.Stop();
+            animator.enabled = false;
+            if (trail) trail.emitting = false;
+            float sc = model.lossyScale.y;   // the bones carry the model's scale
+            Rigidbody Body(string bone, float mass, float radius, float lenFactor, Rigidbody parent, Vector3 swing)
+            {
+                var t = Find(model, bone);
+                if (!t) return null;
+                // collider along the bone toward its first child
+                Vector3 toChild = Vector3.up * 0.2f;
+                if (t.childCount > 0) toChild = t.InverseTransformPoint(t.GetChild(0).position);
+                var col = t.gameObject.AddComponent<CapsuleCollider>();
+                float len = toChild.magnitude * lenFactor;
+                var ax = toChild.normalized;
+                col.direction = Mathf.Abs(ax.x) > Mathf.Abs(ax.y) && Mathf.Abs(ax.x) > Mathf.Abs(ax.z) ? 0 : Mathf.Abs(ax.y) > Mathf.Abs(ax.z) ? 1 : 2;
+                col.center = toChild * 0.5f;
+                col.radius = radius / Mathf.Max(0.001f, sc);
+                col.height = Mathf.Max(len, col.radius * 2.2f);
+                t.gameObject.layer = Layers.Ragdoll;
+                var rb = t.gameObject.AddComponent<Rigidbody>();
+                rb.mass = mass;
+#if UNITY_6000_0_OR_NEWER
+                rb.linearDamping = 0.15f; rb.angularDamping = 0.6f;
+#else
+                rb.drag = 0.15f; rb.angularDrag = 0.6f;
+#endif
+                rb.interpolation = RigidbodyInterpolation.Interpolate;
+                rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                if (parent)
+                {
+                    var j = t.gameObject.AddComponent<CharacterJoint>();
+                    j.connectedBody = parent;
+                    j.enableProjection = true;
+                    j.lowTwistLimit = new SoftJointLimit { limit = -swing.x };
+                    j.highTwistLimit = new SoftJointLimit { limit = swing.x };
+                    j.swing1Limit = new SoftJointLimit { limit = swing.y };
+                    j.swing2Limit = new SoftJointLimit { limit = swing.z };
+                }
+                bodies.Add(rb);
+                return rb;
+            }
+            float m = Mathf.Max(1f, sc * sc);
+            var pel = Body("pelvis", 12 * m, 0.14f * sc, 0.8f, null, Vector3.zero);
+            var sp = Body("spine_02", 10 * m, 0.15f * sc, 1.2f, pel, new Vector3(15, 25, 20));
+            var hd = Body("Head", 4 * m, 0.11f * sc, 1f, sp, new Vector3(30, 30, 30)) ?? Body("neck_01", 4 * m, 0.11f * sc, 1f, sp, new Vector3(30, 30, 30));
+            foreach (var side in new[] { "l", "r" })
+            {
+                var ua = Body("upperarm_" + side, 3 * m, 0.06f * sc, 1f, sp, new Vector3(40, 80, 40));
+                Body("lowerarm_" + side, 2 * m, 0.05f * sc, 1f, ua, new Vector3(5, 80, 5));
+                var th = Body("thigh_" + side, 6 * m, 0.08f * sc, 1f, pel, new Vector3(20, 60, 25));
+                Body("calf_" + side, 4 * m, 0.06f * sc, 1f, th, new Vector3(5, 80, 5));
+            }
+            foreach (var rb in bodies) rb.AddForce(impulse * (rb == pel || rb == sp ? 1f : 0.6f), ForceMode.VelocityChange);
+        }
+
+        /// <summary>After the body settles: freeze it so it can sink away.</summary>
+        public void FreezeRagdoll()
+        {
+            foreach (var rb in bodies) if (rb) { rb.isKinematic = true; var c = rb.GetComponent<Collider>(); if (c) c.enabled = false; }
+        }
+
+        // ------------------------------------------------------------ turn in place
+
+        void TrackTurn()
+        {
+            float y = transform.eulerAngles.y;
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            float rate = Mathf.DeltaAngle(lastYaw, y) / dt;
+            lastYaw = y;
+            yawRate = Mathf.Lerp(yawRate, rate, 0.3f);
+            if (moving) { turning = 0; return; }
+            if (Mathf.Abs(yawRate) > 70f) { turning = yawRate > 0 ? 1 : -1; calmT = 0.18f; }
+            else if (turning != 0) { calmT -= dt; if (calmT <= 0) turning = 0; }
+        }
+
+        // ------------------------------------------------------------ foot IK
+
+        /// <summary>
+        /// Puts each foot on the ground under it (props, slopes, raised floors) with a two-bone leg solve,
+        /// lowers the hips when one foot needs to reach down, and tilts the feet to the surface.
+        /// </summary>
+        void FeetOnGround()
+        {
+            if (!thighL || !calfL || !footL || !thighR || !calfR || !footR || !pelvis) return;
+            float rootY = transform.position.y;
+            float dl = Ground(footL, rootY, out var nl), dr = Ground(footR, rootY, out var nr);
+            // only feet near the floor in the animation are planted (not mid-stride or mid-jump)
+            float hipDrop = Mathf.Min(0f, Mathf.Min(dl, dr));
+            if (hipDrop < -0.002f) pelvis.position += Vector3.up * Mathf.Max(hipDrop, -0.3f);
+            Leg(thighL, calfL, footL, dl - hipDrop, nl);
+            Leg(thighR, calfR, footR, dr - hipDrop, nr);
+        }
+
+        /// <summary>How far the ground under a foot is above (+) or below (-) the character's floor.</summary>
+        float Ground(Transform foot, float rootY, out Vector3 normal)
+        {
+            normal = Vector3.up;
+            var fp = foot.position;
+            float lift = fp.y - rootY - ankle;          // how high the clip raises this foot
+            if (lift > 0.12f) return 0f;                // a step in the air: leave it
+            if (!Physics.Raycast(new Vector3(fp.x, rootY + 0.6f, fp.z), Vector3.down, out var hit, 1.2f, Layers.SolidMask, QueryTriggerInteraction.Ignore)) return 0f;
+            normal = hit.normal;
+            return Mathf.Clamp(hit.point.y - rootY, -0.35f, 0.35f);
+        }
+
+        void Leg(Transform a, Transform b, Transform c, float raise, Vector3 normal)
+        {
+            if (Mathf.Abs(raise) < 0.005f && normal.y > 0.995f) return;
+            var footRot = c.rotation;
+            var t = c.position + Vector3.up * raise;
+            float lab = (b.position - a.position).magnitude, lcb = (c.position - b.position).magnitude;
+            float lat = Mathf.Clamp((t - a.position).magnitude, 0.01f, lab + lcb - 0.001f);
+            var ac = (c.position - a.position).normalized; var ab = (b.position - a.position).normalized;
+            var ba = (a.position - b.position).normalized; var bc = (c.position - b.position).normalized;
+            float acab0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot(ac, ab), -1, 1));
+            float babc0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot(ba, bc), -1, 1));
+            float acab1 = Mathf.Acos(Mathf.Clamp((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat), -1, 1));
+            float babc1 = Mathf.Acos(Mathf.Clamp((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb), -1, 1));
+            var axis0 = Vector3.Cross(ac, ab);
+            if (axis0.sqrMagnitude < 1e-6f) axis0 = Vector3.Cross(ac, transform.forward);
+            axis0.Normalize();
+            var at = (t - a.position).normalized;
+            var axis1 = Vector3.Cross(ac, at);
+            float acat0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot(ac, at), -1, 1));
+            a.rotation = Quaternion.AngleAxis((acab1 - acab0) * Mathf.Rad2Deg, axis0) * a.rotation;
+            b.rotation = Quaternion.AngleAxis((babc1 - babc0) * Mathf.Rad2Deg, axis0) * b.rotation;
+            if (axis1.sqrMagnitude > 1e-8f) a.rotation = Quaternion.AngleAxis(acat0 * Mathf.Rad2Deg, axis1.normalized) * a.rotation;
+            // the foot keeps its animated pose, tilted to the surface
+            c.rotation = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.8f)) * footRot;
         }
 
         /// <summary>A longbow built from short segments: grip at the origin, limbs along +Y, belly toward -Z.</summary>
@@ -177,6 +389,12 @@ namespace AshenCrown
         /// <summary>Set the looping base animation (idle, run...).</summary>
         public void Loop(string clip, float speed = 1f)
         {
+            // turning on the spot: small side steps instead of sliding around
+            if (!moving && turning != 0 && (clip.Contains("Idle") || clip == "Sword_Idle") && !dead)
+            {
+                clip = turning > 0 ? "Walk_R_Loop" : "Walk_L_Loop";
+                speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.4f);
+            }
             int i = Input(baseMix, clip);
             if (i < 0) return;
             baseMix.players[i].SetSpeed(speed);
@@ -268,6 +486,11 @@ namespace AshenCrown
         {
             // keep dashes and lunges in place: the game moves the character, not the clip
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
+            if (ragdolled) return;
+            TrackTurn();
+            if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
+            Flinching();
+            Trail();
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
             if (weaponR && handR && indexR && pinkyR && middleR) Grip(weaponR, handR, indexR, pinkyR, middleR, weaponRName);
             if (weaponL && handL && indexL && pinkyL && middleL)
@@ -321,6 +544,8 @@ namespace AshenCrown
         {
             foreach (var g in gearFx) if (g) Destroy(g);
             gearFx.Clear();
+            var tc = w.valid && w.W != WMod.Plain ? Gear.WeaponGlow(w.W) : new Color(1f, 0.95f, 0.85f);
+            trailColor = new Color(tc.r, tc.g, tc.b, 0.55f);
 
             if (w.valid && w.W != WMod.Plain)
             {

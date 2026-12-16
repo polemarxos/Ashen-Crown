@@ -25,6 +25,46 @@ namespace AshenCrown
             gameObject.tag = "MainCamera";
         }
 
+        // ------------------------------------------------------------ boss intro: a short fly-in on the boss
+
+        public Enemy introBoss; public float introT, introDur;
+        Vector3 introFrom; Quaternion introFromRot;
+        public bool Cinematic => introT > 0;
+
+        public void BossIntro(Enemy boss, float dur)
+        {
+            if (AutoTest.Running && AutoTest.SkipIntros) return;
+            introBoss = boss; introDur = introT = dur;
+            introFrom = transform.position; introFromRot = transform.rotation;
+            Locked = null;
+        }
+
+        void IntroShot()
+        {
+            introT -= Time.deltaTime;
+            if (!introBoss) { introT = 0; return; }
+            float u = 1f - introT / introDur;                     // 0 → 1
+            var b = introBoss.transform; float s = introBoss.def.scale;
+            var face = b.position + Vector3.up * introBoss.rig.height * 0.8f;
+            // a slow arc in front of the boss, low and looking up at it
+            float ang = Mathf.Lerp(-35f, 20f, u);
+            var front = Quaternion.Euler(0, ang, 0) * b.forward;
+            var shot = b.position + front * (3.2f + 2.2f * s) + Vector3.up * (0.9f + 0.4f * s);
+            float inT = Mathf.SmoothStep(0, 1, Mathf.Clamp01(u / 0.25f)), outT = Mathf.SmoothStep(0, 1, Mathf.Clamp01((u - 0.82f) / 0.18f));
+            var pos = Vector3.Lerp(introFrom, shot, inT);
+            var rot = Quaternion.Slerp(introFromRot, Quaternion.LookRotation(face - shot), inT);
+            if (outT > 0 && follow)
+            {
+                // ease back to the usual view behind the hero
+                var back = follow.transform.position + Vector3.up * 1.65f + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0.6f, 0.15f, -dist);
+                pos = Vector3.Lerp(pos, back, outT);
+                rot = Quaternion.Slerp(rot, Quaternion.Euler(pitch, yaw, 0), outT);
+            }
+            if (u > 0.55f && u < 0.6f) Shake(0.45f);   // the roar
+            if (shake > 0) { pos += Random.insideUnitSphere * shake * 0.25f; shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * 1.8f); }
+            transform.SetPositionAndRotation(pos, rot);
+        }
+
         // ------------------------------------------------------------ photo mode: a free camera near the hero
         bool photo; float pYaw, pPitch;
         public void SetPhoto(bool on)
@@ -74,6 +114,7 @@ namespace AshenCrown
 
             if (useShot) { transform.SetPositionAndRotation(shotOverride, shotRot); return; }
             if (photo) { PhotoFly(); return; }
+            if (introT > 0) { IntroShot(); return; }
 
             if (orbit || follow == null)
             {

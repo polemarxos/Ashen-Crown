@@ -17,6 +17,7 @@ namespace AshenCrown
         public byte state;
         public CharacterRig rig;
         public float hpShowT, burnShowT;
+        Vector3 lastHitFrom; float lastHitAmount; bool frozen;
         public float hpLag = 1f;   // the white "chip" behind the health bar
 
         // host
@@ -26,6 +27,7 @@ namespace AshenCrown
         public Vector3 attackAim, attackDir;
         public float attackRadius;
         public int phase, summons;
+        public float sigCd = 6f;   // host: next time the boss may use its own move
         public float damageMul = 1f;
         public Vector3 knockVel;
 
@@ -40,7 +42,7 @@ namespace AshenCrown
         {
             var def = EnemyDef.Get(t);
             if (def.undead && !def.boss) { var c = Art.Clip("Zombie_Spawn"); return c ? c.length / 1.2f * 0.85f : 0.9f; }
-            return def.boss ? 2.2f : 0.9f;
+            return def.boss ? 3.2f : 0.9f;   // bosses wait out their intro
         }
 
         public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room)
@@ -83,7 +85,11 @@ namespace AshenCrown
                 e.rig.Play("Zombie_Spawn", 1.2f, 0.02f, true);
                 e.riseT = 1f; e.modelRoot.localPosition = Vector3.zero;   // the clip climbs out of the floor itself
             }
-            else if (def.boss) e.rig.Play("MonsterTransformation", 1f, 0.05f, true);
+            else if (def.boss)
+            {
+                e.rig.Play("MonsterTransformation", 1f, 0.05f, true);
+                Game.I.cam.BossIntro(e, 3f);
+            }
             Sfx.Play("boom", pos, 0.25f);
             return e;
         }
@@ -108,8 +114,9 @@ namespace AshenCrown
             if (state == 5)
             {
                 deadT += dt;
-                if (deadT > 2.2f) modelRoot.localPosition = Vector3.down * (deadT - 2.2f) * 0.8f;
-                if (deadT > 4.5f) Destroy(gameObject);
+                if (deadT > 2.8f && !frozen) { frozen = true; rig.FreezeRagdoll(); }
+                if (deadT > 2.8f) modelRoot.localPosition = Vector3.down * (deadT - 2.8f) * 0.8f;
+                if (deadT > 5f) Destroy(gameObject);
                 return;
             }
             if (!Game.I.IsHost) Interpolate();
@@ -277,6 +284,31 @@ namespace AshenCrown
                         });
                         break;
                     }
+                case 7: // enrage
+                    {
+                        rig.Play("MonsterTransformation", 1.3f, 0.06f, true);
+                        Sfx.Play("roar", transform.position, 1f, 0.4f);
+                        Fx.Ring(transform.position, radius, new Color(1f, 0.25f, 0.1f, 0.7f), 0.8f, true);
+                        Fx.Burst(transform.position + Vector3.up * rig.height * 0.5f, new Color(1f, 0.35f, 0.1f), radius * 0.5f, 70, 0.9f, 0.3f);
+                        if (rig.head) { var f = Fx.Flame(rig.head, Vector3.up * 0.1f, 1.2f, new Color(1f, 0.25f, 0.08f)); }
+                        var me = Game.I.me?.hero;
+                        if (me && (me.Pos - transform.position).magnitude < 25) Game.I.cam.Shake(0.5f);
+                        break;
+                    }
+                case 8: // the boss's own move
+                    {
+                        string clip = def.id switch
+                        {
+                            EnemyType.SiegeCaptain => "Shield_OneShot", EnemyType.Huntmaster => "Idle_Rail_Call", EnemyType.BogMother => "Zombie_Scratch",
+                            EnemyType.RimeWarden => "Sword_GroundPound", EnemyType.BoneAbbot => "Spell_Simple_Shoot", EnemyType.Forgemaster => "Sword_Heavy_Combo",
+                            _ => "Sword_GroundPound",
+                        };
+                        if (!Art.HasClip(clip)) clip = "MonsterTransformation";
+                        rig.Play(clip, 0.9f, 0.06f, true);
+                        Sfx.Play("roar", transform.position, 0.7f, 0.6f);
+                        Fx.Burst(transform.position + Vector3.up * rig.height * 0.7f, def.rainColor, 1.2f * def.scale, 30, windup, 0.3f);
+                        break;
+                    }
                 case 5: // summon
                     rig.Play("MonsterTransformation", 1.2f, 0.1f, true);
                     Sfx.Play("roar", transform.position, 0.8f, 0.5f);
@@ -293,8 +325,22 @@ namespace AshenCrown
                 if (Time.time >= pending[i].t) { var a = pending[i].a; pending.RemoveAt(i); if (state != 5) a(); }
         }
 
-        public void ShowDamage(int amount, int flags)
+        public void ShowDamage(int amount, int flags, Vector3 from)
         {
+            lastHitFrom = from; lastHitAmount = amount;
+            if ((flags & 4) != 0)
+            {
+                // blocked by a shield: sparks, a clang, a small number
+                var sp = transform.position + Vector3.up * rig.height * 0.55f + transform.forward * 0.5f * def.scale;
+                Fx.Burst(sp, new Color(1f, 0.85f, 0.45f), 0.7f, 24, 0.35f);
+                Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
+                Sfx.Play("metal", transform.position, 0.8f);
+                Fx.NumStack(transform, rig.height + 0.3f, amount, new Color(0.7f, 0.7f, 0.7f), 0.8f, id + 200000);
+                rig.Play("Shield_OneShot", 1.8f, 0.04f);
+                hpShowT = 4f;
+                if (!Game.I.IsHost) hp = Mathf.Max(0, hp - amount);
+                return;
+            }
             bool crit = (flags & 1) != 0;
             var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : Color.white;
             Fx.NumStack(transform, rig.height + 0.3f, amount, col, crit ? 1.3f : 1f, id + ((flags & 2) != 0 ? 100000 : 0));
@@ -305,6 +351,7 @@ namespace AshenCrown
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
             Fx.Burst(at, (flags & 2) != 0 ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.85f, 0.6f), 0.5f + amount * 0.01f, 10 + Mathf.Min(20, amount / 2), 0.3f);
+            rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
             if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
                 rig.Play(amount >= 35 ? "Hit_Knockback" : Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.5f, 0.04f, amount >= 35);
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
@@ -316,7 +363,14 @@ namespace AshenCrown
             state = 5;
             hp = 0;
             pending.Clear();
-            rig.Hold("Death01");
+            // ordinary enemies fall as ragdolls, pushed away from the last blow; bosses keep their death animation
+            if (def.boss) rig.Hold("Death01");
+            else
+            {
+                var push = transform.position - lastHitFrom; push.y = 0;
+                if (push.sqrMagnitude < 0.01f) push = -transform.forward;
+                rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
+            }
             Sfx.Play("death", transform.position, 0.7f);
             Fx.Burst(transform.position + Vector3.up, new Color(0.3f, 0.27f, 0.25f), 1.4f * def.scale, 40, 1.2f, 0.3f);
             Fx.Embers(transform, Vector3.up * 0.2f, 0.6f * def.scale);

@@ -33,6 +33,23 @@ namespace AshenCrown
             Time.timeScale = on && g.net == null ? 0f : 1f;
         }
 
+        /// <summary>Letterbox bars and the boss's name during its intro.</summary>
+        void IntroHud(Game g)
+        {
+            float w = Screen.width, h = Screen.height;
+            var cr = g.cam;
+            float u = 1f - cr.introT / cr.introDur;
+            float bar = h * 0.11f * Mathf.Clamp01(Mathf.Min(u / 0.15f, (1f - u) / 0.12f));
+            Box(new Rect(0, 0, w, bar), Color.black);
+            Box(new Rect(0, h - bar, w, bar), Color.black);
+            if (!cr.introBoss) return;
+            float a = Mathf.Clamp01((u - 0.3f) / 0.15f) * Mathf.Clamp01((1f - u) / 0.15f);
+            var c = GUI.color; GUI.color = new Color(1, 1, 1, a);
+            GUI.Label(new Rect(0, h * 0.68f, w, 90 * k), cr.introBoss.def.name.ToUpperInvariant(), new GUIStyle(title) { fontSize = Mathf.RoundToInt(64 * k) });
+            GUI.Label(new Rect(0, h * 0.68f + 82 * k, w, 40 * k), "Lord of " + (g.castle.biome.name.StartsWith("The ") ? "the " + g.castle.biome.name.Substring(4) : g.castle.biome.name), new GUIStyle(big) { fontSize = Mathf.RoundToInt(24 * k), normal = { textColor = new Color(0.85f, 0.8f, 0.72f) } });
+            GUI.color = c;
+        }
+
         void PhotoHud()
         {
             if (Controls.Shot && Event.current.type == EventType.Repaint) TakeShot();
@@ -140,6 +157,7 @@ namespace AshenCrown
             var g = Game.I;
             GUI.depth = 0;
             if (photo) { PhotoHud(); return; }
+            if (g.cam.Cinematic) { IntroHud(g); return; }
             switch (g.state)
             {
                 case GameState.Menu: MainMenu(g); break;

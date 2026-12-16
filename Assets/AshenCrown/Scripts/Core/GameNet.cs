@@ -262,8 +262,8 @@ namespace AshenCrown
                     }
                 case Msg.Damage:
                     {
-                        ushort id = (ushort)r.U16(); int amount = r.U16(); int flags = r.U8();
-                        if (enemies.TryGetValue(id, out var e) && e) e.ShowDamage(amount, flags);
+                        ushort id = (ushort)r.U16(); int amount = r.U16(); int flags = r.U8(); var from = r.V2();
+                        if (enemies.TryGetValue(id, out var e) && e) e.ShowDamage(amount, flags, from);
                         break;
                     }
                 case Msg.HitPlayer:

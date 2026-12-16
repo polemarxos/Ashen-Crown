@@ -112,7 +112,7 @@ namespace AshenCrown
             rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
             Statuses(dt);
             if (spinT > 0) SpinTick(dt);
-            if (g.hud.photo) { cc.Move(Vector3.down * 4f * dt); return; }   // photo mode: the hero waits
+            if (g.hud.photo || g.cam.Cinematic) { cc.Move(Vector3.down * 4f * dt); BaseAnim(false, 0); return; }   // photo mode / boss intro: the hero waits
 
             if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
 
@@ -473,6 +473,14 @@ namespace AshenCrown
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
             Fx.Burst(Pos + Vector3.up * 1.2f, new Color(0.5f, 0.05f, 0.03f), 0.8f, 14, 0.4f);
             Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
+            if (guardT > 0)
+            {
+                // the blow lands on the raised shield
+                var sp = Pos + Vector3.up * 1.2f + transform.forward * 0.5f;
+                Fx.Burst(sp, new Color(1f, 0.85f, 0.45f), 0.8f, 26, 0.35f);
+                Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
+            }
+            else rig.Flinch(from, dmg * 0.8f);
             Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
             if (dmg >= 20) Game.I.HitStop(0.06f);
             if (hp <= 0 && info.Has(R.PhoenixFeather) && !phoenixUsed)

@@ -67,6 +67,9 @@ namespace AshenCrown
             var go = new GameObject("Game");
             DontDestroyOnLoad(go);
             go.AddComponent<Game>();
+            // falling bodies only land on the world: they never push heroes or enemies around
+            Physics.IgnoreLayerCollision(Layers.Ragdoll, Layers.Hero);
+            Physics.IgnoreLayerCollision(Layers.Ragdoll, Layers.Enemy);
         }
 
         void Awake()
@@ -465,7 +468,7 @@ namespace AshenCrown
 
     public static class Layers
     {
-        public const int World = 0, Hero = 8, Enemy = 9, Barrier = 10;   // Barrier: invisible outdoor walls (block bodies, not the camera)
+        public const int World = 0, Hero = 8, Enemy = 9, Barrier = 10, Ragdoll = 11;   // Barrier: invisible outdoor walls (block bodies, not the camera)
         public const int WorldMask = 1 << World;
         public const int SolidMask = (1 << World) | (1 << Barrier);   // what bodies, dashes and projectiles stop at
     }
