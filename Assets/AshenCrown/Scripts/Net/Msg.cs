@@ -42,11 +42,12 @@ namespace AshenCrown
         Equip,            // C->S take the offered gear in slot
         GearSet,          // S->C pid now wears gear
         Hazard,           // S->C area hazard kind, pos (siege strike, icicle, spikes)
+        Break,            // S->C breakable prop index, from (barrel, crate, urn)
     }
 
     public static class Proto
     {
-        public const int Version = 6;
+        public const int Version = 7;
     }
 
     public class Writer

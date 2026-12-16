@@ -920,6 +920,7 @@ namespace AshenCrown
                             if (to.magnitude > 0.6f && Vector3.Angle(dir, to) > arc * 0.5f) continue;
                             HitEnemy(e, ab.damage, p, false, 0);
                         }
+                        BreakProps(Breakables.HitCone(pos, dir, range, arc), pos);
                         break;
                     }
                 case Eff.Bolt:
@@ -936,6 +937,7 @@ namespace AshenCrown
                         foreach (var e in new List<Enemy>(g.enemies.Values))
                             if (e && e.Alive && DistToSegment(e.transform.position, pos, end) < ab.radius + e.def.radius)
                                 HitEnemy(e, ab.damage, p, false, ab.stun);
+                        BreakProps(Breakables.HitSegment(pos, end, ab.radius), pos);
                         break;
                     }
                 case Eff.Blink:
@@ -1093,9 +1095,22 @@ namespace AshenCrown
             foreach (var e in new List<Enemy>(g.enemies.Values))
                 if (e && e.Alive && Hero.Flat(e.transform.position - center).magnitude < radius + e.def.radius) HitEnemy(e, damage, owner, fire, stun);
             if (fire) IgniteOil(center, radius);
+            if (owner != null) BreakProps(Breakables.HitCircle(center, radius), center);
         }
 
-        static float DistToSegment(Vector3 p, Vector3 a, Vector3 b)
+        /// <summary>Shatter the props an attack broke, here and on every client.</summary>
+        void BreakProps(List<int> idx, Vector3 from)
+        {
+            if (idx.Count == 0) return;
+            foreach (int i in idx.ToArray())
+            {
+                Breakables.Break(i, from);
+                w.Reset(Msg.Break).U16(i).V2(from);
+                g.Broadcast(w, true);
+            }
+        }
+
+        public static float DistToSegment(Vector3 p, Vector3 a, Vector3 b)
         {
             p.y = a.y = b.y = 0;
             var ab = b - a;

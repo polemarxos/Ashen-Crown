@@ -133,7 +133,7 @@ namespace AshenCrown
             ClearWorld();
             castle = Castle.Generate(12345, 0, Area.Castle);
             view = CastleView.Build(castle);
-            Sky.Apply(castle.biome, view.transform);
+            Sky.Apply(castle.biome, view.transform, castle.floor);
             menuScene = view.transform;
             int combat = castle.rooms.FindIndex(r => r.type == RoomType.Combat && r.pillars.Count > 0);
             if (combat < 0) combat = castle.rooms.FindIndex(r => r.type == RoomType.Combat);
@@ -316,6 +316,7 @@ namespace AshenCrown
             foreach (var z in zones.Values) z.Destroy();
             zones.Clear();
             Decals.Clear();
+            Breakables.Clear();
             foreach (var p in players) if (p.hero) { Destroy(p.hero.gameObject); p.hero = null; }
             if (view) Destroy(view.gameObject);
             view = null;
@@ -341,7 +342,7 @@ namespace AshenCrown
             Camp.Save();
             castle = Castle.Generate(s, f, a);
             view = CastleView.Build(castle);
-            Sky.Apply(castle.biome, view.transform);
+            Sky.Apply(castle.biome, view.transform, castle.floor);
             roomState = new byte[castle.rooms.Count];
             sim = IsHost ? new Sim(this) : null;
             int i = 0;

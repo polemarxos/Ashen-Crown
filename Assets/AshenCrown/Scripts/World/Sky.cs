@@ -12,7 +12,7 @@ namespace AshenCrown
         public static Light sun;
         public static Biome current;
 
-        public static void Apply(Biome b, Transform parent)
+        public static void Apply(Biome b, Transform parent, int floor = 0)
         {
             current = b;
             // rain and marsh damp: wet armour (Character.shader), rain rings on water (Water.shader)
@@ -24,13 +24,15 @@ namespace AshenCrown
             RenderSettings.fogColor = b.fog;
             RenderSettings.fogDensity = b.fogDensity;
 
+            // the day wears on as the run goes deeper: later outdoor floors are lit by a lower, redder sun
+            float dusk = Mathf.Clamp01((floor - 1) / 4f) * (b.skyExposure > 0.5f ? 0.8f : 0.3f);
             if (b.outdoor)
             {
                 var sky = Resources.Load<Material>("Mats/Sky_" + b.sky);
                 if (sky)
                 {
                     sky = new Material(sky);
-                    sky.SetFloat("_Exposure", b.skyExposure);
+                    sky.SetFloat("_Exposure", b.skyExposure * Mathf.Lerp(1f, 0.6f, dusk));
                     sky.SetFloat("_Rotation", b.skyRotation);
                     RenderSettings.skybox = sky;
                     cam.clearFlags = CameraClearFlags.Skybox;
@@ -43,8 +45,9 @@ namespace AshenCrown
                 sun = new GameObject("Sun").AddComponent<Light>();
                 sun.transform.SetParent(parent, false);
                 sun.type = LightType.Directional;
-                sun.transform.rotation = Quaternion.Euler(b.sunEuler);
-                sun.color = b.sun; sun.intensity = b.sunIntensity;
+                var se = b.sunEuler; se.x = Mathf.Lerp(se.x, Mathf.Min(se.x, 11f), dusk);
+                sun.transform.rotation = Quaternion.Euler(se);
+                sun.color = Color.Lerp(b.sun, new Color(1f, 0.52f, 0.28f), dusk * 0.8f); sun.intensity = b.sunIntensity * Mathf.Lerp(1f, 0.75f, dusk);
                 sun.shadows = LightShadows.Soft; sun.shadowStrength = 0.85f; sun.shadowBias = 0.04f; sun.shadowNormalBias = 0.3f;
                 RenderSettings.sun = sun;
 
@@ -81,11 +84,77 @@ namespace AshenCrown
                 QualitySettings.shadowDistance = 40f * Quality.ShadowMul;
             }
 
+            if (b.outdoor) new GameObject("SkyMotion").AddComponent<SkyMotion>().transform.SetParent(parent, false);
+
             if (b.weather != Weather.None)
             {
                 var wgo = new GameObject("Weather");
                 wgo.transform.SetParent(parent, false);
                 wgo.AddComponent<WeatherFx>().Init(b.weather);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Outdoors: clouds drift (the sky slowly turns), the sun creeps across the sky so shadows move, and in
+    /// rain or over the marsh lightning flashes now and then, with thunder a moment later.
+    /// </summary>
+    public class SkyMotion : MonoBehaviour
+    {
+        float rot, nextBolt, flashT = -1, thunderAt = -1, baseAmb, baseExp;
+        Light bolt; Material sky; Vector3 sunE;
+        bool storm;
+
+        void Start()
+        {
+            var b = Sky.current;
+            sky = RenderSettings.skybox;
+            if (sky && sky.HasProperty("_Rotation")) { rot = sky.GetFloat("_Rotation"); baseExp = sky.GetFloat("_Exposure"); }
+            if (Sky.sun) sunE = Sky.sun.transform.eulerAngles;
+            baseAmb = RenderSettings.ambientIntensity;
+            storm = b != null && (b.weather == Weather.Rain || b.id == Area.Marsh);
+            nextBolt = Time.time + Random.Range(6f, 14f);
+            if (storm)
+            {
+                bolt = new GameObject("Lightning").AddComponent<Light>();
+                bolt.transform.SetParent(transform, false);
+                bolt.type = LightType.Directional;
+                bolt.color = new Color(0.75f, 0.82f, 1f);
+                bolt.shadows = LightShadows.None;
+                bolt.intensity = 0f; bolt.enabled = false;
+            }
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            if (sky && sky.HasProperty("_Rotation")) { rot = (rot + dt * 0.35f) % 360f; sky.SetFloat("_Rotation", rot); }
+            if (Sky.sun) { sunE.y += dt * 0.05f; Sky.sun.transform.rotation = Quaternion.Euler(sunE); }
+            if (!storm) return;
+            if (Time.time > nextBolt && flashT < 0)
+            {
+                flashT = 0;
+                nextBolt = Time.time + Random.Range(11f, 28f);
+                bolt.transform.rotation = Quaternion.Euler(Random.Range(50f, 75f), Random.Range(0, 360f), 0);
+                thunderAt = Time.time + Random.Range(0.5f, 2.2f);
+            }
+            if (flashT >= 0)
+            {
+                flashT += dt;
+                // two quick flickers, then a fading glow
+                float k = flashT < 0.08f ? 1f : flashT < 0.14f ? 0.2f : flashT < 0.24f ? 0.85f : Mathf.Clamp01(1f - (flashT - 0.24f) / 0.5f) * 0.5f;
+                bolt.enabled = k > 0.01f;
+                bolt.intensity = k * 1.6f;
+                RenderSettings.ambientIntensity = baseAmb * (1f + k * 1.2f);
+                if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * (1f + k * 3f));
+                if (flashT > 0.8f) { flashT = -1; bolt.enabled = false; RenderSettings.ambientIntensity = baseAmb; if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp); }
+            }
+            if (thunderAt > 0 && Time.time > thunderAt)
+            {
+                thunderAt = -1;
+                var cam = Game.I.cam.transform.position;
+                Sfx.Play("boom", cam + Random.onUnitSphere * 3f, 0.4f, 0f);
+                Game.I.cam.Shake(0.08f);
             }
         }
     }

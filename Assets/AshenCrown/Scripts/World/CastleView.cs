@@ -255,10 +255,16 @@ namespace AshenCrown
                 if (Near(r, p, 3f)) continue;
                 double roll = rng.NextDouble();
                 if (outdoor) { OutdoorClutter(root, p, rng); continue; }
-                if (biome.id == Area.Catacombs) { if (roll < 0.5) Sarcophagus(root, p, k.x > 0 ? 90 : -90); else Candles(root, p, 5); continue; }
-                if (biome.id == Area.Forge) { if (roll < 0.45) Anvil(root, p, rng); else { Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)); Art.Prop("wooden_crate_01", 0.62f, root, p + new Vector3(-k.x * 1.1f, 0, 0), rng.Next(360)); } continue; }
-                if (roll < 0.35) { Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)); Art.Prop("wine_barrel_01", 1.1f, root, p + new Vector3(-k.x * 1.0f, 0, 0.2f), rng.Next(360)); }
-                else if (roll < 0.6) { Art.Prop("wooden_crate_01", 0.62f, root, p, rng.Next(360)); Art.Prop("wooden_crate_01", 0.45f, root, p + Vector3.up * 0.62f, rng.Next(360)); }
+                if (biome.id == Area.Catacombs)
+                {
+                    if (roll < 0.4) Sarcophagus(root, p, k.x > 0 ? 90 : -90);
+                    else if (roll < 0.7) { Candles(root, p, 5); Urn(root, p + new Vector3(-k.x * 1.1f, 0, 0.3f), rng); }
+                    else { Urn(root, p, rng); Urn(root, p + new Vector3(-k.x * 0.8f, 0, 0.1f), rng); Urn(root, p + new Vector3(-k.x * 0.3f, 0, -k.z * 0.7f), rng); }
+                    continue;
+                }
+                if (biome.id == Area.Forge) { if (roll < 0.45) Anvil(root, p, rng); else { Barrel(root, p, rng); Crate(root, p + new Vector3(-k.x * 1.1f, 0, 0), 0.62f, rng); } continue; }
+                if (roll < 0.35) { Barrel(root, p, rng); Barrel(root, p + new Vector3(-k.x * 1.0f, 0, 0.2f), rng); }
+                else if (roll < 0.6) { Crate(root, p, 0.62f, rng); Crate(root, p + Vector3.up * 0.62f, 0.45f, rng); }
                 else if (roll < 0.8) Art.Prop("wooden_candlestick", 1.5f, root, p, 0);
                 else { var yaw = k.x > 0 ? -90f : 90f; Art.Prop("wooden_bookshelf_worn", 2.4f, root, p + new Vector3(k.x * 0.5f, 0, 0), yaw); }
             }
@@ -270,7 +276,7 @@ namespace AshenCrown
             {
                 case RoomType.Start:
                     if (outdoor) Campfire(root, c + new Vector3(0, 0, hd * 0.45f));
-                    else Art.Prop("gothic_statue", 3.2f, root, c + new Vector3(0, 0, hd - 2f), 180);
+                    else Breakables.Mark(Art.Prop("gothic_statue", 3.2f, root, c + new Vector3(0, 0, hd - 2f), 180), 0.6f, 4, StoneDust);
                     break;
                 case RoomType.Merchant: Merchant(r, root); break;
                 case RoomType.Altar: Altar(r, root); break;
@@ -390,6 +396,33 @@ namespace AshenCrown
             Prim(PrimitiveType.Sphere, t, new Vector3(0, 1.05f, -0.65f), new Vector3(0.32f, 0.2f, 0.3f), m);
             var col = t.gameObject.AddComponent<BoxCollider>(); col.center = new Vector3(0, 0.5f, 0); col.size = new Vector3(1.1f, 1f, 2.3f);
             Candles(root, p + t.right * 0.9f, 2);
+        }
+
+        // ---- breakable props (Breakables) ----
+        static readonly Color WoodDust = new Color(0.45f, 0.36f, 0.26f, 0.7f), ClayDust = new Color(0.55f, 0.45f, 0.36f, 0.7f), StoneDust = new Color(0.55f, 0.55f, 0.53f, 0.7f);
+        void Barrel(Transform root, Vector3 p, System.Random rng) => Breakables.Mark(Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)), 0.45f, 1, WoodDust);
+        void Crate(Transform root, Vector3 p, float size, System.Random rng) => Breakables.Mark(Art.Prop("wooden_crate_01", size, root, p, rng.Next(360)), size * 0.6f, 1, WoodDust);
+
+        /// <summary>Clay burial urn: a squat body and a neck.</summary>
+        void Urn(Transform root, Vector3 p, System.Random rng)
+        {
+            float s = 0.75f + (float)rng.NextDouble() * 0.4f;
+            var clay = Art.Color(new Color(0.42f, 0.3f, 0.22f) * (0.8f + (float)rng.NextDouble() * 0.3f), 0.18f, 0f);
+            var u = new GameObject("Urn").transform;
+            u.SetParent(root, false); u.position = p;
+            var body = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Destroy(body.GetComponent<Collider>());
+            body.transform.SetParent(u, false);
+            body.transform.localPosition = new Vector3(0, 0.33f * s, 0);
+            body.transform.localScale = new Vector3(0.5f, 0.62f, 0.5f) * s;
+            body.GetComponent<Renderer>().sharedMaterial = clay;
+            var neck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(neck.GetComponent<Collider>());
+            neck.transform.SetParent(u, false);
+            neck.transform.localPosition = new Vector3(0, 0.68f * s, 0);
+            neck.transform.localScale = new Vector3(0.24f, 0.07f, 0.24f) * s;
+            neck.GetComponent<Renderer>().sharedMaterial = clay;
+            Breakables.Mark(u.gameObject, 0.3f * s, 1, ClayDust);
         }
 
         void Candles(Transform root, Vector3 p, int n, float ring = 0.35f)

@@ -97,6 +97,23 @@ namespace AshenCrown
                 g.hud.bigMap = true; yield return new WaitForSeconds(0.3f); yield return Shot("map_big"); g.hud.bigMap = false;
                 g.hud.SetPhoto(true); yield return new WaitForSeconds(0.5f); yield return Shot("photo_mode"); g.hud.SetPhoto(false);
                 Log($"photo mode timescale back to {Time.timeScale}");
+                // floor marks and breakable props
+                var hp0 = g.me.hero.Pos;
+                Decals.Add(DecalKind.Blood, hp0 + new Vector3(1.5f, 0, 2f), 1.4f);
+                Decals.Add(DecalKind.Scorch, hp0 + new Vector3(-1.5f, 0, 2.5f), 2f);
+                Decals.Add(DecalKind.Crack, hp0 + new Vector3(0, 0, 3.5f), 2f);
+                yield return new WaitForSeconds(0.3f);
+                yield return Shot("decals");
+                int bi = Breakables.Nearest(hp0, out var bat);
+                Log($"breakables on floor: {Breakables.Count}, nearest {bi} at {Hero.Flat(bat - hp0).magnitude:0.0} m");
+                if (bi >= 0)
+                {
+                    g.cam.transform.position = bat + new Vector3(0, 2.5f, -4f); g.cam.transform.LookAt(bat);
+                    Breakables.Break(bi, bat + Vector3.back);
+                    yield return new WaitForSeconds(0.25f);
+                    yield return Shot("prop_break");
+                    Log($"souls after break {Camp.runSouls}");
+                }
             }
 
             yield return ClassLineup(g);

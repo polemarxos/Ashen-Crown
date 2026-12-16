@@ -294,6 +294,12 @@ namespace AshenCrown
                         }
                         break;
                     }
+                case Msg.Break:
+                    {
+                        int bi = r.U16(); var bf = r.V2();
+                        Breakables.Break(bi, bf);
+                        break;
+                    }
                 case Msg.Hazard:
                     {
                         var hk = (HazardKind)r.U8(); var hp = r.V2();

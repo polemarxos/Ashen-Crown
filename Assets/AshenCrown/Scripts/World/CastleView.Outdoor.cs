@@ -318,6 +318,7 @@ namespace AshenCrown
                 "shrub_01" => 1.4f, "rock_07" => 0.9f, "moss_01" => 0.5f, _ => 1f,
             };
             var go = Art.Prop(name, size, root, p, rng.Next(360));
+            if (name == "wine_barrel_01" || name == "wooden_crate_01") Breakables.Mark(go, size * 0.45f, 1, new Color(0.45f, 0.36f, 0.26f, 0.7f));
             if (name == "stone_fire_pit") { Fx.Flame(go.transform, new Vector3(0, 0.4f, 0), 0.9f); PointLight(go.transform, new Vector3(0, 1.2f, 0), new Color(1f, 0.5f, 0.2f), 9, 1.6f).gameObject.AddComponent<Flicker>(); }
         }
 
