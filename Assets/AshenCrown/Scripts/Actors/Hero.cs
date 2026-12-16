@@ -25,6 +25,9 @@ namespace AshenCrown
         float staminaWait, dashT, spinT, spinTick;
         int swing;
         public Vector3? autoMove;     // autotest pilot
+        public bool autoSprint, autoCharge;
+        public void TestSwing(int variant) => TryCast(0, variant);
+        public void TestRelease() { autoCharge = false; TryCast(0, 3); chargeFx = 0; holdT = 0; }
         public void AutoCast(int slot) { if (!down && rollT <= 0) { if (slot == 0 && Random.value < 0.12f) TryCast(0, 3); else TryCast(slot); } }
 
         /// <summary>Autotest: a dodge timed into a blow, which must count as a perfect dodge.</summary>
@@ -221,8 +224,10 @@ namespace AshenCrown
             Vector3 vel;
             var locked = g.cam.Locked;
             // sprint: out of casts and guard, while moving, costs stamina (not with a target locked)
-            sprinting = input && Controls.Sprint && move.sqrMagnitude > 0.2f && castLock <= 0 && guardT <= 0 && rollT <= 0 && locked == null && stamina > 1f;
+            if (autoCharge) { holdT += dt; if (holdT >= ChargeStart) Charging(dt); }
+            sprinting = (input && Controls.Sprint || autoSprint && autoMove.HasValue) && move.sqrMagnitude > 0.2f && castLock <= 0 && guardT <= 0 && rollT <= 0 && locked == null && stamina > 1f;
             if (sprinting) { stamina = Mathf.Max(0, stamina - 14f * dt); staminaWait = 0.5f; }
+            if (lungeT > 0) lungeT -= dt;
             if (dashT > 0) vel = curVel = dashDir * dashSpeed;
             else if (rollT > 0) vel = curVel = rollDir * (backstep ? 6.5f : 8.2f);
             else
@@ -257,12 +262,15 @@ namespace AshenCrown
                     Vfx.Impact(Pos + Vector3.up * 0.35f + Flat(prevVel).normalized * 0.4f, Vector3.up, ImpactKind.Dust, 6);
                 }
             }
+            // the step into a swing (not into an enemy already in your face)
+            if (lungeT > 0 && rollT <= 0 && dashT <= 0 && !EnemyRightAhead(lungeDir)) vel += lungeDir * 2.4f * Mathf.Clamp01(lungeT / 0.14f);
             if (cc.enabled)
             {
                 cc.Move((vel + Vector3.down * 4f) * dt);
                 if (transform.position.y < -2f || transform.position.y > 1f) { var p = transform.position; p.y = 0; Teleport(p); }
             }
             PushOutOfEnemies();
+            if (turnToT > 0) { turnToT -= dt; yaw = Mathf.MoveTowardsAngle(yaw, turnTo, 1500f * dt); }
             transform.rotation = Quaternion.Euler(0, yaw, 0);
 
             bool moving = vel.sqrMagnitude > 0.3f;
@@ -271,6 +279,17 @@ namespace AshenCrown
 
             // tired: heavy breathing now and then
             if (rig.fatigue > 0.7f && Time.time > breathAt) { breathAt = Time.time + 3.5f; Sfx.Play("breath", Pos, 0.22f); }
+        }
+
+        bool EnemyRightAhead(Vector3 dir)
+        {
+            foreach (var e in Game.I.enemies.Values)
+            {
+                if (!e || !e.Alive) continue;
+                var to = Flat(e.transform.position - Pos);
+                if (to.magnitude < 0.9f + e.def.radius && Vector3.Dot(to.normalized, dir) > 0.5f) return true;
+            }
+            return false;
         }
 
         void PushOutOfEnemies()
@@ -401,7 +420,7 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ swept melee: the blade's real path decides the hits
 
-        float sweepT, sweepEnd; AbilityDef sweepAb; Vector3 sweepDir;
+        float sweepT, sweepEnd, sweepFrom; AbilityDef sweepAb; Vector3 sweepDir;
         Vector3 prevHand, prevTip; bool sweepHas;
         readonly HashSet<int> sweptIds = new HashSet<int>();
 
@@ -409,6 +428,7 @@ namespace AshenCrown
         {
             sweepAb = ab; sweepDir = dir; sweepT = 0; sweepHas = false;
             sweepEnd = Mathf.Clamp(ab.lockTime + 0.1f, 0.3f, 0.65f);
+            sweepFrom = 0.05f;
             sweptIds.Clear();
         }
 
@@ -417,7 +437,7 @@ namespace AshenCrown
             if (sweepAb == null || !local) return;
             sweepT += Time.deltaTime;
             Vector3 hand = rig.HandPos, tip = rig.WeaponTip;
-            if (sweepT >= 0.05f)
+            if (sweepT >= sweepFrom)
             {
                 if (!sweepHas) { prevHand = hand; prevTip = tip; sweepHas = true; }
                 // the blade between the hand and the tip, swept from last frame to this one
@@ -475,31 +495,23 @@ namespace AshenCrown
             Vfx.Sparks(at, new Color(0.7f, 0.85f, 1f), 1.5f, 10, -0.2f);
         }
 
+        Vector3 animVel;
+
         void BaseAnim(bool moving, float speed)
         {
             if (down) return;
             if (!moving && poseLoop != null) { rig.moving = false; rig.Loop(poseLoop); return; }
             bool caster = def.id == HeroClass.Pyromancer;
-            rig.moving = moving;
-            // moving sideways or backwards relative to where we face (lock-on, casting while moving): strafe clips
+            // the real ground speed (smoothed), so the legs match what the body does, for local and remote heroes
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
             var mv = Flat(transform.position - lastAnimPos); lastAnimPos = transform.position;
+            if (mv.magnitude > 3f) mv = Vector3.zero;   // a teleport
+            animVel = Vector3.Lerp(animVel, mv / dt, 1f - Mathf.Exp(-dt * 14f));
             if (moving) Footsteps(mv.magnitude);
-            if (moving && mv.sqrMagnitude > 1e-6f)
-            {
-                var f = Flat(transform.forward);
-                float ang = Vector3.SignedAngle(f, mv.normalized, Vector3.up);
-                if (Mathf.Abs(ang) > 50f)
-                {
-                    string clip = Mathf.Abs(ang) > 135f ? "Walk_Bwd_Loop" : ang > 0 ? (Mathf.Abs(ang) < 80f ? "Walk_Fwd_R_Loop" : "Walk_R_Loop") : (Mathf.Abs(ang) < 80f ? "Walk_Fwd_L_Loop" : "Walk_L_Loop");
-                    if (Mathf.Abs(ang) > 135f && Mathf.Abs(ang) < 160f) clip = ang > 0 ? "Walk_Bwd_R_Loop" : "Walk_Bwd_L_Loop";
-                    if (!Art.HasClip(clip)) clip = "Walk_Bwd_Loop";
-                    rig.Loop(clip, Mathf.Clamp(speed / 2.4f, 0.7f, 1.9f));
-                    rig.SetGhost(vanishT > 0);
-                    return;
-                }
-            }
-            if (moving) rig.Loop(def.id == HeroClass.Knight && guardT > 0 ? "Sprint_Shield_Loop" : speed > 6.5f ? "Sprint_Loop" : "Jog_Fwd_Loop", Mathf.Clamp(speed / (speed > 6.5f ? 6.5f : 4.2f), 0.6f, 1.6f));
-            else rig.Loop(guardT > 0 && def.id == HeroClass.Knight ? "Idle_Shield_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop");
+            rig.moving = animVel.magnitude > 0.35f;
+            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Idle_Shield_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop";
+            var set = def.id == HeroClass.Knight && guardT > 0 ? CharacterRig.LocoSet.Shield : CharacterRig.LocoSet.Human;
+            rig.Locomote(set, animVel, idle);
             rig.SetGhost(vanishT > 0);
         }
 
@@ -541,10 +553,20 @@ namespace AshenCrown
             _ => null,
         };
 
+        float lungeT; Vector3 lungeDir; float sweepStartAt; float turnTo, turnToT;
+        static float comboFade(int variant) => variant == 0 ? 0.12f : 0.09f;
+
         void Charging(float dt)
         {
             // first frame of the charge: wind the swing back slowly
-            if (chargeFx <= 0) { rig.Play(VariantClip(3) ?? "Sword_Attack", 0.12f, 0.1f); Sfx.Play("swing", Pos, 0.25f); }
+            if (chargeFx <= 0)
+            {
+                // wind the heavy blow back and hold it at the top until the button is let go
+                var hc = VariantClip(3) ?? "Sword_Attack";
+                if (ClipInfo.Get(hc).contact > 0) rig.PlayStrike(hc, 0.55f, false, 1f, 0.14f, true);
+                else rig.Play(hc, 0.12f, 0.1f);
+                Sfx.Play("swing", Pos, 0.25f);
+            }
             chargeFx += dt;
             float k = Mathf.Clamp01((holdT - ChargeStart) / 0.6f);
             if (Mathf.Repeat(chargeFx, 0.12f) < dt) Vfx.Sparks(rig.WeaponTip, Color.Lerp(new Color(1f, 0.85f, 0.6f), def.color, 0.3f), 1f + k * 2f, 3 + Mathf.RoundToInt(k * 5), -0.2f);
@@ -588,7 +610,9 @@ namespace AshenCrown
             cd[slot] = ab.cooldown * mul * (variant == 2 ? 1.35f : variant == 3 ? 1.5f : 1f) * (tired ? 1.3f : 1f);
             cdMax[slot] = cd[slot];
             castLock = ab.lockTime * (variant == 2 || variant == 3 ? 1.4f : 1f) * (tired ? 1.4f : 1f);
-            yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+            // turn into the attack fast, but as a turn (the body visibly swings round), not a snap
+            turnTo = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; turnToT = 0.25f;
+            if (Mathf.Abs(Mathf.DeltaAngle(yaw, turnTo)) < 25f || ab.fx == Eff.Dash || ab.fx == Eff.Blink) { yaw = turnTo; turnToT = 0; }
             transform.rotation = Quaternion.Euler(0, yaw, 0);
 
             // owner-side movement and buffs
@@ -616,6 +640,7 @@ namespace AshenCrown
             if (swept) BeginSweep(ab, dir);
             g.SendCast(slot | (variant << 4) | (swept ? 128 : 0), pos, dir, aim, target);
             CastVisual(slot | (variant << 4), pos, dir, aim, target);
+            if (swept) { sweepFrom = Mathf.Max(0.02f, sweepStartAt); sweepEnd = sweepFrom + 0.3f; }
             if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)
         }
 
@@ -687,9 +712,28 @@ namespace AshenCrown
             if (slot == 0 && variant >= 2) BigSwingFx(pos, dir, ab, variant);
             if (clip == "Crouch_Idle_Loop") clip = "Interact";
             var cl = Art.Clip(clip);
-            // fit the swing into the attack time so a fast weapon swings fast
-            if (slot == 0 && cl) spd = Mathf.Clamp(cl.length * 0.55f / Mathf.Max(0.2f, ab.cooldown), 0.9f, 2.6f);
-            rig.Play(clip, spd, 0.06f, ab.fullBody);
+            bool melee = slot == 0 && ab.fx == Eff.Cone && cl;
+            if (melee)
+            {
+                // the blow lands when the blade is moving fastest in the clip; quick weapons get there sooner,
+                // heavy finishers take their time, and the follow-through runs on until the next swing blends in
+                var ci = ClipInfo.Get(clip);
+                float nat = ci.contact > 0 ? ci.contact : cl.length * 0.4f;
+                float hurry = variant >= 2 ? 1.0f : 1.25f;
+                float w = Mathf.Clamp(nat / hurry, 0.1f, Mathf.Max(0.16f, ab.cooldown * (variant >= 2 ? 0.75f : 0.55f)));
+                float rec = Mathf.Clamp((cl.length * 0.92f - nat) / Mathf.Max(0.2f, ab.cooldown * (variant == 2 ? 1.35f : 1f) - w + 0.25f), 0.85f, 2.2f);
+                float startAt;
+                if (local && variant == 3 && rig.StrikeHeld) { rig.ReleaseStrike(rec); startAt = 0.02f; }
+                else startAt = rig.PlayStrike(clip, w, ab.fullBody, rec, comboFade(variant));
+                if (local) sweepStartAt = startAt;
+                // a small step into the blow
+                if (local && variant != 3) { lungeT = 0.14f; lungeDir = dir; }
+            }
+            else
+            {
+                if (slot == 0 && cl) spd = Mathf.Clamp(cl.length * 0.55f / Mathf.Max(0.2f, ab.cooldown), 0.9f, 2.4f);
+                rig.Play(clip, spd, 0.1f, ab.fullBody);
+            }
             var col = def.color;
             switch (ab.fx)
             {
@@ -703,7 +747,7 @@ namespace AshenCrown
                     }
                     Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
                     Sfx.Play(def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing", pos, 0.7f);
-                    if (variant >= 2 || Random.value < 0.3f) Sfx.Play("grunt", pos, variant >= 2 ? 0.5f : 0.3f);
+                    if (variant >= 2) Sfx.Voice("grunt", pos, 0.45f, 0.7f, 0.8f, 2.5f);
                     break;
                 case Eff.Bolt:
                     foreach (var d in SplitDirs(dir))
@@ -869,7 +913,7 @@ namespace AshenCrown
             rig.Flash();
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
             if (guardT <= 0) Vfx.Impact(Pos + Vector3.up * 1.2f, Flat(Pos - from), ImpactKind.Blood, dmg);
-            Sfx.Play(guardT > 0 ? "hit_metal" : "pain", Pos, guardT > 0 ? 0.8f : 0.6f);
+            if (guardT > 0) Sfx.Play("hit_metal", Pos, 0.8f); else if (dmg >= 12) Sfx.Voice("pain", Pos, 0.55f, 0.5f, 0.8f, 2.5f);
             if (guardT <= 0) Sfx.Play(def.id == HeroClass.Knight || def.id == HeroClass.Warden ? "hit_metal" : "hit_flesh", Pos, 0.45f);
             if (guardT > 0)
             {

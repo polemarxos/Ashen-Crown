@@ -22,12 +22,16 @@ namespace AshenCrown
             public AnimationMixerPlayable mixer;
             public readonly Dictionary<string, int> inputs = new Dictionary<string, int>();
             public readonly List<float> weights = new List<float>();
+            public readonly List<float> targets = new List<float>();
+            public readonly List<string> clipOf = new List<string>();
+            public readonly List<bool> phased = new List<bool>();
             public readonly List<AnimationClipPlayable> players = new List<AnimationClipPlayable>();
+            public Mix twin;   // the upper-body copy of the action mixer: same clips, same times
         }
-        Mix baseMix, actMix;
-        string baseClip, oneShot;
-        float oneShotEnd, fade = 0.12f, actWeight;
-        bool oneShotFull, held, upperMaskOn;
+        Mix baseMix, actMix, actUp;
+        string baseClip, oneShot; int oneShotIdx = -1;
+        float oneShotEnd, fade = 0.12f, actWeight, exitFade = 0.2f, legs = 1f;
+        bool oneShotFull, held;
         AvatarMask upperMask, fullMask;
         Transform rootBone; Vector3 rootBind;
         public bool moving;          // set every frame by Hero / Enemy: attacks then play on the upper body only
@@ -119,13 +123,21 @@ namespace AshenCrown
             graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
             baseMix = new Mix { mixer = AnimationMixerPlayable.Create(graph, 0) };
             actMix = new Mix { mixer = AnimationMixerPlayable.Create(graph, 0) };
-            layers = AnimationLayerMixerPlayable.Create(graph, 2);
+            actUp = new Mix { mixer = AnimationMixerPlayable.Create(graph, 0) };
+            actMix.twin = actUp;
+            // three layers: locomotion / idle, actions on the whole body, the same actions on the upper body.
+            // While running, the legs fade from the action back to the run (the arms keep swinging), and
+            // back again when you stop — a blend, never a switch.
+            layers = AnimationLayerMixerPlayable.Create(graph, 3);
             graph.Connect(baseMix.mixer, 0, layers, 0);
             graph.Connect(actMix.mixer, 0, layers, 1);
+            graph.Connect(actUp.mixer, 0, layers, 2);
             layers.SetInputWeight(0, 1f);
             layers.SetInputWeight(1, 0f);
+            layers.SetInputWeight(2, 0f);
             BuildMasks();
             layers.SetLayerMaskFromAvatarMask(1, fullMask);
+            layers.SetLayerMaskFromAvatarMask(2, upperMask);
             var output = AnimationPlayableOutput.Create(graph, "anim", animator);
             output.SetSourcePlayable(layers);
             graph.Play();
@@ -494,7 +506,7 @@ namespace AshenCrown
             lastYaw = y;
             yawRate = Mathf.Lerp(yawRate, rate, 0.3f);
             if (moving) { turning = 0; return; }
-            if (Mathf.Abs(yawRate) > 70f) { turning = yawRate > 0 ? 1 : -1; calmT = 0.18f; }
+            if (Mathf.Abs(yawRate) > 70f) { turning = yawRate > 0 ? 1 : -1; calmT = 0.3f; }
             else if (turning != 0) { calmT -= dt; if (calmT <= 0) turning = 0; }
         }
 
@@ -590,22 +602,39 @@ namespace AshenCrown
             }
         }
 
-        int Input(Mix mx, string clip)
+        int Input(Mix mx, string key)
         {
-            if (mx.inputs.TryGetValue(clip, out int i)) return i;
+            if (mx.inputs.TryGetValue(key, out int i)) return i;
+            string clip = key.EndsWith("~1") ? key.Substring(0, key.Length - 2) : key;
             var c = Art.Clip(clip);
             if (c == null) { if (clip != "Idle_Loop") return Input(mx, "Idle_Loop"); return -1; }
+            i = mx.mixer.GetInputCount();
+            Add(mx, c, i, clip);
+            if (mx.twin != null) Add(mx.twin, c, i, clip);
+            mx.inputs[key] = i;
+            return i;
+        }
+
+        void Add(Mix mx, AnimationClip c, int i, string clip)
+        {
             var p = AnimationClipPlayable.Create(graph, c);
             p.SetApplyFootIK(false);
-            i = mx.mixer.GetInputCount();
             mx.mixer.SetInputCount(i + 1);
             graph.Connect(p, 0, mx.mixer, i);
             mx.mixer.SetInputWeight(i, 0);
-            mx.inputs[clip] = i;
-            mx.weights.Add(0);
+            mx.weights.Add(0); mx.targets.Add(0); mx.clipOf.Add(clip); mx.phased.Add(false);
             mx.players.Add(p);
-            return i;
         }
+
+        void ActTime(int i, double t) { actMix.players[i].SetTime(t); actMix.players[i].SetTime(t); actUp.players[i].SetTime(t); actUp.players[i].SetTime(t); }
+        void ActSpeed(int i, float sp) { actMix.players[i].SetSpeed(sp); actUp.players[i].SetSpeed(sp); }
+
+        // ------------------------------------------------------------ base layer: idles and locomotion
+
+        float baseFade = 0.22f;      // locomotion and idle changes blend over this long
+        float phase;                 // shared gait phase: every walk / run in the blend steps with the same foot
+        float phaseRate;
+        float speedScale = 1f;
 
         /// <summary>Set the looping base animation (idle, run...).</summary>
         public void Loop(string clip, float speed = 1f)
@@ -614,15 +643,145 @@ namespace AshenCrown
             if (!moving && turning != 0 && (clip.Contains("Idle") || clip == "Sword_Idle") && !dead)
             {
                 clip = turning > 0 ? "Walk_R_Loop" : "Walk_L_Loop";
-                speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.4f);
+                speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
             }
             int i = Input(baseMix, clip);
             if (i < 0) return;
+            locoActive = false;
             baseMix.players[i].SetSpeed(speed);
+            if (baseMix.phased[i]) { baseMix.phased[i] = false; }
+            for (int k = 0; k < baseMix.targets.Count; k++) baseMix.targets[k] = k == i ? 1f : 0f;
             if (baseClip == clip) return;
             if (!clip.Contains("Loop") && clip != "Sword_Idle") baseMix.players[i].SetTime(0);
             baseClip = clip;
         }
+        bool locoActive;
+
+        /// <summary>
+        /// Clips for each of eight directions of travel (0 forward, then clockwise: forward-right, right,
+        /// back-right, back, back-left, left, forward-left), each a list from slowest to fastest gait.
+        /// </summary>
+        public class LocoSet
+        {
+            public string[][] dirs = new string[8][];
+            public LocoSet(string[] fwd, string[] fr, string[] r, string[] br, string[] b, string[] bl, string[] l, string[] fl)
+            { dirs[0] = fwd; dirs[1] = fr; dirs[2] = r; dirs[3] = br; dirs[4] = b; dirs[5] = bl; dirs[6] = l; dirs[7] = fl; }
+
+            static string[] A(params string[] s) => s;
+            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Walker = new LocoSet(A("Walk_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Crouch = new LocoSet(A("Crouch_Fwd_Loop", "Jog_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Zombie = new LocoSet(A("Zombie_Walk_Fwd_Loop", "Zombie_Run_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop", "Zombie_Run_Fwd_R_Loop"), A("Zombie_Walk_R_Loop", "Zombie_Run_R_Loop"), A("Zombie_Walk_Bwd_R_Loop", "Zombie_Run_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop", "Zombie_Run_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop", "Zombie_Run_Bwd_L_Loop"), A("Zombie_Walk_L_Loop", "Zombie_Run_L_Loop"), A("Zombie_Walk_Fwd_L_Loop", "Zombie_Run_Fwd_L_Loop"));
+            public static readonly LocoSet ZombieWalk = new LocoSet(A("Zombie_Walk_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop"), A("Zombie_Walk_R_Loop"), A("Zombie_Walk_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop"), A("Zombie_Walk_L_Loop"), A("Zombie_Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+        }
+
+        readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
+
+        /// <summary>
+        /// Walk, jog, run and strafe from the real velocity: the clips for the direction of travel are blended
+        /// by angle, the gaits by speed, each played at the speed its feet actually travel (no sliding), all on
+        /// one shared step so the feet never cross mid-blend. Below a slow walk it settles into the idle.
+        /// </summary>
+        public void Locomote(LocoSet set, Vector3 worldVel, string idle, float idleSpeed = 1f)
+        {
+            var v = Vector3.ProjectOnPlane(worldVel, Vector3.up);
+            float s = v.magnitude;
+            float scale = Mathf.Max(0.3f, transform.lossyScale.y);
+            if (s < 0.05f) { Loop(idle, idleSpeed); return; }
+            var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            float ang = Vector3.SignedAngle(f, v / s, Vector3.up);       // 0 forward, + right
+            float sector = Mathf.Repeat(ang, 360f) / 45f;
+            int d0 = Mathf.FloorToInt(sector) % 8, d1 = (d0 + 1) % 8;
+            float t = sector - Mathf.Floor(sector);
+            // fast travel faces where it goes, so diagonals and side steps only matter at walking pace
+            locoW.Clear();
+            float slowest = ClipInfo.Get(set.dirs[0][0]).speed * scale;
+            float move = Mathf.Clamp01((s - 0.05f) / Mathf.Max(0.2f, slowest * 0.45f));
+            Dir(set, d0, (1 - t) * move, s, scale);
+            Dir(set, d1, t * move, s, scale);
+            int idleI = Input(baseMix, idle);
+            for (int k = 0; k < baseMix.targets.Count; k++) baseMix.targets[k] = 0f;
+            if (idleI >= 0) { baseMix.targets[idleI] = 1f - move; baseMix.players[idleI].SetSpeed(idleSpeed); }
+            float rate = 0, wsum = 0;
+            foreach (var kv in locoW)
+            {
+                int i = kv.Key; float w = kv.Value;
+                baseMix.targets[i] += w;
+                var info = ClipInfo.Get(baseMix.clipOf[i]);
+                float r = info.speed > 0.1f ? Mathf.Clamp(s / (info.speed * scale), 0.55f, 1.9f) : 1f;
+                baseMix.phased[i] = true;
+                rate += w * r / info.length; wsum += w;
+            }
+            if (wsum > 0) phaseRate = rate / wsum;
+            if (!locoActive && baseMix.weights.Count > 0)
+            {
+                // starting from a stand: begin with the step that leads
+                bool anyLoco = false;
+                for (int k = 0; k < baseMix.weights.Count; k++) if (baseMix.phased[k] && baseMix.weights[k] > 0.05f) anyLoco = true;
+                if (!anyLoco) phase = 0.75f;
+            }
+            locoActive = true;
+            baseClip = null;
+        }
+
+        void Dir(LocoSet set, int d, float w, float s, float scale)
+        {
+            if (w <= 0.001f) return;
+            var gaits = set.dirs[d];
+            // non-forward directions with a single walk: fall back toward forward travel at speed (the body turns)
+            if (gaits == null || gaits.Length == 0) gaits = set.dirs[0];
+            if (gaits.Length == 1) { Put(gaits[0], w); return; }
+            for (int g = 0; g < gaits.Length; g++)
+            {
+                float sp = ClipInfo.Get(gaits[g]).speed * scale;
+                float spNext = g + 1 < gaits.Length ? ClipInfo.Get(gaits[g + 1]).speed * scale : float.MaxValue;
+                if (g == 0 && s <= sp) { Put(gaits[0], w); return; }
+                if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k)); Put(gaits[g + 1], w * k); return; }
+            }
+            Put(gaits[gaits.Length - 1], w);
+        }
+
+        void Put(string clip, float w)
+        {
+            if (w <= 0.001f || !Art.HasClip(clip)) return;
+            int i = Input(baseMix, clip);
+            if (i < 0) return;
+            locoW.TryGetValue(i, out var old);
+            locoW[i] = old + w;
+        }
+
+        /// <summary>Step the shared gait phase and put every walk/run clip on it (left foot forward at phase 0).</summary>
+        void Gait(float dt)
+        {
+            bool any = false;
+            for (int i = 0; i < baseMix.players.Count; i++)
+            {
+                if (!baseMix.phased[i]) continue;
+                if (baseMix.weights[i] < 0.001f && baseMix.targets[i] <= 0f) { baseMix.phased[i] = false; baseMix.players[i].SetSpeed(1); continue; }
+                any = true;
+            }
+            if (!any) return;
+            phase = Mathf.Repeat(phase + phaseRate * dt, 1f);
+            for (int i = 0; i < baseMix.players.Count; i++)
+            {
+                if (!baseMix.phased[i]) continue;
+                var info = ClipInfo.Get(baseMix.clipOf[i]);
+                var p = baseMix.players[i];
+                p.SetSpeed(0);
+                double t = Mathf.Repeat(phase + info.footPhase, 1f) * info.length;
+                p.SetTime(t); p.SetTime(t);
+            }
+        }
+
+        // ------------------------------------------------------------ action layer
+
+        // a timed action: the wind-up is stretched or held so the strike lands at a chosen moment
+        bool timed; float tStart, tW, tContact, tStrike, tStrikeReal, tRec, tLen;
+        bool strikeHold, released; float relFrom, relT, relDur, lastCt;
+        public bool StrikeHeld => timed && strikeHold && !released && oneShot != null;
 
         /// <summary>
         /// Play an action once, then fade back. While the character moves, actions play on the upper body only
@@ -630,22 +789,71 @@ namespace AshenCrown
         /// </summary>
         public void Play(string clip, float speed = 1f, float fadeTime = 0.08f, bool fullBody = false)
         {
-            int i = Input(actMix, clip);
+            int i = Start(clip, fadeTime, fullBody);
             if (i < 0) return;
-            var p = actMix.players[i];
-            p.SetTime(0); p.SetTime(0);
-            p.SetSpeed(speed);
-            // snap: a new action replaces the old one at once
-            for (int k = 0; k < actMix.weights.Count; k++) actMix.weights[k] = k == i ? Mathf.Max(actMix.weights[k], 0.6f) : 0f;
-            oneShot = clip;
-            oneShotFull = fullBody;
-            held = false;
-            fade = fadeTime;
-            var c = p.GetAnimationClip();
-            oneShotEnd = Time.time + (c.length / Mathf.Max(0.05f, speed)) * 0.92f;
+            ActSpeed(i, speed);
+            timed = false; strikeHold = false;
+            var c = actMix.players[i].GetAnimationClip();
+            oneShotEnd = Time.time + (c.length / Mathf.Max(0.05f, speed)) * 0.9f;
             lastSpeed = speed;
         }
         float lastSpeed = 1f;
+
+        /// <summary>
+        /// A strike timed to land `contactIn` seconds from now: the wind-up is held or hurried to fit, the blow
+        /// itself plays at its own pace, and the follow-through runs at `recovery` speed. Returns the seconds
+        /// from now when the blade starts its fast part (for hit tracing).
+        /// </summary>
+        public float PlayStrike(string clip, float contactIn, bool fullBody = false, float recovery = 1f, float fadeTime = 0.1f, bool hold = false)
+        {
+            strikeHold = hold; released = false;
+            var info = ClipInfo.Get(clip);
+            if (info.contact <= 0f) { Play(clip, Mathf.Clamp(info.length * 0.42f / Mathf.Max(0.1f, contactIn), 0.4f, 2.4f), fadeTime, fullBody); return contactIn * 0.6f; }
+            int i = Start(clip, fadeTime, fullBody);
+            if (i < 0) return 0f;
+            ActSpeed(i, 0);
+            timed = true; tStart = Time.time; tW = Mathf.Max(0.06f, contactIn);
+            tContact = info.contact; tLen = info.length; tRec = Mathf.Clamp(recovery, 0.5f, 2.5f);
+            tStrike = Mathf.Min(info.contact * 0.45f, 0.18f);              // the fast part of the swing, in clip time
+            tStrikeReal = Mathf.Min(tStrike / 1.05f, tW * 0.6f);            // played near its own speed
+            oneShotEnd = hold ? float.MaxValue : tStart + tW + (tLen * 0.92f - tContact) / tRec;
+            lastSpeed = tRec;
+            return Mathf.Max(0f, tW - tStrikeReal - 0.03f);
+        }
+
+        /// <summary>Let a held wind-up (charged heavy) go: the blow runs on from where the weapon is now.</summary>
+        public float ReleaseStrike(float recovery = 1f)
+        {
+            if (!StrikeHeld) return 0f;
+            released = true; relT = Time.time - tStart; relFrom = lastCt;
+            relDur = Mathf.Clamp((tContact - lastCt) / 1.1f, 0.06f, 0.22f);
+            tRec = Mathf.Clamp(recovery, 0.5f, 2.5f);
+            oneShotEnd = Time.time + relDur + (tLen * 0.92f - tContact) / tRec;
+            return relDur;
+        }
+
+        int Start(string clip, float fadeTime, bool fullBody)
+        {
+            // replaying the clip that is still fading out: use its second copy so the old swing can blend away
+            string key = clip;
+            if (actMix.inputs.TryGetValue(clip, out int a) && actMix.weights[a] > 0.02f)
+            {
+                key = clip + "~1";
+                if (actMix.inputs.TryGetValue(key, out int b) && actMix.weights[b] > actMix.weights[a]) key = clip;   // both busy: take over the fainter
+            }
+            int i = Input(actMix, key);
+            if (i < 0) return -1;
+            ActTime(i, 0);
+            // crossfade: the old action keeps its pose and fades out while the new one fades in
+            for (int k = 0; k < actMix.targets.Count; k++) actMix.targets[k] = k == i ? 1f : 0f;
+            if (actWeight < 0.05f) for (int k = 0; k < actMix.weights.Count; k++) actMix.weights[k] = k == i ? 1f : 0f;   // from nothing: no old pose to blend from
+            oneShot = clip; oneShotIdx = i;
+            oneShotFull = fullBody;
+            held = false;
+            fade = Mathf.Max(0.04f, fadeTime);
+            exitFade = Mathf.Clamp(fadeTime * 2.5f, 0.15f, 0.3f);
+            return i;
+        }
 
         /// <summary>Hold an action pose (down / dead) until Clear.</summary>
         public void Hold(string clip)
@@ -655,7 +863,7 @@ namespace AshenCrown
             oneShotEnd = float.MaxValue;
         }
 
-        public void Clear() { oneShot = null; held = false; }
+        public void Clear() { oneShot = null; oneShotIdx = -1; held = false; timed = false; strikeHold = false; }
 
         public bool Busy => oneShot != null;
 
@@ -663,48 +871,96 @@ namespace AshenCrown
 
         void Update()
         {
+            float dt = Time.deltaTime;
             if (oneShot != null && !held && Time.time > oneShotEnd)
             {
                 // chain the recovery clip of heavy swings when standing still
                 string rec = oneShot + "_Rec";
-                if (!moving && Art.HasClip(rec) && !oneShot.EndsWith("_Rec")) Play(rec, lastSpeed * 1.2f, 0.06f);
-                else oneShot = null;
+                if (!moving && Art.HasClip(rec) && !oneShot.EndsWith("_Rec")) { Play(rec, lastSpeed * 1.1f, 0.12f); exitFade = 0.25f; }
+                else { oneShot = null; timed = false; }
             }
-            if (oneShot != null && held)
+            if (oneShot != null && timed && oneShotIdx >= 0)
             {
-                int hi = actMix.inputs[oneShot];
-                var c = actMix.players[hi].GetAnimationClip();
-                if (actMix.players[hi].GetTime() >= c.length * 0.98f) actMix.players[hi].SetSpeed(0);
+                float e = Time.time - tStart, ct;
+                float holdEnd = tW - tStrikeReal;
+                if (released)
+                {
+                    float r = e - relT;
+                    ct = r < relDur ? Mathf.Lerp(relFrom, tContact, r / relDur) : tContact + (r - relDur) * tRec;
+                }
+                else if (e < holdEnd)
+                {
+                    // lift quickly, then slow into the top of the wind-up: a held, readable threat
+                    float u = Mathf.Clamp01(e / Mathf.Max(0.01f, holdEnd));
+                    ct = (tContact - tStrike) * (1f - Mathf.Pow(1f - u, 2.2f));
+                }
+                else if (strikeHold) ct = tContact - tStrike;
+                else if (e < tW) ct = tContact - tStrike + tStrike * (e - holdEnd) / Mathf.Max(0.01f, tStrikeReal);
+                else ct = tContact + (e - tW) * tRec;
+                lastCt = ct;
+                ActTime(oneShotIdx, Mathf.Min(ct, tLen * 0.999f));
             }
-            float rate = Time.deltaTime / Mathf.Max(0.01f, fade);
-            Blend(baseMix, baseClip, rate);
-            Blend(actMix, oneShot, rate * 1.5f);
+            if (oneShot != null && held && oneShotIdx >= 0)
+            {
+                var c = actMix.players[oneShotIdx].GetAnimationClip();
+                if (actMix.players[oneShotIdx].GetTime() >= c.length * 0.98f) ActSpeed(oneShotIdx, 0);
+            }
+            if (oneShot == null) for (int k = 0; k < actMix.targets.Count; k++) actMix.targets[k] = 0f;
+            Blend(baseMix, dt / Mathf.Max(0.01f, baseFade));
+            Gait(dt);
+            float rate = dt / Mathf.Max(0.01f, oneShot != null ? fade : exitFade);
+            Blend(actMix, rate);
+            for (int k = 0; k < actUp.weights.Count; k++) actUp.mixer.SetInputWeight(k, actMix.mixer.GetInputWeight(k));
             actWeight = Mathf.MoveTowards(actWeight, oneShot != null ? 1f : 0f, rate);
-            layers.SetInputWeight(1, actWeight);
-            bool wantUpper = moving && !oneShotFull && !held;
-            if (wantUpper != upperMaskOn) { upperMaskOn = wantUpper; layers.SetLayerMaskFromAvatarMask(1, wantUpper ? upperMask : fullMask); }
+            // legs follow the action when standing (or for rolls, hits, dashes), the run when moving
+            float legsWant = moving && !oneShotFull && !held ? 0f : 1f;
+            legs = Mathf.MoveTowards(legs, legsWant, dt / 0.18f);
+            float aw = actWeight * actWeight * (3f - 2f * actWeight);   // ease in and out
+            layers.SetInputWeight(1, aw * legs);
+            layers.SetInputWeight(2, aw);
 
             if (flashT > 0)
             {
-                flashT -= Time.deltaTime;
+                flashT -= dt;
                 Tint(flashT > 0 ? new Color(1f, 0.45f, 0.38f) : (Color?)null, 0.3f);
             }
         }
 
-        void Blend(Mix mx, string active, float rate)
+        void Blend(Mix mx, float rate)
         {
             float total = 0;
-            foreach (var kv in mx.inputs)
+            for (int k = 0; k < mx.weights.Count; k++)
             {
-                float target = kv.Key == active ? 1 : 0;
-                mx.weights[kv.Value] = Mathf.MoveTowards(mx.weights[kv.Value], target, rate);
-                total += mx.weights[kv.Value];
+                mx.weights[k] = Mathf.MoveTowards(mx.weights[k], mx.targets[k], rate);
+                total += mx.weights[k];
             }
-            foreach (var kv in mx.inputs) mx.mixer.SetInputWeight(kv.Value, total > 0 ? mx.weights[kv.Value] / total : 0);
+            for (int k = 0; k < mx.weights.Count; k++) mx.mixer.SetInputWeight(k, total > 0 ? mx.weights[k] / total : 0);
+        }
+
+        float visYaw, visYawVel; bool visInit;
+        /// <summary>
+        /// The body turns toward where the character faces over a few frames instead of snapping: attacks
+        /// that aim somewhere new, enemies turning to a target and network corrections all read as a turn.
+        /// </summary>
+        void SmoothFacing()
+        {
+            var parent = transform.parent;
+            if (!parent || ragdolled) return;
+            float py = parent.eulerAngles.y;
+            float dt = Time.deltaTime;
+            if (!visInit || dt <= 0) { visYaw = py; visInit = true; }
+            else
+            {
+                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, 0.065f, 1800f, dt);
+                float d = Mathf.DeltaAngle(visYaw, py);
+                if (Mathf.Abs(d) > 110f) visYaw = py - Mathf.Sign(d) * 110f;
+            }
+            transform.rotation = Quaternion.Euler(0, visYaw, 0);
         }
 
         void LateUpdate()
         {
+            SmoothFacing();
             // keep dashes and lunges in place: the game moves the character, not the clip
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
             if (ragdolled) return;

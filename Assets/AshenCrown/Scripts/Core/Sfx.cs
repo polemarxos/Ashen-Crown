@@ -115,6 +115,24 @@ namespace AshenCrown
             src.Play();
         }
 
+        static float voiceAt;
+        static readonly Dictionary<string, float> voiceNext = new Dictionary<string, float>();
+        /// <summary>
+        /// Shouts, growls, grunts, pain and death cries. A fight with eight enemies would otherwise be a wall of
+        /// screaming: one voice at a time across the whole fight, each kind rests a while, and they sit quieter
+        /// in the mix than weapons and footsteps.
+        /// </summary>
+        public static bool Voice(string name, Vector3 pos, float vol, float chance = 1f, float gap = 1.1f, float rest = 3f)
+        {
+            float now = Time.unscaledTime;
+            if (Random.value > chance || now < voiceAt) return false;
+            if (voiceNext.TryGetValue(name, out var t) && now < t) return false;
+            voiceAt = now + gap;
+            voiceNext[name] = now + rest;
+            Play(name, pos, vol * 0.7f);
+            return true;
+        }
+
         public static void Ui(string name) => Play(name, Vector3.zero, 0.6f, 0f);
 
         public static bool Has(string name) => Variants(name).Length > 0 && Resources.Load<AudioClip>("Audio/" + name + "_1") != null;

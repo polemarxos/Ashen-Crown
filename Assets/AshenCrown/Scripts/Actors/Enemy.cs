@@ -175,49 +175,44 @@ namespace AshenCrown
                 rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
                 rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
                 rig.SetWound(Mathf.Clamp01((rig.hurt - 0.1f) * 1.3f));
-                if (def.undead && state == 1 && Random.value < 0.03f) Sfx.Play("growl", transform.position, 0.3f);
+                if (def.undead && state == 1) Sfx.Voice("growl", transform.position, 0.3f, 0.02f, 1.5f, 6f);
                 bool wet = WorldLife.shallows.Count > 0 && WorldLife.InShallows(transform.position);
                 if (wet != legsWet) { legsWet = wet; rig.SetLegWet(wet ? 1f : 0.5f); }
             }
-            float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
+            // ground speed, smoothed: the host moves enemies in steps and clients see snapshots, so the raw
+            // per-frame speed flickers — that used to flip the legs between idle and walk every few frames
+            float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+            var step = Hero.Flat(transform.position - lastPos);
             lastPos = transform.position;
-            rig.moving = state == 1 && speed > 0.2f;
-            if (state == 7) { rig.Loop(def.boss ? "Sprint_Shield_Loop" : "Sprint_Loop", 1.3f); return; }
-            if (state == 1 && speed > 0.2f)
+            if (step.magnitude > 3f) step = Vector3.zero;
+            animVel = Vector3.Lerp(animVel, step / dt, 1f - Mathf.Exp(-dt * 10f));
+            float speed = animVel.magnitude;
+            bool walking = state == 1 || state == 7;
+            if (rig.moving) rig.moving = walking && speed > 0.15f; else rig.moving = walking && speed > 0.35f;
+            if (state == 4) { rig.Loop(def.undead ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop"); return; }
+            string idle = def.idle ?? (def.undead ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle");
+            rig.Locomote(walking ? Gaits() : CharacterRig.LocoSet.Walker, walking ? animVel : Vector3.zero, idle);
+        }
+
+        Vector3 animVel;
+        CharacterRig.LocoSet gaits;
+
+        /// <summary>The walks and runs that suit this kind (zombies shamble, the king strides, scouts sprint).</summary>
+        CharacterRig.LocoSet Gaits()
+        {
+            if (gaits != null) return gaits;
+            string m = def.move ?? "";
+            gaits = def.id switch
             {
-                // moving sideways or backwards while facing the hero (circling): side-step clips
-                var mv = Hero.Flat(transform.position - lastStrafePos);
-                lastStrafePos = transform.position;
-                if (mv.sqrMagnitude > 1e-6f && !def.boss)
-                {
-                    float ang = Vector3.SignedAngle(Hero.Flat(transform.forward), mv.normalized, Vector3.up);
-                    if (Mathf.Abs(ang) > 55f)
-                    {
-                        bool zombie = (def.move ?? "").StartsWith("Zombie") || def.id == EnemyType.Ghoul || def.id == EnemyType.Hollow;
-                        string pre = zombie ? "Zombie_Walk_" : "Walk_";
-                        string clip = Mathf.Abs(ang) > 135f ? pre + "Bwd_Loop" : ang > 0 ? pre + "R_Loop" : pre + "L_Loop";
-                        if (Art.HasClip(clip)) { rig.Loop(clip, Mathf.Clamp(speed / 1.5f, 0.6f, 2f)); return; }
-                    }
-                }
-                switch (def.id)
-                {
-                    case EnemyType.Ghoul: rig.Loop("Zombie_Run_Fwd_Loop", Mathf.Clamp(speed / 3.6f, 0.6f, 2f)); break;
-                    case EnemyType.Hollow: rig.Loop("Zombie_Walk_Fwd_Loop", Mathf.Clamp(speed / 1.6f, 0.6f, 2.2f)); break;
-                    case EnemyType.Cultist: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / 1.4f, 0.5f, 2f)); break;
-                    case EnemyType.Brute: rig.Loop("Walk_Fwd_Loop", Mathf.Clamp(speed / (1.4f * def.scale), 0.5f, 2f)); break;
-                    case EnemyType.AshenKing: rig.Loop(speed > 5 ? "Sprint_Shield_Loop" : "Walk_Formal_Loop", Mathf.Clamp(speed / (1.5f * def.scale), 0.5f, 2f)); break;
-                    default:
-                        {
-                            // each clip's natural pace: zombie walks are slow, sprints fast
-                            string m = def.move ?? (def.boss ? "Walk_Formal_Loop" : "Walk_Fwd_Loop");
-                            float pace = m.StartsWith("Zombie_Walk") ? 1.6f : m.StartsWith("Sprint") ? 5.5f : m.StartsWith("Jog") ? 3.4f : m.StartsWith("Crouch") ? 1.5f : 1.45f;
-                            rig.Loop(m, Mathf.Clamp(speed / (pace * Mathf.Max(1f, def.scale * 0.8f)), 0.5f, 2.2f));
-                            break;
-                        }
-                }
-            }
-            else if (state == 4) rig.Loop(def.undead ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop");
-            else rig.Loop(def.idle ?? (def.undead ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle"));
+                EnemyType.Ghoul => CharacterRig.LocoSet.Zombie,
+                EnemyType.Hollow => CharacterRig.LocoSet.ZombieWalk,
+                EnemyType.AshenKing => CharacterRig.LocoSet.Formal,
+                EnemyType.Brute => CharacterRig.LocoSet.Walker,
+                _ => m.StartsWith("Zombie_Run") ? CharacterRig.LocoSet.Zombie : m.StartsWith("Zombie") ? CharacterRig.LocoSet.ZombieWalk
+                   : m.StartsWith("Crouch") ? CharacterRig.LocoSet.Crouch : m.StartsWith("Sprint") ? CharacterRig.LocoSet.Sprinter
+                   : m.StartsWith("Walk_Formal") ? CharacterRig.LocoSet.Formal : def.boss ? CharacterRig.LocoSet.Formal : CharacterRig.LocoSet.Human,
+            };
+            return gaits;
         }
 
         // ------------------------------------------------------------ client snapshots
@@ -257,7 +252,8 @@ namespace AshenCrown
         /// <summary>Readable wind-up: a glint on the weapon as the swing starts, a red flash just before it lands.</summary>
         void WindupCues(float windup)
         {
-            if (Random.value < 0.45f) Sfx.Play(def.undead ? "growl" : def.id == EnemyType.Golem ? "hit_wood" : "enemy_shout", transform.position, 0.4f);
+            if (def.id == EnemyType.Golem) { if (Random.value < 0.3f) Sfx.Play("hit_wood", transform.position, 0.35f); }
+            else Sfx.Voice(def.undead ? "growl" : "enemy_shout", transform.position, 0.4f, def.boss ? 0.6f : 0.14f, 1.2f, def.undead ? 4f : 5f);
             var tip = rig.WeaponTip;
             Vfx.Sparks(tip, new Color(1f, 0.9f, 0.7f), 1.2f, 6, 0f);
             Fx.Light(tip, new Color(1f, 0.85f, 0.6f), 2.5f, 2.5f, 0.15f);
@@ -281,9 +277,8 @@ namespace AshenCrown
                             _ => "Sword_Attack",
                         };
                         if (!Art.HasClip(clip)) clip = "Sword_Attack";
-                        var c = Art.Clip(clip);
-                        float hitAt = (c ? c.length : 1f) * 0.42f;
-                        rig.Play(clip, Mathf.Clamp(hitAt / Mathf.Max(0.1f, windup), 0.3f, 2.5f), 0.08f);
+                        // the wind-up is held as long as the attack needs; the blow itself lands at its own speed, on time
+                        rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, 0.12f);
                         Fx.Telegraph(aim, radius, windup, red);
                         WindupCues(windup);
                         Pending(windup, () => { Fx.Slash(transform.position, transform.forward, def.range + 0.4f, 110, new Color(1f, 0.3f, 0.2f, 0.35f)); Sfx.Play("swing", transform.position, 0.6f); });
@@ -294,7 +289,8 @@ namespace AshenCrown
                         string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[0] : "Spell_Simple_Shoot";
                         var cl = Art.Clip(clip);
                         float at = (cl ? cl.length : 0.8f) * (clip == "Bow_Shoot" ? 0.35f : clip == "OverhandThrow" ? 0.45f : 0.6f);
-                        rig.Play(clip, Mathf.Clamp(at / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.08f);
+                        if (ClipInfo.Get(clip).contact > 0) rig.PlayStrike(clip, windup, false, 1f, 0.12f);
+                        else rig.Play(clip, Mathf.Clamp(at / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.12f);
                         bool arrow = def.weaponL == "bow";
                         if (!arrow) Fx.Burst(transform.position + Vector3.up * 1.5f * def.scale, def.bolt, 0.4f, 12, windup);
                         var from = pos + Vector3.up * 1.4f * def.scale;
@@ -309,8 +305,7 @@ namespace AshenCrown
                     }
                 case 2: // slam around a point
                     {
-                        var c = Art.Clip("Sword_GroundPound");
-                        rig.Play("Sword_GroundPound", Mathf.Clamp((c ? c.length : 1f) * 0.5f / Mathf.Max(0.1f, windup), 0.25f, 2f), 0.1f, true);
+                        rig.PlayStrike("Sword_GroundPound", windup, true, 0.9f, 0.15f);
                         Fx.Telegraph(aim, radius, windup, red);
                         WindupCues(windup);
                         Pending(windup, () =>
@@ -440,7 +435,7 @@ namespace AshenCrown
                 if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
                 Sfx.Play(body, transform.position, 0.6f);
                 if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
-                if (amount >= 8 && Random.value < 0.4f) Sfx.Play(def.undead ? "growl" : "pain", transform.position, 0.35f);
+                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : "pain", transform.position, 0.35f, 0.18f, 1f, 3f);
             }
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
@@ -479,7 +474,8 @@ namespace AshenCrown
                 if (push.sqrMagnitude < 0.01f) push = -transform.forward;
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
-            Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
+            if (def.boss) Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
+            else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
             // your blow killed it: a beat of weight
             var mh = Game.I.me?.hero;
             if (mh && !mh.down && mh.LastSwingAge < 0.6f && Hero.Flat(mh.Pos - transform.position).magnitude < 5f)

@@ -98,7 +98,7 @@ namespace AshenCrown
         public void Follow(Hero h)
         {
             follow = h; orbit = false; Locked = null;
-            yaw = h.yaw; pitch = 14f;
+            yaw = h.yaw; pitch = 14f; pivotInit = false; camDist = dist;
         }
 
         public void Orbit(Vector3 center, float distance)
@@ -137,49 +137,79 @@ namespace AshenCrown
                 return;
             }
 
+            float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             if (playing)
             {
                 float s = 2.2f * Settings.sensitivity;
                 yaw += Input.GetAxisRaw("Mouse X") * s;
                 pitch -= Input.GetAxisRaw("Mouse Y") * s;
-                var look = Controls.Look * Settings.sensitivity;
-                yaw += look.x; pitch -= look.y;
+                // the stick eases in and out instead of snapping to full speed
+                padLook = Vector2.Lerp(padLook, Controls.Look * Settings.sensitivity, 1f - Mathf.Exp(-udt * 18f));
+                yaw += padLook.x; pitch -= padLook.y;
                 if (Controls.Lock) ToggleLock();
             }
             if (Locked && (!Locked.Alive || Hero.Flat(Locked.transform.position - follow.Pos).magnitude > 28f)) Locked = null;
             if (Locked)
             {
                 var to = Hero.Flat(Locked.transform.position - follow.Pos);
-                if (to.sqrMagnitude > 0.2f) yaw = Mathf.LerpAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, Time.deltaTime * 6f);
-                pitch = Mathf.Lerp(pitch, 16f, Time.deltaTime * 3f);
+                if (to.sqrMagnitude > 0.2f) yaw = Mathf.SmoothDampAngle(yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, ref lockYawVel, 0.16f, 720f, udt);
+                pitch = Mathf.SmoothDamp(pitch, 16f, ref lockPitchVel, 0.35f, 90f, udt);
             }
             pitch = Mathf.Clamp(pitch, -25f, 65f);
 
+            // The pivot follows the hero through a light spring: steps over props, slopes, the push-out from
+            // enemies and tiny collision corrections no longer jolt the whole view. Sideways it is quick (a
+            // dodge still reads at once), up and down slower, and it can never trail by more than half a metre.
+            var target = follow.transform.position + Vector3.up * 1.65f;
+            if (!pivotInit || (target - pivotS).sqrMagnitude > 9f) { pivotS = target; pivotVel = Vector3.zero; pivotInit = true; }
+            var flatS = new Vector3(pivotS.x, 0, pivotS.z);
+            var flatT = new Vector3(target.x, 0, target.z);
+            var flatV = new Vector3(pivotVel.x, 0, pivotVel.z);
+            flatS = Vector3.SmoothDamp(flatS, flatT, ref flatV, 0.07f, 60f, udt);
+            float vy = pivotVel.y;
+            float py = Mathf.SmoothDamp(pivotS.y, target.y, ref vy, 0.16f, 20f, udt);
+            pivotS = new Vector3(flatS.x, py, flatS.z); pivotVel = new Vector3(flatV.x, vy, flatV.z);
+            var lag = pivotS - target;
+            if (lag.magnitude > 0.5f) pivotS = target + lag.normalized * 0.5f;
+            var pivot = pivotS;
+
             var rot = Quaternion.Euler(pitch, yaw, 0);
-            var pivot = follow.transform.position + Vector3.up * 1.65f;
             var shoulder = rot * new Vector3(0.6f, 0.15f, 0);
             float want = dist;
             var dir = rot * Vector3.back;
             var start = pivot + shoulder;
             if (Physics.SphereCast(pivot, 0.25f, (start - pivot).normalized, out var sh, shoulder.magnitude, Layers.WorldMask)) start = pivot + (start - pivot).normalized * Mathf.Max(0, sh.distance - 0.05f);
             if (Physics.SphereCast(start, 0.3f, dir, out var hit, want, Layers.WorldMask)) want = Mathf.Max(0.6f, hit.distance - 0.1f);
-            var pos = start + dir * want;
+            // walls pull the camera in at once (never look through them) but let it go slowly, so passing a
+            // pillar or a door frame is a smooth glide instead of a pop in and out
+            if (want < camDist) camDist = Mathf.Max(want, Mathf.SmoothDamp(camDist, want, ref camDistVel, 0.04f, 80f, udt));
+            else camDist = Mathf.SmoothDamp(camDist, want, ref camDistVel, 0.38f, 12f, udt);
+            var pos = start + dir * camDist;
             // squeezed against a wall: rise over the hero's shoulder and look down instead of staring at the wall
-            if (want < dist * 0.6f)
+            float squeezeT = camDist < dist * 0.6f ? 1f - camDist / (dist * 0.6f) : 0f;
+            squeeze = Mathf.SmoothDamp(squeeze, squeezeT, ref squeezeVel, 0.2f, 10f, udt);
+            if (squeeze > 0.01f)
             {
-                float squeeze = 1f - want / (dist * 0.6f);
                 var up = Vector3.up * squeeze * 1.6f;
-                if (!Physics.SphereCast(pos, 0.25f, Vector3.up, out _, up.magnitude, Layers.WorldMask)) pos += up;
-                rot = Quaternion.LookRotation(pivot + rot * Vector3.forward * 2f - pos);
+                if (Physics.SphereCast(pos, 0.25f, Vector3.up, out var uh, up.magnitude, Layers.WorldMask)) up = Vector3.up * Mathf.Max(0, uh.distance - 0.05f);
+                pos += up;
+                rot = Quaternion.Slerp(rot, Quaternion.LookRotation(pivot + rot * Vector3.forward * 2f - pos), squeeze);
             }
-            if (kick.sqrMagnitude > 1e-6f) { pos += kick; kick = Vector3.Lerp(kick, Vector3.zero, Time.unscaledDeltaTime * 12f); }
+            // kicks spring back; shake is smooth noise on the view direction (not a random jump every frame)
+            if (kick.sqrMagnitude > 1e-6f) { pos += kick; kick = Vector3.Lerp(kick, Vector3.zero, 1f - Mathf.Exp(-udt * 12f)); }
             if (shake > 0)
             {
-                pos += Random.insideUnitSphere * shake * 0.25f;
-                shake = Mathf.MoveTowards(shake, 0, Time.deltaTime * 1.8f);
+                float tr = shake * shake * 4f, nt = Time.unscaledTime * 22f;
+                float n1 = Mathf.PerlinNoise(nt, 0.3f) - 0.5f, n2 = Mathf.PerlinNoise(1.7f, nt) - 0.5f, n3 = Mathf.PerlinNoise(nt, 4.1f) - 0.5f;
+                rot = rot * Quaternion.Euler(n1 * 7f * tr, n2 * 7f * tr, n3 * 4f * tr);
+                pos += rot * new Vector3(n2, n1, 0) * 0.12f * tr;
+                shake = Mathf.MoveTowards(shake, 0, udt * 1.6f);
             }
             transform.SetPositionAndRotation(pos, rot);
         }
+        Vector2 padLook;
+        float lockYawVel, lockPitchVel, camDist = 4.8f, camDistVel, squeeze, squeezeVel;
+        Vector3 pivotS, pivotVel; bool pivotInit;
 
         /// <summary>See-through cylinder from the camera to the hero (Shaders/Occlude.cginc).</summary>
         void OnPreCull() => SetOcclusion();

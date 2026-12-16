@@ -70,6 +70,7 @@ namespace AshenCrown
                 Finish();
                 yield break;
             }
+            if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             yield return Shot("menu");
             if (scenario == "all" || scenario == "gui") yield return GuiScreens(g);
 
@@ -259,6 +260,126 @@ namespace AshenCrown
                     tour.Insert(ai + 1, g.area);
                 }
             }
+        }
+
+        // ------------------------------------------------------------ animation check: frame sequences at 30 fps
+
+        IEnumerator Rec(string name, int frames, Action<int> step, Func<Vector3> sideOf = null, float side = 5.5f)
+        {
+            var ad = Path.Combine(dir, "anim"); Directory.CreateDirectory(ad);
+            var g = Game.I;
+            for (int i = 0; i < frames; i++)
+            {
+                step?.Invoke(i);
+                if (sideOf != null)
+                {
+                    var c = sideOf();
+                    g.cam.useShot = true;
+                    g.cam.shotOverride = c + new Vector3(side, 1.5f, -side * 0.35f);
+                    g.cam.shotRot = Quaternion.LookRotation(c + Vector3.up * 1.0f - g.cam.shotOverride);
+                }
+                else g.cam.useShot = false;
+                yield return new WaitForEndOfFrame();
+                var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(Path.Combine(ad, $"{name}_{i:000}.jpg"), tex.EncodeToJPG(72));
+                Destroy(tex);
+                yield return null;
+            }
+            g.cam.useShot = false;
+            Log($"anim: recorded {name} ({frames} frames)");
+        }
+
+        IEnumerator Anim(Game g)
+        {
+            Log("clips:\n" + ClipInfo.Report("Idle_Loop", "Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop", "Walk_L_Loop", "Walk_R_Loop", "Walk_Bwd_Loop", "Walk_Fwd_L_Loop",
+                "Zombie_Walk_Fwd_Loop", "Zombie_Run_Fwd_Loop", "Walk_Formal_Loop", "Sprint_Shield_Loop", "Crouch_Fwd_Loop",
+                "Sword_Heavy_A", "Sword_Heavy_B", "Sword_Heavy_C", "Sword_GroundPound", "Sword_Light_A", "Sword_Light_B", "Sword_Light_D", "Sword_UpperCut",
+                "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C", "Sword_Heavy_D", "Sword_Attack", "Zombie_Scratch", "Zombie_Bite", "Punch_Jab", "OverhandThrow", "Spell_Simple_Shoot", "Bow_Shoot"));
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(0.5f);
+            g.godMode = true;
+            g.StartRun();
+            yield return new WaitForSeconds(2f);
+            var start = g.castle.rooms[0];
+            int fr = Time.captureFramerate;
+            Time.captureFramerate = 30;
+            Hero H() => g.me.hero;
+            void Place(HeroClass c, Vector3 at, float yaw)
+            {
+                SwapClass(g, c);
+                H().Teleport(at); H().yaw = yaw; H().transform.rotation = Quaternion.Euler(0, yaw, 0);
+                g.cam.Follow(H());
+            }
+            var c0 = start.Center;
+            // 1. stand → walk → run → sprint → stop (side view)
+            Place(HeroClass.Knight, c0 + new Vector3(-6f, 0, 0), 90f);
+            yield return Rec("loco_knight", 130, i =>
+            {
+                var h = H();
+                h.autoMove = i < 12 || i >= 92 ? Vector3.zero : Vector3.right * (i < 30 ? 0.45f : 1f);
+                h.autoSprint = i >= 55 && i < 92;
+            }, () => H().Pos);
+            // 2. a sharp turn while running (follow camera: jitter check)
+            Place(HeroClass.Rogue, c0 + new Vector3(-4f, 0, -3f), 90f);
+            yield return Rec("turn_rogue_followcam", 90, i =>
+            {
+                var h = H();
+                float a = i < 40 ? 0f : i < 60 ? (i - 40) / 20f * 180f : 180f;
+                h.autoMove = Quaternion.Euler(0, a, 0) * Vector3.right;
+            });
+            // 3. camera while circling (follow camera)
+            Place(HeroClass.Warden, c0 + new Vector3(0, 0, -3f), 90f);
+            yield return Rec("circle_warden_followcam", 90, i => { H().autoMove = Quaternion.Euler(0, i * 4f, 0) * Vector3.right; });
+            // 4. knight combo: three swings, then a charged heavy held and let go
+            Place(HeroClass.Knight, c0, 0f);
+            yield return Rec("combo_knight", 175, i =>
+            {
+                var h = H(); h.autoMove = Vector3.zero;
+                if (i == 5) h.TestSwing(0);
+                if (i == 32) h.TestSwing(1);
+                if (i == 60) h.TestSwing(2);
+                if (i == 100) h.autoCharge = true;
+                if (i == 132) h.TestRelease();
+            }, () => H().Pos);
+            // 5. rogue: quick taps
+            Place(HeroClass.Rogue, c0, 0f);
+            yield return Rec("combo_rogue", 110, i =>
+            {
+                var h = H(); h.autoMove = Vector3.zero;
+                if (i % 16 == 4 && i < 90) h.TestSwing(i / 16 % 3);
+            }, () => H().Pos);
+            // 6. warden: swinging while running
+            Place(HeroClass.Warden, c0 + new Vector3(-6f, 0, 0), 90f);
+            yield return Rec("runattack_warden", 100, i =>
+            {
+                var h = H(); h.autoMove = i < 85 ? Vector3.right : Vector3.zero;
+                if (i == 20 || i == 50) h.TestSwing(i == 20 ? 0 : 1);
+            }, () => H().Pos);
+            // 7. enemies attacking (side view on the hero, who just stands guard)
+            var fightRoom = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Combat || r.type == RoomType.Elite);
+            if (fightRoom != null)
+            {
+                SwapClass(g, HeroClass.Knight);
+                var door = fightRoom.doors.OrderBy(d => (d.pos - H().Pos).sqrMagnitude).First();
+                H().Teleport(door.pos - door.outward * 2.5f);
+                g.cam.Follow(H());
+                Time.captureFramerate = fr;
+                float t = 0;
+                while (t < 8f && !g.enemies.Values.Any(e => e && e.Alive && e.state != 0 && (e.transform.position - H().Pos).magnitude < 4f))
+                { t += Time.deltaTime; H().autoMove = Hero.Flat(fightRoom.Center - H().Pos).normalized * 0.6f; yield return null; }
+                H().autoMove = Vector3.zero;
+                Time.captureFramerate = 30;
+                yield return Rec("enemies_attack", 160, i => { H().autoMove = Vector3.zero; }, () => H().Pos, 6.5f);
+                // 8. locked on, strafing round them
+                yield return Rec("strafe_lockon", 90, i =>
+                {
+                    var tgt = g.enemies.Values.Where(e => e && e.Alive).OrderBy(e => (e.transform.position - H().Pos).sqrMagnitude).FirstOrDefault();
+                    g.cam.Locked = tgt;
+                    if (tgt) H().autoMove = Vector3.Cross(Vector3.up, Hero.Flat(tgt.transform.position - H().Pos).normalized) * (i < 45 ? 1f : -1f);
+                });
+            }
+            Time.captureFramerate = fr;
+            H().autoMove = null;
         }
 
         IEnumerator Overview(Game g, Room r, string name)
