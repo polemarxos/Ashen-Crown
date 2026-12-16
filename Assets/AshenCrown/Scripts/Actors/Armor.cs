@@ -43,7 +43,7 @@ namespace AshenCrown
             _ => null,
         };
 
-        public static void Dress(Transform rig, Transform model, Kit kit, float scale = 1f)
+        public static void Dress(Transform rig, Transform model, Kit kit, float scale = 1f, bool real = false)
         {
             if (kit == Kit.None) return;
             var c = new Ctx { model = model, rig = rig, fwd = rig.forward, scale = scale };
@@ -57,6 +57,33 @@ namespace AshenCrown
                     Plume(c, "C_Cloth_Red");
                     Cape(c, "C_Cloth_Red", 0.95f);
                     Tassets(c, "C_Knight", 0.32f, 1f);
+                    break;
+                case Kit.Warden when real:
+                    Plate(c, "C_Warden", 0.9f);
+                    OpenHelm(c, "C_Warden");
+                    Skirt(c, "C_Cloth_White", 0.58f, 1.15f);
+                    Cape(c, "C_Cloth_Blue", 0.8f);
+                    break;
+                case Kit.Pyromancer when real:
+                    Skirt(c, "C_Cloth_Red", 0.92f, 2.5f);
+                    Mantle(c, "C_Cloth_Red");
+                    Bracers(c, "C_Leather");
+                    break;
+                case Kit.Rogue when real:
+                    Cape(c, "C_Cloth_Dark", 0.55f);
+                    break;
+                case Kit.Soldier when real:
+                    Plate(c, "C_Mail", 0.95f);
+                    KettleHelm(c, "C_Rust");
+                    Tassets(c, "C_Rust", 0.3f, 1f);
+                    Cape(c, "C_Cloth_Red", 0.55f);
+                    break;
+                case Kit.Bandit when real:
+                    Cape(c, "C_Fur", 0.4f);
+                    break;
+                case Kit.Hunt when real:
+                    Mantle(c, "C_Fur");
+                    Cape(c, "C_Fur", 0.9f, wide: 1.2f);
                     break;
                 case Kit.Warden:
                     Plate(c, "C_Warden", 0.9f);

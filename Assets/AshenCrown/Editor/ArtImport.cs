@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -27,12 +27,12 @@ namespace AshenCrown.EditorTools
                 ti.sRGBTexture = false;
                 return;
             }
-            ti.maxTextureSize = 1024;
+            ti.maxTextureSize = assetPath.Contains("/Art/Characters/") ? 2048 : 1024;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
             ti.textureCompression = TextureImporterCompression.Compressed;
             if (n.Contains("_nor")) { ti.textureType = TextureImporterType.NormalMap; ti.sRGBTexture = false; }
-            else if (n.Contains("_rough") || n.Contains("_metal") || n.Contains("_alpha") || n.Contains("_mask")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
+            else if (n.Contains("_rough") || n.Contains("_metal") || n.Contains("_alpha") || n.Contains("_mask") || n.EndsWith("_ms")) { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = false; }
             else { ti.textureType = TextureImporterType.Default; ti.sRGBTexture = true; }
             ti.wrapMode = TextureWrapMode.Repeat;
         }
@@ -59,7 +59,17 @@ namespace AshenCrown.EditorTools
             mi.importBlendShapes = false;
             mi.importCameras = false;
             mi.importLights = false;
-            if (assetPath.Contains("/UAL/"))
+            if (assetPath.Contains("/Art/Characters/"))
+            {
+                // Quaternius base bodies, outfits and hair: same skeleton as the UAL clips (Generic, bound by bone path)
+                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                mi.importAnimation = false;
+                mi.isReadable = true;   // outfits are pushed out a little at runtime so the body doesn't poke through
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;
+                mi.addCollider = false;
+            }
+            else if (assetPath.Contains("/UAL/"))
             {
                 mi.animationType = ModelImporterAnimationType.Generic;
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;

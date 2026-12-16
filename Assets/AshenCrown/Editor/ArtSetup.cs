@@ -78,6 +78,34 @@ namespace AshenCrown.EditorTools
                 m.SetFloat("_Rim", 0.35f);
                 Save(m, name);
             }
+            // Quaternius bodies, outfits, eyes and hair (Resources/Art/Characters)
+            string ct(string f) { var p = Art + "/Characters/Textures/" + f; return File.Exists(p) ? p : null; }
+            void CharTex(string name, string diff, string nor, string ms, Color tint, float rim)
+            {
+                var cs = Shader.Find("AshenCrown/Character");
+                var m = Load(name, cs ? cs : Shader.Find("Standard"));
+                m.SetColor("_Color", tint);
+                if (diff != null) m.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(diff));
+                if (nor != null) m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor));
+                var msT = ms != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(ms) : null;
+                m.SetTexture("_MetallicGlossMap", msT);
+                m.SetFloat("_HasMS", msT ? 1f : 0f);
+                m.SetFloat("_Glossiness", 0.35f);
+                m.SetFloat("_Rim", rim);
+                m.enableInstancing = true;
+                Save(m, name);
+            }
+            foreach (var o in new[] { "Ranger", "Peasant" })
+                foreach (var v in new[] { "", "_2", "_3" })
+                    CharTex("CH_" + o + v, ct($"T_{o}{v}_BaseColor.jpg"), ct($"T_{o}_Normal.png"), ct($"T_{o}_MS.png"), Color.white, 0.3f);
+            foreach (var g in new[] { "Male", "Female" })
+                foreach (var tone in new[] { "Light", "Dark" })
+                    CharTex($"CH_{g}_{tone}", ct($"T_{g}_{tone}_BaseColor.jpg"), ct($"T_{g}_Normal.png"), ct($"T_{g}_MS.png"), Color.white, 0.25f);
+            CharTex("CH_Eyes", ct("T_Eye_Brown.png"), null, null, Color.white, 0f);
+            CharTex("CH_Hair_1", ct("T_Hair_1_BaseColor.png"), null, null, Color.white, 0.2f);
+            CharTex("CH_Hair_2", ct("T_Hair_2_BaseColor.png"), null, null, Color.white, 0.2f);
+            CharTex("CH_Brows", null, null, null, new Color(0.12f, 0.08f, 0.05f), 0f);
+
             Char("C_Knight", "metal_plate", new Color(0.85f, 0.86f, 0.9f), 0.7f, 0.85f);
             Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
             Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);

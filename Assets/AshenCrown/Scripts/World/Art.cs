@@ -288,6 +288,21 @@ namespace AshenCrown
 
         // ---------------- Character ----------------
 
+        static readonly Dictionary<string, GameObject> charAssets = new Dictionary<string, GameObject>();
+        /// <summary>A body, outfit or hair model from Resources/Art/Characters (null if not in the build).</summary>
+        public static GameObject CharacterAsset(string name)
+        {
+            if (!charAssets.TryGetValue(name, out var g))
+            {
+                var all = Resources.LoadAll<GameObject>("Art/Characters/" + name);
+                g = all.Length > 0 ? all[0] : null;
+                charAssets[name] = g;
+                if (!g) Debug.LogWarning("[Art] missing character model " + name);
+            }
+            return g;
+        }
+        public static bool HasCharacter(string name) => CharacterAsset(name) != null;
+
         public static GameObject Character()
         {
             if (character == null)

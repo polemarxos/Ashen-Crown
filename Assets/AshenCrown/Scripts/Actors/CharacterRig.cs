@@ -42,6 +42,8 @@ namespace AshenCrown
         float flashT;
         MaterialPropertyBlock mpb;
         public float height = 1.8f;
+        Look look;
+        public bool RealBody => look != null;
         float weaponLen = 0.8f;
 
         public static CharacterRig Create(Transform parent, string mat, float scale, string weaponR, string weaponL)
@@ -62,7 +64,19 @@ namespace AshenCrown
 
         void Build(string mat, float scale, string wR, string wL)
         {
-            var m = Art.Character();
+            look = Look.For(mat);
+            GameObject m;
+            if (look != null)
+            {
+                int seed = Random.Range(0, 1 << 20);
+                m = Bodies.Body(look, seed);
+                var rng = new System.Random(seed);
+                int shade = look.shade >= 0 ? look.shade : rng.Next(3);
+                if (look.outfit != null) Bodies.Attach(m.transform, (look.female ? "Female_" : "Male_") + look.outfit, "CH_" + look.outfit + (shade == 0 ? "" : "_" + (shade + 1)), look.hide, 0.006f);
+                if (look.hair != null) Bodies.Attach(m.transform, look.hair, rng.NextDouble() < 0.5 ? "CH_Hair_1" : "CH_Hair_2", null, 0f);
+                if (look.beard) Bodies.Attach(m.transform, "Hair_Beard", "CH_Hair_1", null, 0f);
+            }
+            else m = Art.Character();
             model = m.transform;
             model.SetParent(transform, false);
             model.localRotation = Quaternion.Euler(0, 180, 0); // UAL faces -Z
@@ -72,7 +86,7 @@ namespace AshenCrown
             renderers = m.GetComponentsInChildren<Renderer>();
             foreach (var r in renderers)
             {
-                if (!r) continue;
+                if (!r || look != null) continue;   // real bodies keep their own skin, eye and outfit materials
                 var src = r.sharedMaterials;
                 var dst = new Material[src.Length];
                 var kitMat = Armor.BodyMat(Armor.For(mat)) ?? mat;
@@ -94,7 +108,7 @@ namespace AshenCrown
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;
-            Armor.Dress(transform, model, Armor.For(mat), scale);
+            Armor.Dress(transform, model, Armor.For(mat), scale, look != null);
             renderers = model.GetComponentsInChildren<Renderer>();
 
             graph = PlayableGraph.Create("rig");
@@ -352,6 +366,7 @@ namespace AshenCrown
                 {
                     var m = ms[i];
                     if (!m || !m.HasProperty("_Color") || m.shader.name.Contains("Particle") || m.shader.name.Contains("Additive")) continue;
+                    if (m.name.StartsWith("CH_")) continue;   // real skin, eyes, hair and outfits keep their colours
                     string key = m.name + "#" + shade;
                     if (!variantMats.TryGetValue(key, out var vm) || !vm)
                     {
