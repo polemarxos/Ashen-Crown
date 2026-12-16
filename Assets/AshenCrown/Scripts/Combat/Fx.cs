@@ -26,6 +26,51 @@ namespace AshenCrown
             }
         }
 
+        static Texture2D flameTex;
+
+        /// <summary>
+        /// 2×2 flipbook of flame tongues: narrow, ragged, bright at the root, made with value noise so each
+        /// particle reads as a lick of fire instead of a round glow.
+        /// </summary>
+        public static Texture2D FlameTex
+        {
+            get
+            {
+                if (flameTex != null) return flameTex;
+                const int N = 128;
+                flameTex = new Texture2D(N * 2, N * 2, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+                for (int f = 0; f < 4; f++)
+                {
+                    int ox = (f % 2) * N, oy = (f / 2) * N;
+                    float seed = f * 17.3f;
+                    for (int y = 0; y < N; y++)
+                        for (int x = 0; x < N; x++)
+                        {
+                            float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N;      // v: 0 root, 1 tip
+                            float n1 = Mathf.PerlinNoise(u * 2.2f + seed, v * 3.5f - seed);
+                            float n2 = Mathf.PerlinNoise(u * 6f + seed * 2, v * 8f + seed);
+                            float sway = (n1 - 0.5f) * 0.5f * v;
+                            float width = Mathf.Lerp(0.55f, 0.04f, Mathf.Pow(v, 0.8f)) * (0.8f + n2 * 0.4f);
+                            float d = Mathf.Abs(u - sway) / Mathf.Max(0.02f, width);
+                            float a = Mathf.Clamp01(1f - d);
+                            a = a * a * (3f - 2f * a);
+                            a *= Mathf.Clamp01(v * 6f) * Mathf.Clamp01((1f - v) * 1.4f + n2 * 0.3f);
+                            float hot = Mathf.Clamp01(1f - v * 1.3f) * Mathf.Clamp01(1f - d * 1.2f);
+                            flameTex.SetPixel(ox + x, oy + y, new Color(1f, 0.85f + hot * 0.15f, 0.6f + hot * 0.4f, a));
+                        }
+                }
+                flameTex.Apply(true);
+                return flameTex;
+            }
+        }
+
+        static Material FlameMat(Color c)
+        {
+            var m = Art.Additive(c);
+            m.mainTexture = FlameTex;
+            return m;
+        }
+
         static Texture2D RingTex
         {
             get
@@ -74,14 +119,18 @@ namespace AshenCrown
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop();
             var main = ps.main;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.7f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f * size, 1.1f * size);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.25f * size, 0.5f * size);
-            main.startColor = new ParticleSystem.MinMaxGradient(col, Color.Lerp(col, Color.yellow, 0.4f));
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.35f * size, 0.8f * size);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f * size, 0.42f * size);
+            main.startRotation = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+            main.startColor = new ParticleSystem.MinMaxGradient(col, Color.Lerp(col, new Color(1f, 0.85f, 0.4f), 0.5f));
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 80;
-            var em = ps.emission; em.rateOverTime = 26 * Mathf.Sqrt(size);
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 8; sh.radius = 0.06f * size;
+            main.maxParticles = 120;
+            var em = ps.emission; em.rateOverTime = 38 * Mathf.Sqrt(size);
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 6; sh.radius = 0.1f * size;
+            var tsa = ps.textureSheetAnimation; tsa.enabled = true; tsa.numTilesX = 2; tsa.numTilesY = 2;
+            tsa.animation = ParticleSystemAnimationType.WholeSheet; tsa.startFrame = new ParticleSystem.MinMaxCurve(0, 3.99f);
+            tsa.frameOverTime = new ParticleSystem.MinMaxCurve(0f); tsa.cycleCount = 1;
             sh.rotation = new Vector3(-90, 0, 0);
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0.2f));
             var c = ps.colorOverLifetime; c.enabled = true;
@@ -89,7 +138,7 @@ namespace AshenCrown
             g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(1, 0.4f, 0.1f), 0.6f), new GradientColorKey(new Color(0.3f, 0.05f, 0), 1) },
                       new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0, 1) });
             c.color = g;
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(new Color(1, 1, 1, 0.55f));
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = FlameMat(new Color(1, 1, 1, 0.5f));
             ps.Play();
             return ps;
         }
@@ -171,9 +220,43 @@ namespace AshenCrown
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.2f;
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0));
             var drag = ps.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 3f;
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = ParticleMat(Color.white);
+            bool fiery = col.r > 0.8f && col.g > 0.25f && col.g < 0.75f && col.b < 0.35f;
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = fiery ? FlameMat(Color.white) : ParticleMat(Color.white);
+            if (fiery) { var rot = main; rot.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); }
             ps.Play();
             Object.Destroy(go, life + 0.5f);
+            if (fiery && radius > 1f) SmokePuff(pos, radius);
+        }
+
+        /// <summary>Dark smoke rising after an explosion.</summary>
+        static void SmokePuff(Vector3 pos, float radius)
+        {
+            var go = new GameObject("SmokePuff");
+            go.transform.position = pos;
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop();
+            var main = ps.main;
+            main.duration = 0.3f; main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(radius * 0.5f, radius * 0.9f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+            main.startColor = new Color(0.09f, 0.08f, 0.075f, 0.5f);
+            main.gravityModifier = -0.08f;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0, (short)Mathf.Clamp(radius * 4, 4, 20)) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = radius * 0.4f;
+            var c = ps.colorOverLifetime; c.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                      new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0, 1) });
+            c.color = g;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.7f, 1, 1.6f));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = ParticleMat(Color.white, false);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+            Object.Destroy(go, 3f);
         }
 
         public static void Light(Vector3 pos, Color col, float range, float intensity, float life)

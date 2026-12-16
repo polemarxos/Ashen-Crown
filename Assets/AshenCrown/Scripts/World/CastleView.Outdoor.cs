@@ -32,7 +32,9 @@ namespace AshenCrown
             {
                 Collider(new Vector3(r.rect.center.x, -0.5f, r.rect.center.y), new Vector3(r.rect.width + 2, 1f, r.rect.height + 2));
                 wallTop = walled ? 4.6f : 0f;
+                barrierLayer = !walled;
                 RoomWalls(walled ? set[wallM] : discard, r);
+                barrierLayer = false;
                 if (walled) Crenellate(set[wallM], r.rect, r);
                 foreach (var p in r.pillars)
                 {
@@ -50,6 +52,7 @@ namespace AshenCrown
                                   : Rect.MinMaxRect(c.rect.xMin, c.rect.yMin + Thick, c.rect.xMax, c.rect.yMax - Thick);
                 var cb = walled ? set[wallM] : discard;
                 float h = walled ? 4.6f : 6f;
+                barrierLayer = !walled;
                 if (c.alongX)
                 {
                     WallBox(cb, new Vector3(rr.xMin, 0, rr.yMin - Thick), new Vector3(rr.xMax, h, rr.yMin));
@@ -61,6 +64,7 @@ namespace AshenCrown
                     WallBox(cb, new Vector3(rr.xMax, 0, rr.yMin), new Vector3(rr.xMax + Thick, h, rr.yMax));
                 }
             }
+            barrierLayer = false;
             set.Emit(transform, "Walls");
 
             Vegetation(b, rng);
@@ -364,11 +368,15 @@ namespace AshenCrown
     public class Instancer : MonoBehaviour
     {
         class Part { public Mesh mesh; public int sub; public Material mat; public Matrix4x4 local; public bool shadows; }
-        class Batch { public Part part; public readonly List<Matrix4x4[]> chunks = new List<Matrix4x4[]>(); public readonly List<Matrix4x4> all = new List<Matrix4x4>(); }
+        class Batch { public Part part; public float cull; public readonly List<Matrix4x4[]> chunks = new List<Matrix4x4[]>(); public readonly List<Matrix4x4> all = new List<Matrix4x4>(); }
+        class Cell { public Bounds bounds; public bool init; public readonly List<Batch> batches = new List<Batch>(); }
+        const float CellSize = 24f;
+        readonly Dictionary<(int, int), Cell> cells = new Dictionary<(int, int), Cell>();
+        readonly Plane[] planes = new Plane[6];
 
         readonly Dictionary<string, List<Part>> templates = new Dictionary<string, List<Part>>();
         readonly Dictionary<string, int> variantCount = new Dictionary<string, int>();
-        readonly Dictionary<(string, int, bool), Batch> batches = new Dictionary<(string, int, bool), Batch>();
+        readonly Dictionary<(string, int, bool, int, int), Batch> batches = new Dictionary<(string, int, bool, int, int), Batch>();
         readonly System.Random rng = new System.Random(7);
         static readonly Dictionary<Material, Material> instMats = new Dictionary<Material, Material>();
         public int Count { get; private set; }
@@ -415,10 +423,18 @@ namespace AshenCrown
             string tkey = name + "#" + v;
             var parts = Template(name, nv > 1 ? v : -1, tkey);
             var m = Matrix4x4.TRS(pos, Quaternion.Euler(tilt, yaw, tilt * 0.5f), Vector3.one * size);
+            // spatial cells so whole patches off screen or far away are skipped
+            int cx = Mathf.FloorToInt(pos.x / CellSize), cz = Mathf.FloorToInt(pos.z / CellSize);
+            if (!cells.TryGetValue((cx, cz), out var cell)) { cell = new Cell(); cells[(cx, cz)] = cell; }
+            var ext = new Bounds(pos + Vector3.up * size * 0.5f, Vector3.one * size * 1.4f);
+            if (!cell.init) { cell.bounds = ext; cell.init = true; } else cell.bounds.Encapsulate(ext);
+            // small ground cover vanishes sooner than trees and rocks
+            float cull = size < 1.6f ? 60f : 170f;
             for (int i = 0; i < parts.Count; i++)
             {
-                var key = (tkey, i, shadows);
-                if (!batches.TryGetValue(key, out var b)) { b = new Batch { part = parts[i] }; batches[key] = b; }
+                var key = (tkey, i, shadows, cx, cz);
+                if (!batches.TryGetValue(key, out var b)) { b = new Batch { part = parts[i], cull = cull }; batches[key] = b; cell.batches.Add(b); }
+                b.cull = Mathf.Max(b.cull, cull);
                 b.all.Add(m * parts[i].local);
             }
             Count++;
@@ -437,9 +453,17 @@ namespace AshenCrown
 
         void Update()
         {
+            var cam = Game.I && Game.I.cam ? Game.I.cam.cam : Camera.main;
+            if (!cam) return;
+            GeometryUtility.CalculateFrustumPlanes(cam, planes);
+            var cp = cam.transform.position;
             foreach (var kv in batches)
             {
                 var b = kv.Value; var p = b.part;
+                var cell = cells[(kv.Key.Item4, kv.Key.Item5)];
+                // shadow casters just behind the view still matter, so test a slightly grown box
+                var bb = cell.bounds; bb.Expand(8f);
+                if (bb.SqrDistance(cp) > b.cull * b.cull || !GeometryUtility.TestPlanesAABB(planes, bb)) continue;
                 var sh = kv.Key.Item3 ? ShadowCastingMode.On : ShadowCastingMode.Off;
                 foreach (var ch in b.chunks)
                     Graphics.DrawMeshInstanced(p.mesh, p.sub, p.mat, ch, ch.Length, null, sh, true, 0);

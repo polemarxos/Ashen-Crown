@@ -464,7 +464,8 @@ namespace AshenCrown
 
     public static class Layers
     {
-        public const int World = 0, Hero = 8, Enemy = 9;
+        public const int World = 0, Hero = 8, Enemy = 9, Barrier = 10;   // Barrier: invisible outdoor walls (block bodies, not the camera)
         public const int WorldMask = 1 << World;
+        public const int SolidMask = (1 << World) | (1 << Barrier);   // what bodies, dashes and projectiles stop at
     }
 }

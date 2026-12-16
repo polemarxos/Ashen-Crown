@@ -677,7 +677,7 @@ namespace AshenCrown
                 var p = projs[i];
                 float step = p.speed * dt;
                 bool end = false;
-                if (Physics.Raycast(p.pos, p.dir, out var hit, step + 0.1f, Layers.WorldMask)) { step = hit.distance; end = true; }
+                if (Physics.Raycast(p.pos, p.dir, out var hit, step + 0.1f, Layers.SolidMask)) { step = hit.distance; end = true; }
                 p.pos += p.dir * step;
                 p.left -= step;
                 if (p.left <= 0) end = true;

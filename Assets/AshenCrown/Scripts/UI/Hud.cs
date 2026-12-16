@@ -75,8 +75,17 @@ namespace AshenCrown
             }
             if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen)
             {
-                var c = GUI.color; GUI.color = new Color(1, 1, 1, Mathf.Clamp01(g.noticeT));
-                GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 60 * k), g.notice, big);
+                var c = GUI.color;
+                float alpha = Mathf.Clamp01(g.noticeT);
+                bool two = g.notice.Contains("\n");
+                float nh = (two ? 112 : 62) * k, ny = Screen.height * 0.2f;
+                // a soft dark band behind, and a drop shadow, so titles read on bright skies and dark caves alike
+                GUI.color = new Color(1, 1, 1, alpha);
+                Box(new Rect(Screen.width * 0.2f, ny - 6 * k, Screen.width * 0.6f, nh + 12 * k), new Color(0, 0, 0, 0.42f));
+                var shadow = new GUIStyle(big) { normal = { textColor = new Color(0, 0, 0, 0.85f) } };
+                string plain = System.Text.RegularExpressions.Regex.Replace(g.notice, "<color=[^>]*>|</color>", "");
+                GUI.Label(new Rect(2 * k, ny + 2 * k, Screen.width, nh), plain, shadow);
+                GUI.Label(new Rect(0, ny, Screen.width, nh), g.notice, big);
                 GUI.color = c;
             }
         }

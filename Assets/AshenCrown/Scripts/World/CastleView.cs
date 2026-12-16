@@ -113,9 +113,12 @@ namespace AshenCrown
             Collider((min + max) / 2, max - min);
         }
 
+        bool barrierLayer;   // set while building invisible outdoor walls
+
         void Collider(Vector3 center, Vector3 size)
         {
             var go = new GameObject("col");
+            if (barrierLayer) go.layer = Layers.Barrier;
             go.transform.SetParent(transform, false);
             go.transform.position = center;
             go.AddComponent<BoxCollider>().size = size;
@@ -220,6 +223,7 @@ namespace AshenCrown
             root.SetParent(transform, false);
             var c = r.Center;
             float hw = r.rect.width / 2, hd = r.rect.height / 2;
+            Decor(r, root, rng);
 
             // gates on fight rooms
             if (r.Gated)
@@ -236,7 +240,7 @@ namespace AshenCrown
                     var col = gt.AddComponent<BoxCollider>();
                     col.center = new Vector3(0, DoorH / 2, 0);
                     col.size = new Vector3(Castle.CorridorWidth * (wide > 0.1f ? wide / Castle.CorridorWidth : 1), DoorH, 0.5f);
-                    g.Init(col);
+                    g.Init(col, outdoor ? -4.9f : 4.4f);   // courtyard walls are low: the gate sinks into the ground
                     list.Add(g);
                 }
                 gates[r.index] = list;
@@ -443,27 +447,206 @@ namespace AshenCrown
         void Merchant(Room r, Transform root)
         {
             var c = r.Center;
+            var wood = Art.Mat("T_dark_wooden_planks");
             var stall = new GameObject("Merchant").transform;
-            stall.SetParent(root, false); stall.position = c + new Vector3(0, 0, 2.2f); stall.rotation = Quaternion.Euler(0, 180, 0);
-            var npc = CharacterRig.Create(stall, "C_Rogue", 1f, null, "Lantern_01");
+            stall.SetParent(root, false); stall.position = c + new Vector3(0, 0, 1.6f);
+            // a covered stall: counter, four posts, a cloth canopy
+            Prim(PrimitiveType.Cube, stall, new Vector3(0, 0.45f, -0.6f), new Vector3(4.6f, 0.9f, 1.0f), wood);
+            Prim(PrimitiveType.Cube, stall, new Vector3(0, 0.93f, -0.6f), new Vector3(4.8f, 0.06f, 1.15f), wood);
+            foreach (var x in new[] { -2.3f, 2.3f })
+                foreach (var z in new[] { -1.15f, 1.1f })
+                    Prim(PrimitiveType.Cylinder, stall, new Vector3(x, 1.4f, z), new Vector3(0.1f, 1.4f, 0.1f), wood);
+            var cloth = Art.Mat("C_Cloth_Red");
+            var canopy = Prim(PrimitiveType.Cube, stall, new Vector3(0, 2.85f, 0), new Vector3(5.0f, 0.05f, 2.7f), cloth);
+            canopy.localRotation = Quaternion.Euler(-8, 0, 0);
+            for (int i = 0; i < 9; i++)   // scalloped edge
+                Prim(PrimitiveType.Cube, stall, new Vector3(-2.2f + i * 0.55f, 2.62f, -1.38f), new Vector3(0.5f, 0.35f, 0.03f), cloth);
+            var col = stall.gameObject.AddComponent<BoxCollider>(); col.center = new Vector3(0, 0.5f, -0.6f); col.size = new Vector3(4.6f, 1f, 1f);
+            // the merchant: hooded, behind the counter, lantern in hand
+            var keeper = new GameObject("Keeper").transform;
+            keeper.SetParent(stall, false); keeper.localPosition = new Vector3(0, 0, 0.35f); keeper.localRotation = Quaternion.Euler(0, 180, 0);
+            var npc = CharacterRig.Create(keeper, "K_Bandit", 1f, null, "Lantern_01");
             npc.Loop("Idle_Lantern_Loop");
-            PointLight(stall, new Vector3(0, 2.2f, 1f), new Color(1f, 0.75f, 0.45f), 9, 1.8f).gameObject.AddComponent<Flicker>();
-            // three wares on crates: healing draught, relic, weapon
-            var offs = new[] { new Vector3(-2.2f, 0, -0.6f), new Vector3(0f, 0, -1.2f), new Vector3(2.2f, 0, -0.6f) };
+            Art.Prop("wine_barrel_01", 1.0f, stall, stall.position + new Vector3(-1.7f, 0, 0.7f), 20);
+            Art.Prop("wooden_crate_01", 0.6f, stall, stall.position + new Vector3(1.8f, 0, 0.8f), 70);
+            PointLight(stall, new Vector3(0, 2.3f, -0.6f), new Color(1f, 0.75f, 0.45f), 9, 1.9f).gameObject.AddComponent<Flicker>();
+            // three wares on the counter: healing draught, relic, weapon
             var cols = new[] { new Color(1f, 0.2f, 0.2f), new Color(1f, 0.8f, 0.3f), new Color(0.6f, 0.85f, 1f) };
             for (int i = 0; i < 3; i++)
             {
-                var wp = c + offs[i];
-                var crate = Art.Prop("wooden_crate_01", 0.8f, root, wp, 15 * i);
-                if (i == 2) Art.Prop("ornate_medieval_mace", 0.75f, root, wp + Vector3.up * 0.8f, 30, false);
+                var wp = stall.position + new Vector3(-1.5f + i * 1.5f, 0.96f, -0.6f);
+                var spot = new GameObject("Ware " + i).transform; spot.SetParent(root, false); spot.position = wp - Vector3.up * 0.96f + Vector3.back * 0.9f;
+                if (i == 2) Art.Prop("ornate_medieval_mace", 0.75f, root, wp + Vector3.up * 0.05f, 80, false).transform.rotation = Quaternion.Euler(0, 80, 90);
                 else
                 {
-                    var item = Prim(PrimitiveType.Sphere, root, Vector3.zero, Vector3.one * 0.26f, Art.Glow(cols[i], 2.2f));
-                    item.position = wp + Vector3.up * 1.0f;
-                    Fx.Embers(item, Vector3.zero, 0.25f, cols[i]);
+                    // a little bottle or a glowing relic on a cushion
+                    if (i == 0)
+                    {
+                        Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.16f, 0.12f, 0.16f), Art.Glow(cols[i], 1.6f)).position = wp + Vector3.up * 0.12f;
+                        Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.05f, 0.08f, 0.05f), wood).position = wp + Vector3.up * 0.3f;
+                    }
+                    else
+                    {
+                        Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(0.34f, 0.06f, 0.34f), Art.Mat("C_Cloth_Purple")).position = wp + Vector3.up * 0.03f;
+                        var gem = Prim(PrimitiveType.Sphere, root, Vector3.zero, Vector3.one * 0.18f, Art.Glow(cols[i], 2f));
+                        gem.position = wp + Vector3.up * 0.15f;
+                        Fx.Embers(gem, Vector3.zero, 0.15f, cols[i]);
+                    }
                 }
-                AddPoint(r.index, i, crate.transform);
+                AddPoint(r.index, i, spot);
             }
+        }
+
+        // ------------------------------------------------------------ indoor decoration
+
+        Material boneM;
+        Material Bone => boneM ? boneM : (boneM = Art.Mat("C_Bone"));
+
+        void Skull(Transform root, Vector3 p, float s, float yaw)
+        {
+            var t = new GameObject("Skull").transform; t.SetParent(root, false); t.position = p; t.rotation = Quaternion.Euler(0, yaw, 0);
+            Prim(PrimitiveType.Sphere, t, new Vector3(0, 0.1f, 0) * s, new Vector3(0.2f, 0.19f, 0.23f) * s, Bone);
+            Prim(PrimitiveType.Cube, t, new Vector3(0, 0.02f, 0.06f) * s, new Vector3(0.12f, 0.06f, 0.1f) * s, Bone);
+            var hole = Art.Mat("C_Black");
+            foreach (var x in new[] { -0.045f, 0.045f }) Prim(PrimitiveType.Sphere, t, new Vector3(x, 0.11f, 0.095f) * s, new Vector3(0.05f, 0.045f, 0.03f) * s, hole);
+        }
+
+        void BonePile(Transform root, Vector3 p, System.Random rng, float size)
+        {
+            int n = 8 + rng.Next(8);
+            for (int i = 0; i < n; i++)
+            {
+                var off = new Vector3((float)rng.NextDouble() - 0.5f, 0, (float)rng.NextDouble() - 0.5f) * size;
+                var b = Prim(PrimitiveType.Capsule, root, Vector3.zero, new Vector3(0.06f, 0.22f + (float)rng.NextDouble() * 0.12f, 0.06f), Bone);
+                b.position = p + off + Vector3.up * (0.05f + (float)rng.NextDouble() * 0.12f * size);
+                b.rotation = Quaternion.Euler(80 + rng.Next(20), rng.Next(360), rng.Next(40));
+            }
+            for (int i = 0; i < 2 + rng.Next(2); i++)
+                Skull(root, p + new Vector3((float)rng.NextDouble() - 0.5f, 0.05f, (float)rng.NextDouble() - 0.5f) * size * 0.8f, 1.1f, rng.Next(360));
+        }
+
+        /// <summary>Points along the inside of a room's walls (skipping doors), facing into the room.</summary>
+        IEnumerable<(Vector3 pos, Vector3 inward)> WallSpots(Room r, float step, float inset)
+        {
+            var rc = r.rect;
+            foreach (var side in new[] { (new Vector3(rc.xMin, 0, rc.yMin), Vector3.right, Vector3.forward, rc.width), (new Vector3(rc.xMin, 0, rc.yMax), Vector3.right, Vector3.back, rc.width),
+                                         (new Vector3(rc.xMin, 0, rc.yMin), Vector3.forward, Vector3.right, rc.height), (new Vector3(rc.xMax, 0, rc.yMin), Vector3.forward, Vector3.left, rc.height) })
+            {
+                var (a, along, inward, len) = side;
+                for (float s = step * 0.6f; s < len - step * 0.4f; s += step)
+                {
+                    var p = a + along * s + inward * inset;
+                    if (Near(r, p, 2.6f)) continue;
+                    yield return (p, inward);
+                }
+            }
+        }
+
+        void Decor(Room r, Transform root, System.Random rng)
+        {
+            if (outdoor) return;
+            var c = r.Center;
+            bool big = r.type == RoomType.Combat || r.type == RoomType.Elite || r.type == RoomType.Boss || r.type == RoomType.Arena || r.type == RoomType.Ambush;
+            switch (biome.id)
+            {
+                case Area.Catacombs:
+                    {
+                        // burial niches with skulls along the walls, bone piles and rubble on the floor
+                        var dark = Art.Color(new Color(0.03f, 0.025f, 0.02f), 0f);
+                        int k = 0;
+                        foreach (var (p, inward) in WallSpots(r, 3.2f, 0.18f))
+                        {
+                            if (k++ % 2 == 1) continue;
+                            for (int row = 0; row < 2; row++)
+                            {
+                                var np = p + Vector3.up * (0.9f + row * 1.15f);
+                                var niche = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(1.2f, 0.75f, 0.34f), dark);
+                                niche.position = np; niche.rotation = Quaternion.LookRotation(inward);
+                                Skull(root, np - Vector3.up * 0.3f + inward * 0.05f, 1.3f, Quaternion.LookRotation(inward).eulerAngles.y + rng.Next(-30, 30));
+                                if (rng.NextDouble() < 0.6) BonePile(root, np - Vector3.up * 0.36f + inward * 0.02f, rng, 0.5f);
+                            }
+                        }
+                        int piles = big ? 4 : 2;
+                        for (int i = 0; i < piles; i++)
+                        {
+                            var p = new Vector3(r.rect.xMin + 2 + (float)rng.NextDouble() * (r.rect.width - 4), 0, r.rect.yMin + 2 + (float)rng.NextDouble() * (r.rect.height - 4));
+                            if (Near(r, p, 3f) || (p - c).magnitude < 3f) continue;
+                            if (rng.NextDouble() < 0.5) BonePile(root, p, rng, 1.2f);
+                            else for (int j = 0; j < 3; j++) Art.Prop("rock_07", 0.25f + (float)rng.NextDouble() * 0.35f, root, p + new Vector3(j * 0.5f - 0.5f, 0, (float)rng.NextDouble() * 0.6f), rng.Next(360), false);
+                        }
+                        Chains(root, r, rng, 3);
+                        break;
+                    }
+                case Area.Forge:
+                    Chains(root, r, rng, 5);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var p = new Vector3(r.rect.xMin + 2 + (float)rng.NextDouble() * (r.rect.width - 4), 0, r.rect.yMin + 2 + (float)rng.NextDouble() * (r.rect.height - 4));
+                        if (Near(r, p, 3f) || (p - c).magnitude < 3f) continue;
+                        for (int j = 0; j < 3; j++) Art.Prop("rock_07", 0.3f + (float)rng.NextDouble() * 0.4f, root, p + new Vector3(j * 0.6f - 0.6f, 0, (float)rng.NextDouble() * 0.6f), rng.Next(360), false);
+                    }
+                    break;
+                case Area.Castle:
+                    {
+                        // banners on the walls, a carpet to the centre, statues in big rooms
+                        int k = 0;
+                        foreach (var (p, inward) in WallSpots(r, 5.5f, 0.32f))
+                            if (k++ % 2 == 0) Banner(root, p, inward, Mathf.Min(r.height - 1.2f, 5.6f), rng);
+                        if (big && r.doors.Count > 0)
+                        {
+                            var d = r.doors[rng.Next(r.doors.Count)];
+                            var from = d.pos - d.outward * 1f; var to = c - d.outward * 0f;
+                            var run = Hero.Flat(to - from);
+                            var rug = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(2.2f, 0.02f, run.magnitude), Art.Mat("C_Cloth_Red"));
+                            rug.position = (from + to) / 2 + Vector3.up * 0.011f; rug.rotation = Quaternion.LookRotation(run);
+                            foreach (var sgn in new[] { -1f, 1f })
+                            {
+                                var trim = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(0.12f, 0.025f, run.magnitude), Art.Mat("C_Gold"));
+                                trim.position = rug.position + rug.right * sgn * 1.05f; trim.rotation = rug.rotation;
+                            }
+                        }
+                        if (big && r.rect.width >= 20 && r.type != RoomType.Boss)
+                            foreach (var kk in new[] { new Vector3(-1, 0, -1), new Vector3(1, 0, 1) })
+                            {
+                                var p = c + new Vector3(kk.x * (r.rect.width / 2 - 2.4f), 0, kk.z * (r.rect.height / 2 - 2.4f));
+                                if (Near(r, p, 3f)) continue;
+                                Art.Prop("gothic_statue", 2.8f, root, p, Quaternion.LookRotation(Hero.Flat(c - p)).eulerAngles.y);
+                                Collider(p + Vector3.up * 1.4f, new Vector3(1.2f, 2.8f, 1.2f));
+                            }
+                        break;
+                    }
+            }
+        }
+
+        void Chains(Transform root, Room r, System.Random rng, int n)
+        {
+            var iron = Art.Color(new Color(0.07f, 0.065f, 0.06f), 0.5f, 0.85f);
+            for (int i = 0; i < n; i++)
+            {
+                var p = new Vector3(r.rect.xMin + 1.5f + (float)rng.NextDouble() * (r.rect.width - 3), 0, r.rect.yMin + 1.5f + (float)rng.NextDouble() * (r.rect.height - 3));
+                float len = 1.2f + (float)rng.NextDouble() * 2.2f;
+                for (float y = 0; y < len; y += 0.16f)
+                {
+                    var link = Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.09f, 0.008f, 0.14f), iron);
+                    link.position = p + Vector3.up * (r.height - y);
+                    link.rotation = Quaternion.Euler(90, ((int)(y / 0.16f)) % 2 == 0 ? 0 : 90, 0);
+                }
+            }
+        }
+
+        void Banner(Transform root, Vector3 p, Vector3 inward, float top, System.Random rng)
+        {
+            var t = new GameObject("Banner").transform; t.SetParent(root, false);
+            t.position = p + Vector3.up * top; t.rotation = Quaternion.LookRotation(inward);
+            var cloth = Art.Mat(rng.NextDouble() < 0.7 ? "C_Cloth_Red" : "C_Cloth_Dark");
+            Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0, 0.05f), new Vector3(0.06f, 0.75f, 0.06f), Art.Mat("T_dark_wooden_planks")).localRotation = Quaternion.Euler(0, 0, 90);
+            var cl = Prim(PrimitiveType.Cube, t, new Vector3(0, -1.5f, 0.06f), new Vector3(1.2f, 3f, 0.02f), cloth);
+            // swallow-tail end and a gold emblem
+            var tail = Prim(PrimitiveType.Cube, t, new Vector3(-0.3f, -3.15f, 0.06f), new Vector3(0.6f, 0.5f, 0.02f), cloth); tail.localRotation = Quaternion.Euler(0, 0, 18);
+            tail = Prim(PrimitiveType.Cube, t, new Vector3(0.3f, -3.15f, 0.06f), new Vector3(0.6f, 0.5f, 0.02f), cloth); tail.localRotation = Quaternion.Euler(0, 0, -18);
+            var gold = Art.Mat("C_Gold");
+            var em = Prim(PrimitiveType.Cube, t, new Vector3(0, -1.2f, 0.08f), new Vector3(0.42f, 0.42f, 0.02f), gold); em.localRotation = Quaternion.Euler(0, 0, 45);
+            Prim(PrimitiveType.Cube, t, new Vector3(0, -0.05f, 0.075f), new Vector3(1.22f, 0.08f, 0.025f), gold);
         }
 
         void Altar(Room r, Transform root)
@@ -699,11 +882,14 @@ namespace AshenCrown
             foreach (var ps in GetComponentsInChildren<ParticleSystem>()) ps.Stop();
         }
 
-        public void Init(BoxCollider c)
+        float openY = 4.4f;
+
+        public void Init(BoxCollider c, float open = 4.4f)
         {
             col = c;
+            openY = open;
             basePos = transform.position;
-            y = 4.4f; closed = false; col.enabled = false;
+            y = openY; closed = false; col.enabled = false;
             transform.position = basePos + Vector3.up * y;
         }
 
@@ -726,7 +912,7 @@ namespace AshenCrown
         void Update()
         {
             if (barrier) return;
-            float target = closed ? 0f : 4.4f;
+            float target = closed ? 0f : openY;
             y = Mathf.MoveTowards(y, target, Time.deltaTime * (closed ? 14f : 3f));
             transform.position = basePos + Vector3.up * y;
         }

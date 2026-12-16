@@ -28,7 +28,7 @@ namespace AshenCrown
         public void Follow(Hero h)
         {
             follow = h; orbit = false; Locked = null;
-            yaw = h.transform.eulerAngles.y; pitch = 14f;
+            yaw = h.yaw; pitch = 14f;
         }
 
         public void Orbit(Vector3 center, float distance)
@@ -81,6 +81,14 @@ namespace AshenCrown
             if (Physics.SphereCast(pivot, 0.25f, (start - pivot).normalized, out var sh, shoulder.magnitude, Layers.WorldMask)) start = pivot + (start - pivot).normalized * Mathf.Max(0, sh.distance - 0.05f);
             if (Physics.SphereCast(start, 0.3f, dir, out var hit, want, Layers.WorldMask)) want = Mathf.Max(0.6f, hit.distance - 0.1f);
             var pos = start + dir * want;
+            // squeezed against a wall: rise over the hero's shoulder and look down instead of staring at the wall
+            if (want < dist * 0.6f)
+            {
+                float squeeze = 1f - want / (dist * 0.6f);
+                var up = Vector3.up * squeeze * 1.6f;
+                if (!Physics.SphereCast(pos, 0.25f, Vector3.up, out _, up.magnitude, Layers.WorldMask)) pos += up;
+                rot = Quaternion.LookRotation(pivot + rot * Vector3.forward * 2f - pos);
+            }
             if (shake > 0)
             {
                 pos += Random.insideUnitSphere * shake * 0.25f;

@@ -18,7 +18,7 @@ namespace AshenCrown
             p.dir = dir.normalized; p.speed = speed; p.left = range; p.onEnd = onEnd; p.size = size; p.vsEnemies = vsEnemies;
             p.trail = Fx.Flame(go.transform, Vector3.zero, size * 2.2f, col);
             var main = p.trail.main; main.startSpeed = 0.2f;
-            var core = CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * 0.7f, Art.Glow(col, 4f));
+            var core = CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * 0.55f, Art.Glow(col, 2.2f));
             core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var l = go.AddComponent<Light>();
             l.type = LightType.Point; l.color = col; l.range = 3 + size * 10; l.intensity = 2f; l.shadows = LightShadows.None;
@@ -36,7 +36,7 @@ namespace AshenCrown
             float step = speed * Time.deltaTime;
             bool end = false;
             var pos = transform.position;
-            if (Physics.Raycast(pos, dir, out var hit, step + 0.1f, Layers.WorldMask)) { step = hit.distance; end = true; }
+            if (Physics.Raycast(pos, dir, out var hit, step + 0.1f, Layers.SolidMask)) { step = hit.distance; end = true; }
             pos += dir * step;
             left -= step;
             if (left <= 0) end = true;

@@ -229,7 +229,7 @@ namespace AshenCrown
                         var move = Controls.Move(g.cam.Yaw);
                         var bd = move.sqrMagnitude > 0.01f ? move.normalized : dir;
                         float dist = ab.range;
-                        if (Physics.SphereCast(pos + Vector3.up, 0.4f, bd, out var hit, dist, Layers.WorldMask)) dist = Mathf.Max(0, hit.distance - 0.5f);
+                        if (Physics.SphereCast(pos + Vector3.up, 0.4f, bd, out var hit, dist, Layers.SolidMask)) dist = Mathf.Max(0, hit.distance - 0.5f);
                         Teleport(pos + bd * dist);
                         iframeT = 0.25f;
                         break;
