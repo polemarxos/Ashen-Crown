@@ -38,7 +38,7 @@ namespace AshenCrown
         int N => Mathf.Max(1, g.players.Count);
         // ×1.12 / ×1.08: combos and charged blows raised hero damage
         float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1)) * (boss ? 1.08f : 1.12f);
-        float DmgScale => (1f + 0.12f * g.floor) * (cursed ? 1.25f : 1f);
+        float DmgScale => (1f + 0.1f * g.floor) * (cursed ? 1.25f : 1f);   // gentler late floors (balance pass)
 
         void After(float delay, Action a) => timers.Add((now + delay, a));
 

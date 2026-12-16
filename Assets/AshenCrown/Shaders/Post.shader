@@ -152,7 +152,7 @@ Shader "Hidden/AshenCrown/Post"
         float2 v = (cc.xy / cc.w - pc.xy / pc.w) * 0.5 * _MBStrength;
         float len = length(v);
         if (len < 0.0008) return tex2D(_MainTex, i.uv);
-        v *= min(1, 0.04 / len);                     // never smear more than 4% of the screen
+        v *= min(1, 0.02 / len);                     // never smear more than 2% of the screen
         half4 acc = 0;
         for (int k = 0; k < 8; k++) acc += tex2D(_MainTex, i.uv - v * (k / 7.0 - 0.5));
         return acc / 8;

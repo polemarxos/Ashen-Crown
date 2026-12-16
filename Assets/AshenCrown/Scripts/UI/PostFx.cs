@@ -46,10 +46,10 @@ namespace AshenCrown
             var curVP = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * cam.worldToCameraMatrix;
             // camera motion blur (not on a cut: a jump of more than 3 m in one frame)
             bool jump = (cam.transform.position - prevCamPos).magnitude > 3f;
-            if (enabledByUser && motionBlur && Quality.preset >= 1 && havePrev && !jump && Time.deltaTime > 0 && !Game.I.hud.photo)
+            if (enabledByUser && motionBlur && Quality.preset >= 1 && havePrev && !jump && Time.deltaTime > 0 && !Game.I.hud.photo && Game.I.state == GameState.Play && !Game.I.cam.Cinematic)
             {
                 m.SetMatrix("_PrevVP", prevVP); m.SetMatrix("_CurVP", curVP);
-                m.SetFloat("_MBStrength", Mathf.Clamp(0.0167f / Time.unscaledDeltaTime, 0.25f, 1f) * 0.6f);
+                m.SetFloat("_MBStrength", Mathf.Clamp(0.0167f / Time.unscaledDeltaTime, 0.15f, 1f) * 0.35f);
                 mbTex = RenderTexture.GetTemporary(src.width, src.height, 0, src.format);
                 Graphics.Blit(src, mbTex, m, 9);
                 src = mbTex;
