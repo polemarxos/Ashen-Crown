@@ -15,7 +15,7 @@ namespace AshenCrown
         public static bool aoByUser = true;
         public static bool fxaa = true;
         public static bool motionBlur = true;
-        Matrix4x4 prevVP; bool havePrev; Vector3 prevCamPos;
+        Matrix4x4 prevVP; bool havePrev; Vector3 prevCamPos, prevCamFwd;
         float dofOn;
         Camera cam;
 
@@ -45,7 +45,7 @@ namespace AshenCrown
             m.SetMatrix("_CamToWorld", cam.cameraToWorldMatrix);
             var curVP = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * cam.worldToCameraMatrix;
             // camera motion blur (not on a cut: a jump of more than 3 m in one frame)
-            bool jump = (cam.transform.position - prevCamPos).magnitude > 3f;
+            bool jump = (cam.transform.position - prevCamPos).magnitude > 3f || Vector3.Angle(cam.transform.forward, prevCamFwd) > 20f;   // a cut, not a pan
             if (enabledByUser && motionBlur && Quality.preset >= 1 && havePrev && !jump && Time.deltaTime > 0 && !Game.I.hud.photo && Game.I.state == GameState.Play && !Game.I.cam.Cinematic)
             {
                 m.SetMatrix("_PrevVP", prevVP); m.SetMatrix("_CurVP", curVP);
@@ -54,7 +54,7 @@ namespace AshenCrown
                 Graphics.Blit(src, mbTex, m, 9);
                 src = mbTex;
             }
-            prevVP = curVP; havePrev = true; prevCamPos = cam.transform.position;
+            prevVP = curVP; havePrev = true; prevCamPos = cam.transform.position; prevCamFwd = cam.transform.forward;
             // depth of field in boss intros, photo mode and the menus
             float focus = Game.I.cam.DofFocus;
             dofOn = Mathf.MoveTowards(dofOn, enabledByUser && focus > 0 ? 1f : 0f, Time.unscaledDeltaTime * 2.5f);

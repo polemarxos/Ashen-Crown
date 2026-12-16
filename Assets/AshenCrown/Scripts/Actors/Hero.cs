@@ -421,7 +421,7 @@ namespace AshenCrown
             {
                 if (!sweepHas) { prevHand = hand; prevTip = tip; sweepHas = true; }
                 // the blade between the hand and the tip, swept from last frame to this one
-                foreach (var e in Game.I.enemies.Values)
+                foreach (var e in new List<Enemy>(Game.I.enemies.Values))   // a hit can kill (and remove) an enemy
                 {
                     if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
                     float r = e.def.radius + 0.28f, top = e.rig.height + 0.2f;
@@ -444,7 +444,7 @@ namespace AshenCrown
             if (sweepT >= sweepEnd)
             {
                 // point-blank backup: an enemy pressed right in front still gets hit even if the clip's arc misses it
-                foreach (var e in Game.I.enemies.Values)
+                foreach (var e in new List<Enemy>(Game.I.enemies.Values))   // a hit can kill (and remove) an enemy
                 {
                     if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
                     var to = Flat(e.transform.position - Pos);
