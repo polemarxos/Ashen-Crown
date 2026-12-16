@@ -116,7 +116,7 @@ namespace AshenCrown
         // gamepad cursor for menus: the left stick moves it, A clicks the button under it
         Vector2 padCursor = new Vector2(-1, -1);
         bool padClick;
-        bool PadMenus => Controls.UsingPad && (Game.I.state != GameState.Play || MenuOpen || campOpen || skillsOpen || settingsOpen || featsOpen || journalOpen);
+        bool PadMenus => Controls.UsingPad && ((Game.I.state != GameState.Play && !Game.I.InCamp) || MenuOpen || PanelOpen);
 
         bool Button(Rect r, string text)
         {
@@ -138,6 +138,7 @@ namespace AshenCrown
         void Update()
         {
             var g = Game.I;
+            CampKeys(g);
             if (Controls.Pause && g.state == GameState.Play && !photo) MenuOpen = !MenuOpen;
             // pad cursor
             if (PadMenus)
@@ -237,7 +238,7 @@ namespace AshenCrown
             switch (g.state)
             {
                 case GameState.Menu: MainMenu(g); break;
-                case GameState.Lobby: Lobby(g); break;
+                case GameState.Lobby: if (g.InCamp) CampHud(g); else Lobby(g); break;
                 case GameState.Play: Play(g); if (MenuOpen) Pause(g); break;
                 case GameState.End: Play(g); End(g); break;
             }
@@ -398,7 +399,8 @@ namespace AshenCrown
             int pts = Skills.Points(g.me.cls);
             if (Button(new Rect(px + 142 * k, py, 135 * k, 48 * k), pts > 0 ? $"Skills ({pts})" : "Skills")) { skillsOpen = true; skillView = g.me.cls; }
             if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), solo ? "Back" : "Leave")) g.Leave();
-            if (solo) GUI.Label(new Rect(px, py + 114 * k, 420 * k, 80 * k), "Pick a hero on the right, change their looks, spend skill points, then begin. Each hero levels up on its own.", new GUIStyle(small) { wordWrap = true });
+            if (g.InCamp && Button(new Rect(px, py + 112 * k, 420 * k, 44 * k), "Back to the camp")) { partyMenu = false; CloseCampPanels(); }
+            if (solo && !g.InCamp) GUI.Label(new Rect(px, py + 114 * k, 420 * k, 80 * k), "Pick a hero on the right, change their looks, spend skill points, then begin. Each hero levels up on its own.", new GUIStyle(small) { wordWrap = true });
             if (Button(new Rect(px, py + 56 * k, 135 * k, 48 * k), "Looks")) OpenCustomize(g);
             if (Button(new Rect(px + 142 * k, py + 56 * k, 135 * k, 48 * k), "Feats")) featsOpen = true;
             if (Button(new Rect(px + 284 * k, py + 56 * k, 136 * k, 48 * k), "Journal")) journalOpen = true;

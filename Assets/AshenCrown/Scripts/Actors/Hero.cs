@@ -26,9 +26,11 @@ namespace AshenCrown
         int swing;
         public Vector3? autoMove;     // autotest pilot
         public bool autoSprint, autoCharge;
+        public Custom builtLook;
         public Vector3? testAim;
         public int swingsTotal, heavyTotal, abilityUses;   // tutorial
         public void TestSwing(int variant) => TryCast(0, variant);
+        public void TestInteract() => TryInteract();
         public void TestRelease() { autoCharge = false; TryCast(0, 3); chargeFx = 0; holdT = 0; }
         public void AutoCast(int slot) { if (!down && rollT <= 0) { if (slot == 0 && Random.value < 0.12f) TryCast(0, 3); else TryCast(slot); } }
 
@@ -93,6 +95,7 @@ namespace AshenCrown
             h.cc.slopeLimit = 50; h.cc.stepOffset = 0.3f;
             h.cc.enabled = h.local;
             h.rig = CharacterRig.Create(go.transform, h.def.mat, 1f, h.def.weaponR, h.def.weaponL, p.look);
+            h.builtLook = p.look;
             if (h.def.id == HeroClass.Pyromancer && h.rig.handR) h.handFlame = Fx.Flame(h.rig.handR, Vector3.zero, 0.3f);
             h.Dress();
             h.yaw = 0;
@@ -190,7 +193,7 @@ namespace AshenCrown
             if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
 
             Vector3 move = Vector3.zero;
-            bool input = g.state == GameState.Play && !g.hud.MenuOpen && !down;
+            bool input = (g.state == GameState.Play || g.InCamp) && !g.hud.MenuOpen && !g.hud.PanelOpen && !down;
             if (autoMove.HasValue) { move = down ? Vector3.zero : autoMove.Value; input = false; }
             if (input)
             {
@@ -668,6 +671,7 @@ namespace AshenCrown
         void TryInteract()
         {
             var g = Game.I;
+            if (g.InCamp) { var st = g.camp.Near(Pos); if (st != null) { Sfx.Ui("click"); st.use(); } return; }
             var pt = g.FindInteract(Pos, out _);
             var lore = g.FindLore(Pos);
             if (lore != null && (pt == null || Flat(lore.t.position - Pos).magnitude < Flat(pt.t.position - Pos).magnitude))

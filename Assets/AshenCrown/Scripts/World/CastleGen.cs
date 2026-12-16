@@ -56,6 +56,15 @@ namespace AshenCrown
         public bool FinalFloor => area == Area.Castle;
         public Room Start => rooms[0];
 
+        /// <summary>The camp between runs: one open clearing in the woods, nothing to fight.</summary>
+        public static Castle GenerateCamp()
+        {
+            var c = new Castle { seed = 4242, floor = 0, area = Area.Forest };
+            c.rooms.Add(new Room { index = 0, type = RoomType.Start, slot = new Vector2Int(1, 1), rect = new Rect(Slot - 17f, Slot - 17f, 34f, 34f), height = 7.5f });
+            c.Rasterize();
+            return c;
+        }
+
         public static Castle Generate(int seed, int floor, Area area = Area.Castle)
         {
             var c = new Castle { seed = seed, floor = floor, area = area };

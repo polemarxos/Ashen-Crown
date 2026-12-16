@@ -55,6 +55,7 @@ namespace AshenCrown
         }
 
         public bool elite;      // a wandering champion: bigger, golden, worth more
+        public Vector3 moveVel; // host: current walking velocity (eases in and out)
         bool met;
 
         public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room, bool elite = false)

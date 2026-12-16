@@ -159,6 +159,7 @@ namespace AshenCrown
         /// <summary>Rebuild your class's title-screen hero after a change of class or look.</summary>
         public void RefreshMenuHero()
         {
+            if (InCamp) { SyncCampHeroes(); camp.RefreshStatue(me.cls); return; }
             if (state != GameState.Lobby && state != GameState.Menu || !view || menuRoom == Vector3.zero) return;
             if (me != null) MenuHero((int)me.cls);
         }
@@ -195,8 +196,51 @@ namespace AshenCrown
             for (int u = 0; u < (int)Up.Count; u++) me.ups[u] = (byte)Camp.level[u];
             SyncSkills(me);
             players.Add(me);
-            state = GameState.Lobby;   // solo too: the hero select screen, then "Begin the descent"
+            state = GameState.Lobby;   // solo too: the camp, then "Begin the descent"
+            EnterCamp();
         }
+
+        // ------------------------------------------------------------ the camp between runs (walked on foot)
+
+        public CampView camp;
+        public bool InCamp => state == GameState.Lobby && camp != null;
+
+        public void EnterCamp()
+        {
+            ClearWorld();
+            castle = Castle.GenerateCamp();
+            view = CastleView.Build(castle);
+            Sky.Apply(castle.biome, view.transform, 0);
+            roomState = new byte[castle.rooms.Count];
+            camp = CampView.Build(view.transform, castle.rooms[0]);
+            hud.CloseCampPanels();
+            SyncCampHeroes();
+        }
+
+        /// <summary>Everyone in the party walks the camp; heroes are rebuilt when a class or look changes.</summary>
+        public void SyncCampHeroes()
+        {
+            if (!InCamp) return;
+            int i = 0;
+            foreach (var p in players)
+            {
+                bool rebuild = !p.hero || p.hero.def.id != p.cls || !p.hero.builtLook.Equals(p.look);
+                if (rebuild)
+                {
+                    var pos = p.hero ? p.hero.Pos : camp.spawn + new Vector3((i - 1.5f) * 1.6f, 0, 0);
+                    float yaw = p.hero ? p.hero.yaw : 0f;
+                    if (p.hero) Destroy(p.hero.gameObject);
+                    p.hero = Hero.Spawn(p, pos);
+                    p.hero.yaw = yaw; p.hero.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                    if (p.local) cam.Follow(p.hero);
+                }
+                i++;
+            }
+            camp.ShowStatues();
+        }
+
+        /// <summary>The hero to show while changing looks: you in the camp, the title-screen figure otherwise.</summary>
+        public Transform PreviewOf(HeroClass c) => InCamp && me?.hero ? me.hero.transform : menuHeroes[(int)c];
 
         public void JoinIp(string address)
         {
@@ -219,6 +263,8 @@ namespace AshenCrown
 
         public void Leave(bool toMenu = true)
         {
+            foreach (var p in players) if (p.hero) { Destroy(p.hero.gameObject); p.hero = null; }
+            hud.CloseCampPanels();
             if (net != null)
             {
                 if (!IsHost) Send(w.Reset(Msg.Leave), true);
@@ -256,6 +302,7 @@ namespace AshenCrown
             foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); foreach (var b in p.SkillRanks) w.U8(b); p.look.Write(w); }
             w.U8((byte)Difficulty.level).U8(Difficulty.torment);
             BroadcastW(true);
+            SyncCampHeroes();
         }
 
         public void StartRun()
@@ -298,7 +345,7 @@ namespace AshenCrown
 
         void SaveRun()
         {
-            if (net != null || !IsHost || me == null || AutoTest.Running) return;
+            if (net != null || !IsHost || me == null || (AutoTest.Running && !AutoTest.AllowFeats)) return;
             var d = new RunSaveData
             {
                 seed = seed, floor = floor, area = (int)area, cls = (int)me.cls, diff = (int)Difficulty.level, torment = Difficulty.torment,
@@ -425,6 +472,7 @@ namespace AshenCrown
 
         void ClearWorld()
         {
+            camp = null;
             foreach (var e in enemies.Values) if (e) Destroy(e.gameObject);
             enemies.Clear();
             foreach (var z in zones.Values) z.Destroy();
@@ -568,9 +616,8 @@ namespace AshenCrown
             if (IsHost)
             {
                 state = GameState.Lobby;
-                ShowMenuScene();
                 BroadcastLobby();
-                // solo: straight back to the hero select screen
+                EnterCamp();   // back to the camp (solo too)
             }
         }
 
@@ -603,6 +650,16 @@ namespace AshenCrown
                 }
                 enemySendT -= Time.deltaTime;
                 if (IsHost && net != null && enemySendT <= 0) { enemySendT = 1f / 15f; SendEnemyStates(); }
+            }
+            else if (InCamp)
+            {
+                // walking the camp together
+                sendT -= Time.deltaTime;
+                if (sendT <= 0 && net != null)
+                {
+                    sendT = 0.05f;
+                    if (IsHost) SendPlayerStates(); else if (me?.hero) SendMyState();
+                }
             }
         }
 

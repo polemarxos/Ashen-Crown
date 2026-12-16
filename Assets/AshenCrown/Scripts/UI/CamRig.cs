@@ -152,7 +152,7 @@ namespace AshenCrown
         void LateUpdate()
         {
             var g = Game.I;
-            bool playing = g.state == GameState.Play && !g.hud.MenuOpen && follow != null && !AutoTest.Running;
+            bool playing = (g.state == GameState.Play || g.InCamp) && !g.hud.MenuOpen && !g.hud.PanelOpen && follow != null && !AutoTest.Running;
             Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !playing;
 

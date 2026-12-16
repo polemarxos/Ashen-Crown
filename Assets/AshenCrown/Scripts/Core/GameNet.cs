@@ -204,7 +204,8 @@ namespace AshenCrown
                         foreach (var old in players) if (!list.Contains(old) && old.hero) Destroy(old.hero.gameObject);
                         players.Clear(); players.AddRange(list);
                         Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.torment = r.U8();
-                        if (state == GameState.Play || state == GameState.End) { state = GameState.Lobby; ShowMenuScene(); }
+                        if (state == GameState.Play || state == GameState.End || (state == GameState.Lobby && camp == null)) { state = GameState.Lobby; EnterCamp(); }
+                        else SyncCampHeroes();
                         break;
                     }
                 case Msg.StartFloor:

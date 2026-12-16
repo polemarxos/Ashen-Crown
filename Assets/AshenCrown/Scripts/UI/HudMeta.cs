@@ -105,10 +105,10 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ hero looks
 
-        void OpenCustomize(Game g)
+        public void OpenCustomize(Game g)
         {
             customizeOpen = true;
-            for (int i = 0; i < 4; i++) { var t = g.MenuHeroOf((HeroClass)i); if (t) t.gameObject.SetActive(i == (int)g.me.cls); }
+            if (!g.InCamp) for (int i = 0; i < 4; i++) { var t = g.MenuHeroOf((HeroClass)i); if (t) t.gameObject.SetActive(i == (int)g.me.cls); }
         }
 
         void CloseCustomize(Game g)
@@ -121,7 +121,7 @@ namespace AshenCrown
         void CustomizePanel(Game g)
         {
             var me = g.me;
-            var hero = g.MenuHeroOf(me.cls);
+            var hero = g.PreviewOf(me.cls);
             if (hero)
             {
                 if (!hero.gameObject.activeSelf) OpenCustomize(g);

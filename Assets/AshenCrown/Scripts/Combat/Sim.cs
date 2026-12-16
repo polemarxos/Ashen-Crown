@@ -684,7 +684,11 @@ namespace AshenCrown
                 if (d.sqrMagnitude < min * min && d.sqrMagnitude > 1e-5f) dir += d.normalized * 1.5f;
             }
             if (dir.sqrMagnitude > 1) dir.Normalize();
-            var next = pos + dir * speed * dt;
+            // bodies have weight: they speed up and slow down over a few steps instead of snapping to full speed
+            float accel = e.def.boss ? 10f : e.def.scale > 1.3f ? 9f : 16f;
+            e.moveVel = Vector3.MoveTowards(e.moveVel, dir * speed, accel * dt);
+            if (e.moveVel.sqrMagnitude > 1e-4f) dir = e.moveVel / Mathf.Max(speed, 0.01f);
+            var next = pos + e.moveVel * dt;
             float rad = Mathf.Min(e.def.radius, 0.6f);
             if (c.Walkable(next + dir.normalized * rad)) e.transform.position = next;
             else
@@ -696,6 +700,7 @@ namespace AshenCrown
             }
             // enemies never leave a locked room
             if (e.room >= 0 && g.roomState[e.room] == 1 && !c.rooms[e.room].Contains(e.transform.position, 0.4f)) e.transform.position = pos;
+            if (dt > 1e-4f) e.moveVel = Hero.Flat(e.transform.position - pos) / dt;   // what actually happened (walls, rooms)
         }
 
         void Face(Enemy e, Vector3 to, float k)
@@ -706,6 +711,7 @@ namespace AshenCrown
 
         void StartAttack(Enemy e, Hero target)
         {
+            e.moveVel = Vector3.zero;   // planted for the blow
             var def = e.def;
             var pos = e.transform.position;
             var dir = Hero.Flat(target.Pos - pos).normalized;

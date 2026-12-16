@@ -72,12 +72,14 @@ namespace AshenCrown
                 yield break;
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
+            if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
             yield return Shot("menu");
             if (scenario == "all" || scenario == "gui") yield return GuiScreens(g);
 
             g.HostGame(false, true);
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(1.5f);
             yield return Shot("lobby");
+            if (scenario == "all" || scenario == "gui") yield return CampTour(g);
             if (scenario == "all" || scenario == "gui")
             {
                 // skill tree: level the knight and the pyromancer, learn a few nodes (incl. ability swaps)
@@ -497,6 +499,186 @@ namespace AshenCrown
         }
 
         /// <summary>Camp, settings and pause screens, plus relics and combos shown in the HUD.</summary>
+        /// <summary>The walkable camp: every station, its panel, changing class at a banner, looks.</summary>
+        IEnumerator CampTour(Game g)
+        {
+            if (!g.InCamp) { Log("ERROR: not in the camp after hosting"); errors++; yield break; }
+            var hero = g.me.hero;
+            Log($"camp: {g.camp.stations.Count} stations, hero {(hero ? "present" : "MISSING")}");
+            g.cam.useShot = true;
+            g.cam.shotOverride = g.camp.center + new Vector3(-10f, 14f, -16f);
+            g.cam.shotRot = Quaternion.LookRotation(g.camp.center + Vector3.up - g.cam.shotOverride);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("camp_overview");
+            g.cam.useShot = false;
+            foreach (var st in g.camp.stations.ToList())
+            {
+                if (st.name == "The descent") continue;
+                hero = g.me.hero;
+                var to = Hero.Flat(st.pos - g.camp.center).normalized;
+                hero.Teleport(st.pos - to * 0.4f);
+                hero.yaw = Quaternion.LookRotation(to).eulerAngles.y;
+                g.cam.Follow(hero);
+                yield return new WaitForSeconds(0.6f);
+                bool cls = (int)st.cls != 255;
+                if (!cls || st.cls == HeroClass.Rogue) yield return Shot("camp_at_" + st.name.ToLowerInvariant().Replace(' ', '_').Replace("'", ""));
+                if (cls && st.cls != HeroClass.Rogue) continue;
+                st.use();
+                yield return new WaitForSeconds(cls ? 1.2f : 0.4f);
+                if (st.name == "Wardrobe") { g.me.look.Put(3, 2); g.me.look.Put(5, 1); g.RefreshMenuHero(); yield return new WaitForSeconds(0.4f); }
+                yield return Shot("camp_use_" + st.name.ToLowerInvariant().Replace(' ', '_').Replace("'", ""));
+                if (cls) Log($"camp: banner made me {g.me.cls}, hero {(g.me.hero ? g.me.hero.def.name : "MISSING")}");
+                g.hud.CloseCampPanels();
+                yield return new WaitForSeconds(0.2f);
+            }
+            g.hud.partyMenu = true;
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("camp_party_menu");
+            g.hud.partyMenu = false;
+            g.SetClass(HeroClass.Knight);
+            yield return new WaitForSeconds(0.6f);
+        }
+
+        /// <summary>Random events, the smithy, lore, weather change, environment kills, difficulty, save and continue.</summary>
+        IEnumerator EventsTour(Game g)
+        {
+            ForceEvents = true; AllowFeats = true;
+            Camp.souls += 800;
+            Settings.cls = HeroClass.Warden;
+            g.HostGame(false, false);
+            yield return new WaitForSeconds(1f);
+            Difficulty.level = Diff.Hard; Difficulty.torment = 0;
+            g.godMode = true;
+            g.StartRun();
+            yield return new WaitForSeconds(1.5f);
+            g.HostGoTo(1, Area.Forest);
+            yield return new WaitForSeconds(2f);
+            var hero = g.me.hero;
+            g.cam.Follow(hero);
+            Log($"events: floor {g.floor} {g.area}, rooms {string.Join(",", g.castle.rooms.Select(r => r.type))}, lore pages {g.view.lorePages.Count}");
+            // thief and champion
+            float t = 0; Enemy thief = null, champ = null;
+            while (t < 20f && (thief == null || champ == null))
+            {
+                t += Time.deltaTime;
+                foreach (var e in g.enemies.Values) { if (e && e.def.id == EnemyType.Thief) thief = e; if (e && e.elite) champ = e; }
+                yield return null;
+            }
+            Log($"events: thief {(thief ? "spawned" : "MISSING")}, champion {(champ ? champ.def.name : "MISSING")} after {t:0.0}s");
+            if (thief)
+            {
+                g.cam.useShot = true; g.cam.shotOverride = thief.transform.position + new Vector3(3f, 2f, -3f); g.cam.shotRot = Quaternion.LookRotation(thief.transform.position + Vector3.up - g.cam.shotOverride);
+                yield return new WaitForSeconds(0.8f);
+                yield return Shot("event_thief");
+                int before = Camp.souls;
+                g.sim.HitEnemy(thief, 9999, g.me, false, 0, false);
+                yield return new WaitForSeconds(0.5f);
+                Log($"events: thief caught, souls {before} -> {Camp.souls}, feat {Feats.Has(Feat.ThiefCatcher)}");
+            }
+            if (champ)
+            {
+                g.cam.useShot = true; g.cam.shotOverride = champ.transform.position + new Vector3(4f, 2.5f, -4f); g.cam.shotRot = Quaternion.LookRotation(champ.transform.position + Vector3.up * 1.4f - g.cam.shotOverride);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("event_champion");
+                Log($"events: champion hp {champ.maxHp:0} vs base {champ.def.hp:0}");
+                int rel = g.me.relics.Count;
+                g.sim.HitEnemy(champ, 99999, g.me, false, 0, false);
+                yield return new WaitForSeconds(0.5f);
+                Log($"events: champion slain, relics {rel} -> {g.me.relics.Count}");
+            }
+            g.cam.useShot = false;
+            // the weather has been changing since the floor began
+            yield return new WaitForSeconds(Mathf.Max(0f, 26f - t));
+            Log($"events: weather fog {RenderSettings.fogDensity:0.0000}, ambient x{WeatherDirector.amb:0.00}, stormy {WeatherDirector.stormy}");
+            hero.Teleport(g.castle.rooms[0].Center); g.cam.Follow(hero);
+            yield return new WaitForSeconds(0.8f);
+            yield return Shot("weather_change");
+            // a mimic in the treasure room
+            var tr = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Treasure);
+            if (tr != null)
+            {
+                hero.Teleport(tr.Center + new Vector3(0, 0, -2.6f)); hero.yaw = 0; g.cam.Follow(hero);
+                yield return new WaitForSeconds(0.6f);
+                g.SendInteract(tr.index, 0);
+                yield return new WaitForSeconds(1.6f);
+                var mimic = g.enemies.Values.FirstOrDefault(e => e && e.def.id == EnemyType.Mimic);
+                yield return Shot("event_mimic");
+                Log($"events: mimic {(mimic ? "sprang" : "MISSING")}");
+                if (mimic) { int rel = g.me.relics.Count; g.sim.HitEnemy(mimic, 99999, g.me, false, 0, false); yield return new WaitForSeconds(0.5f); Log($"events: mimic slain, relics {rel} -> {g.me.relics.Count}"); }
+            }
+            // a lore page
+            var lp = g.view.lorePages.FirstOrDefault();
+            if (lp != null)
+            {
+                hero.Teleport(lp.t.position + new Vector3(0, 0, -1.2f)); hero.yaw = 0; g.cam.Follow(hero);
+                yield return new WaitForSeconds(0.6f);
+                yield return Shot("lore_lectern");
+                hero.TestInteract();
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("lore_read");
+                Log($"events: lore pages read {Lore.Count}");
+            }
+            else Log("events: no lore page on this floor");
+            // the blacksmith
+            var sm = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Smithy);
+            if (sm == null) { g.HostGoTo(2, Area.Marsh); yield return new WaitForSeconds(2f); hero = g.me.hero; sm = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Smithy); }
+            if (sm != null)
+            {
+                var pt = g.view.points.First(p => p.room == sm.index && p.opt == 0);
+                hero.Teleport(pt.t.position); hero.yaw = 0; g.cam.Follow(hero);
+                yield return new WaitForSeconds(0.8f);
+                yield return Shot("smithy");
+                var before = g.me.gear[0];
+                hero.TestInteract();
+                yield return new WaitForSeconds(0.5f);
+                hero.TestInteract();
+                yield return new WaitForSeconds(0.5f);
+                Log($"events: smithy weapon {(before.valid ? before.rarity.ToString() : "starting")} -> {(g.me.gear[0].valid ? g.me.gear[0].rarity + " " + g.me.gear[0].W : "none")}");
+                yield return Shot("smithy_done");
+            }
+            else Log("events: no smithy on floors 1-2");
+            // environment kill: knock an enemy into lava
+            g.HostGoTo(2, Area.Forge);
+            yield return new WaitForSeconds(2.2f);
+            hero = g.me.hero;
+            var lava = g.zones.Values.FirstOrDefault(z => z.kind == ZoneKind.Lava);
+            if (lava != null)
+            {
+                var at = lava.pos + new Vector3(lava.radius + 1.2f, 0, 0);
+                var e = g.sim.SpawnEnemy(EnemyType.Hollow, at, -1);
+                e.stateT = 0; e.state = 1;
+                yield return new WaitForSeconds(0.3f);
+                e.knockVel = (lava.pos - at).normalized * 9f;
+                int env0 = RunStats.envKills;
+                yield return new WaitForSeconds(0.8f);
+                Log($"events: knocked into lava, alive {e && e.Alive}, environment kills {env0} -> {RunStats.envKills}");
+            }
+            else Log("events: no lava on this forge floor");
+            // difficulty scaling
+            var probe = g.sim.SpawnEnemy(EnemyType.Soldier, hero.Pos + new Vector3(0, 0, 6f), -1);
+            Log($"events: Hard soldier hp {probe.maxHp:0} (base {probe.def.hp:0} at floor {g.floor}), damage x{probe.damageMul:0.00}");
+            g.sim.HitEnemy(probe, 99999, g.me, false, 0, false);
+            // feats and the run summary
+            Log($"events: feats {Feats.Count}, bestiary {Bestiary.SeenCount}, run kills {RunStats.kills}, time {RunStats.Clock(RunStats.time)}");
+            g.hud.journalOpen = true;
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("journal_bestiary");
+            g.hud.journalOpen = false;
+            // save and continue
+            int floorWas = g.floor; var areaWas = g.area; int relWas = g.me.relics.Count;
+            g.Leave();
+            yield return new WaitForSeconds(1f);
+            Log($"events: saved run {(RunSave.Exists ? "present" : "MISSING")}");
+            yield return Shot("menu_continue");
+            g.ContinueRun();
+            yield return new WaitForSeconds(2.5f);
+            Log($"events: continued at floor {g.floor} {g.area} (was {floorWas} {areaWas}), relics {g.me.relics.Count} (was {relWas}), class {g.me.cls}");
+            if (g.floor != floorWas || g.area != areaWas) { Log("ERROR: continue went to the wrong floor"); errors++; }
+            yield return Shot("continued");
+            RunSave.Clear();
+            Difficulty.level = Diff.Normal;
+        }
+
         IEnumerator GuiScreens(Game g)
         {
             Camp.souls += 500;
