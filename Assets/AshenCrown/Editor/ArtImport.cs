@@ -27,6 +27,15 @@ namespace AshenCrown.EditorTools
                 ti.sRGBTexture = false;
                 return;
             }
+            if (assetPath.Contains("/Art/Icons/"))
+            {
+                // HUD icons: crisp, no mips, no repeat
+                ti.textureType = TextureImporterType.Default;
+                ti.maxTextureSize = 256; ti.mipmapEnabled = false; ti.sRGBTexture = true;
+                ti.wrapMode = TextureWrapMode.Clamp; ti.filterMode = FilterMode.Bilinear;
+                ti.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
             ti.maxTextureSize = assetPath.Contains("/Art/Characters/") ? 2048 : 1024;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;

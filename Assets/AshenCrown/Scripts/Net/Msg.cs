@@ -45,11 +45,12 @@ namespace AshenCrown
         Break,            // S->C breakable prop index, from (barrel, crate, urn)
         Parry,            // C->S enemy id, parry flag (a hero parried / perfectly dodged it)
         SwingHit,         // C->S enemy id the owner's blade passed through (swept melee)
+        Escape,           // S->C enemy id slipped away (the thief)
     }
 
     public static class Proto
     {
-        public const int Version = 9;
+        public const int Version = 10;   // 10: hero looks, difficulty, lore, blacksmith, events
     }
 
     public class Writer

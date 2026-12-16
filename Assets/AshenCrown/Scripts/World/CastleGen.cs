@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AshenCrown
 {
-    public enum RoomType : byte { Start, Combat, Elite, Shrine, Treasure, Stairs, Boss, Ambush, Arena, Merchant, Altar, Secret }
+    public enum RoomType : byte { Start, Combat, Elite, Shrine, Treasure, Stairs, Boss, Ambush, Arena, Merchant, Altar, Secret, Smithy }
 
     public class Door
     {
@@ -90,6 +90,7 @@ namespace AshenCrown
             var sides = new List<RoomType> { RoomType.Treasure, encounters[rng.Next(encounters.Length)] };
             if (floor >= 1) sides.Add(rng.NextDouble() < 0.5 ? RoomType.Combat : encounters[rng.Next(encounters.Length)]);
             if (rng.NextDouble() < 0.6) sides.Add(RoomType.Secret);
+            if (floor >= 1 && floor < FloorsPerAct - 1 && rng.NextDouble() < 0.65) sides.Add(RoomType.Smithy);   // the travelling blacksmith
             foreach (var st in sides)
             {
                 for (int tries = 0; tries < 60; tries++)
@@ -139,7 +140,7 @@ namespace AshenCrown
             switch (t)
             {
                 case RoomType.Start: w = d = 16; break;
-                case RoomType.Shrine: case RoomType.Treasure: case RoomType.Merchant: case RoomType.Altar: case RoomType.Secret: w = d = 15; break;
+                case RoomType.Shrine: case RoomType.Treasure: case RoomType.Merchant: case RoomType.Altar: case RoomType.Secret: case RoomType.Smithy: w = d = 15; break;
                 case RoomType.Ambush: w = d = 18; break;
                 case RoomType.Arena: w = d = 24; break;
                 case RoomType.Stairs: w = d = 17; break;

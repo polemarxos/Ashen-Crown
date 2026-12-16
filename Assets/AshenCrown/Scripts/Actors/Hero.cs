@@ -26,6 +26,8 @@ namespace AshenCrown
         int swing;
         public Vector3? autoMove;     // autotest pilot
         public bool autoSprint, autoCharge;
+        public Vector3? testAim;
+        public int swingsTotal, heavyTotal, abilityUses;   // tutorial
         public void TestSwing(int variant) => TryCast(0, variant);
         public void TestRelease() { autoCharge = false; TryCast(0, 3); chargeFx = 0; holdT = 0; }
         public void AutoCast(int slot) { if (!down && rollT <= 0) { if (slot == 0 && Random.value < 0.12f) TryCast(0, 3); else TryCast(slot); } }
@@ -90,9 +92,9 @@ namespace AshenCrown
             h.cc.height = 1.8f; h.cc.radius = 0.38f; h.cc.center = new Vector3(0, 0.9f, 0);
             h.cc.slopeLimit = 50; h.cc.stepOffset = 0.3f;
             h.cc.enabled = h.local;
-            h.rig = CharacterRig.Create(go.transform, h.def.mat, 1f, h.def.weaponR, h.def.weaponL);
+            h.rig = CharacterRig.Create(go.transform, h.def.mat, 1f, h.def.weaponR, h.def.weaponL, p.look);
             if (h.def.id == HeroClass.Pyromancer && h.rig.handR) h.handFlame = Fx.Flame(h.rig.handR, Vector3.zero, 0.3f);
-            if (p.gear[0].valid || p.gear[1].valid) h.rig.ApplyGear(p.gear[0], p.gear[1], p.cls);
+            h.Dress();
             h.yaw = 0;
             for (int i = 0; i < 5; i++) h.cdMax[i] = h.Ability(i).cooldown;
             // a lantern light for everyone so dark corners stay readable
@@ -101,6 +103,15 @@ namespace AshenCrown
             lg.transform.localPosition = new Vector3(0, 2.4f, 0.6f);
             lg.type = LightType.Point; lg.range = 9; lg.intensity = 0.9f; lg.color = new Color(1f, 0.85f, 0.7f); lg.shadows = LightShadows.None;
             return h;
+        }
+
+        /// <summary>Gear looks; with no weapon found yet, the starting weapon wears the player's chosen finish.</summary>
+        public void Dress()
+        {
+            var w = info.gear[0];
+            if (!w.valid && info.look.FinishMod is WMod fm) w = Gear.Weapon(fm, Rarity.Rare);
+            if (w.valid || info.gear[1].valid) rig.ApplyGear(w, info.gear[1], info.cls);
+            rig.WeaponFinish(!info.gear[0].valid ? info.look.finish : 0);
         }
 
         AbilityDef[] abil;   // after skill tree swaps and upgrades (the tree can't change during a run)
@@ -334,6 +345,7 @@ namespace AshenCrown
         {
             riposteT = 1.6f;
             Fx.Num(Pos + Vector3.up * 2.3f, parry ? "PARRY" : "PERFECT DODGE", new Color(1f, 0.9f, 0.5f), 1.3f);
+            if (local) { if (parry) { RunStats.parries++; Feats.Add("parries"); } else { RunStats.perfectDodges++; Feats.Add("pdodges"); } }
             if (parry)
             {
                 var sp = Pos + Vector3.up * 1.2f + Flat(from - Pos).normalized * 0.5f;
@@ -592,9 +604,10 @@ namespace AshenCrown
                 ab = Vary(ab, variant);
             }
             else variant = 0;
+            if (slot == 0) { swingsTotal++; if (variant == 3) heavyTotal++; } else abilityUses++;
             var g = Game.I;
             Vector3 pos = Pos;
-            Vector3 aim = g.cam.AimPoint(Mathf.Max(ab.range, 3f), this);
+            Vector3 aim = testAim ?? g.cam.AimPoint(Mathf.Max(ab.range, 3f), this);
             Vector3 dir = Flat(aim - pos);
             if (dir.sqrMagnitude < 0.01f) dir = Flat(transform.forward);
             dir.Normalize();
@@ -656,8 +669,26 @@ namespace AshenCrown
         {
             var g = Game.I;
             var pt = g.FindInteract(Pos, out _);
+            var lore = g.FindLore(Pos);
+            if (lore != null && (pt == null || Flat(lore.t.position - Pos).magnitude < Flat(pt.t.position - Pos).magnitude))
+            {
+                // pages are personal: everyone reads their own
+                lore.taken = true;
+                foreach (var rr in lore.t.GetComponentsInChildren<Renderer>()) if (rr.name.Contains("Cube") && rr.transform.localScale.y < 0.02f) rr.enabled = false;
+                Lore.Find(lore.page);
+                Sfx.Ui("click");
+                return;
+            }
             if (pt == null) return;
             var r = g.castle.rooms[pt.room];
+            if (r.type == RoomType.Smithy)
+            {
+                int cost = Sim.SmithCost(info, pt.opt);
+                if (cost < 0) { Sfx.Ui("click"); return; }
+                if (!Camp.Spend(cost)) { g.Notice("Not enough souls", 2f); Sfx.Ui("click"); return; }
+                Sfx.Play("metal", Pos, 0.8f);
+                Feats.Add("smith");
+            }
             if (r.type == RoomType.Merchant)
             {
                 // souls are each player's own: pay here, the host hands out the goods
@@ -884,6 +915,7 @@ namespace AshenCrown
         {
             if (down) return;
             if (Game.I.godMode) { if (iframeT <= 0 && rollT <= 0.1f) Game.I.godDamage += amount; return; }
+            if (local && iframeT <= 0 && rollT <= 0.1f && amount > 0) { RunStats.damageTaken += amount; RunStats.hurtThisRoom = true; }
             if (iframeT > 0 || rollT > 0.1f)
             {
                 if (Time.time - dodgeStartT < 0.25f && amount >= 5) Counter(from, false);
@@ -962,6 +994,7 @@ namespace AshenCrown
         void GoDown()
         {
             hp = 0; down = true;
+            if (local) RunStats.falls++;
             rig.Hold("Death01");
             Sfx.Play("death", Pos, 0.9f);
             if (Lv(Up.SecondLife) > 0 && !info.secondLifeUsed)

@@ -10,6 +10,7 @@ namespace AshenCrown
         public int pid, conn;
         public string name;
         public HeroClass cls;
+        public Custom look;
         public Hero hero;
         public bool local;
         public readonly List<R> relics = new List<R>();
@@ -79,6 +80,7 @@ namespace AshenCrown
             Application.targetFrameRate = 144;
             Settings.Load();
             Camp.Load();
+            Difficulty.Load();
             Skills.Load();
             SteamService.Init();
             SteamService.OnJoinHost = id => JoinSteam(id);
@@ -130,6 +132,37 @@ namespace AshenCrown
             RenderSettings.reflectionIntensity = 1f;
         }
 
+        public Vector3 menuRoom;
+        readonly Transform[] menuHeroes = new Transform[4];
+
+        /// <summary>One of the four title-screen heroes, wearing your saved look for that class.</summary>
+        void MenuHero(int i)
+        {
+            if (menuHeroes[i]) Destroy(menuHeroes[i].gameObject);
+            var def = ClassDef.All[i];
+            var holder = new GameObject("MenuHero").transform;
+            holder.SetParent(view.transform);
+            holder.position = menuRoom + new Vector3((i - 1.5f) * 1.6f, 0, -1f);
+            holder.rotation = Quaternion.Euler(0, 180 + (i - 1.5f) * 12, 0);
+            var look = me != null && me.cls == def.id ? me.look : Custom.Load(def.id);
+            var rig = CharacterRig.Create(holder, def.mat, 1f, def.weaponR, def.weaponL, look);
+            rig.Loop(Hero.CalmIdle(def.id));
+            rig.gameObject.AddComponent<MenuPoser>().Init(rig, def.id, i * 2.3f);
+            if (def.id == HeroClass.Pyromancer && rig.handR) Fx.Flame(rig.handR, Vector3.zero, 0.35f);
+            if (look.FinishMod is WMod fm) rig.ApplyGear(Gear.Weapon(fm, Rarity.Rare), default, def.id);
+            rig.WeaponFinish(look.finish);
+            menuHeroes[i] = holder;
+        }
+
+        public Transform MenuHeroOf(HeroClass c) => menuHeroes[(int)c];
+
+        /// <summary>Rebuild your class's title-screen hero after a change of class or look.</summary>
+        public void RefreshMenuHero()
+        {
+            if (state != GameState.Lobby && state != GameState.Menu || !view || menuRoom == Vector3.zero) return;
+            if (me != null) MenuHero((int)me.cls);
+        }
+
         void ShowMenuScene()
         {
             ClearWorld();
@@ -142,19 +175,8 @@ namespace AshenCrown
             if (combat < 0) combat = 0;
             var room = castle.rooms[combat];
             // a few idle figures for the title screen
-            var rng = new System.Random(3);
-            for (int i = 0; i < 4; i++)
-            {
-                var def = ClassDef.All[i];
-                var holder = new GameObject("MenuHero").transform;
-                holder.SetParent(view.transform);
-                holder.position = room.Center + new Vector3((i - 1.5f) * 1.6f, 0, -1f);
-                holder.rotation = Quaternion.Euler(0, 180 + (i - 1.5f) * 12, 0);
-                var rig = CharacterRig.Create(holder, def.mat, 1f, def.weaponR, def.weaponL);
-                rig.Loop(Hero.CalmIdle(def.id));
-                rig.gameObject.AddComponent<MenuPoser>().Init(rig, def.id, i * 2.3f);
-                if (def.id == HeroClass.Pyromancer && rig.handR) Fx.Flame(rig.handR, Vector3.zero, 0.35f);
-            }
+            menuRoom = room.Center;
+            for (int i = 0; i < 4; i++) MenuHero(i);
             cam.Orbit(room.Center + Vector3.up * 1.2f, 7.5f);
         }
 
@@ -169,12 +191,11 @@ namespace AshenCrown
             else net = null;
             players.Clear();
             nextPid = 1;
-            me = new PlayerInfo { pid = 0, conn = -1, name = Settings.PlayerName, cls = Settings.cls, local = true };
+            me = new PlayerInfo { pid = 0, conn = -1, name = Settings.PlayerName, cls = Settings.cls, local = true, look = Custom.Load(Settings.cls) };
             for (int u = 0; u < (int)Up.Count; u++) me.ups[u] = (byte)Camp.level[u];
             SyncSkills(me);
             players.Add(me);
-            state = GameState.Lobby;
-            if (net == null) StartRun(); // solo
+            state = GameState.Lobby;   // solo too: the hero select screen, then "Begin the descent"
         }
 
         public void JoinIp(string address)
@@ -215,15 +236,25 @@ namespace AshenCrown
         {
             Settings.cls = c; Settings.Save();
             if (me == null) return;
-            me.cls = c;
+            me.cls = c; me.look = Custom.Load(c);
             if (IsHost) BroadcastLobby();
-            else Send(w.Reset(Msg.SetClass).U8((byte)c), true);
+            else { w.Reset(Msg.SetClass).U8((byte)c); me.look.Write(w); Send(w, true); }
+            RefreshMenuHero();
+        }
+
+        /// <summary>Difficulty or looks changed in the lobby: tell the party.</summary>
+        public void LobbyChanged()
+        {
+            if (me == null) return;
+            if (IsHost) BroadcastLobby();
+            else { w.Reset(Msg.SetClass).U8((byte)me.cls); me.look.Write(w); Send(w, true); }
         }
 
         void BroadcastLobby()
         {
             w.Reset(Msg.Lobby).U8(players.Count);
-            foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); foreach (var b in p.SkillRanks) w.U8(b); }
+            foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); foreach (var b in p.SkillRanks) w.U8(b); p.look.Write(w); }
+            w.U8((byte)Difficulty.level).U8(Difficulty.torment);
             BroadcastW(true);
         }
 
@@ -232,7 +263,55 @@ namespace AshenCrown
             if (!IsHost) return;
             seed = Random.Range(1, int.MaxValue);
             dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0;
+            RunStats.Reset();
+            if (net == null) RunSave.Clear();
+            resuming = null;
             BeginFloor(seed, 0, Area.Courtyard);
+        }
+
+        RunSaveData resuming;
+
+        /// <summary>Solo: pick up the saved run at the start of the floor it was on.</summary>
+        public void ContinueRun()
+        {
+            var d = RunSave.Peek();
+            if (d == null) return;
+            HostGame(false, false);
+            var c = (HeroClass)Mathf.Clamp(d.cls, 0, 3);
+            Settings.cls = c; me.cls = c; me.look = Custom.Load(c);
+            Difficulty.level = (Diff)Mathf.Clamp(d.diff, 0, 2); Difficulty.torment = d.torment;
+            dmgMul = d.dmgMul; cdMul = d.cdMul; hpBonus = d.hpBonus; staminaBonus = d.staminaBonus;
+            me.relics.Clear(); if (d.relics != null) foreach (var r in d.relics) me.relics.Add((R)r);
+            if (d.gear != null && d.gear.Length >= 6)
+                for (int s = 0; s < 2; s++)
+                    me.gear[s] = new Gear { slot = (GearSlot)s, valid = d.gear[s * 3] == 1, mod = (byte)d.gear[s * 3 + 1], rarity = (Rarity)d.gear[s * 3 + 2] };
+            me.secondLifeUsed = d.secondLifeUsed;
+            Camp.runSouls = d.runSouls;
+            RunStats.Reset();
+            RunStats.time = d.time; RunStats.kills = d.kills; RunStats.bossKills = d.bossKills; RunStats.parries = d.parries; RunStats.perfectDodges = d.perfectDodges;
+            RunStats.envKills = d.envKills; RunStats.damageDealt = d.damageDealt; RunStats.damageTaken = d.damageTaken; RunStats.bestHit = d.bestHit;
+            visited.Clear(); if (d.visited != null) foreach (var a in d.visited) if (a != d.area) visited.Add((Area)a);
+            resuming = d;
+            seed = d.seed;
+            BeginFloor(d.seed, d.floor, (Area)d.area);
+        }
+
+        void SaveRun()
+        {
+            if (net != null || !IsHost || me == null || AutoTest.Running) return;
+            var d = new RunSaveData
+            {
+                seed = seed, floor = floor, area = (int)area, cls = (int)me.cls, diff = (int)Difficulty.level, torment = Difficulty.torment,
+                runSouls = Camp.runSouls, hpBonus = hpBonus, staminaBonus = staminaBonus, dmgMul = dmgMul, cdMul = cdMul,
+                hpFrac = me.hero ? me.hero.hp / Mathf.Max(1, me.hero.maxHp) : 1f, time = RunStats.time,
+                secondLifeUsed = me.secondLifeUsed, kills = RunStats.kills, bossKills = RunStats.bossKills, parries = RunStats.parries,
+                perfectDodges = RunStats.perfectDodges, envKills = RunStats.envKills, damageDealt = RunStats.damageDealt, damageTaken = RunStats.damageTaken, bestHit = RunStats.bestHit,
+                stamp = System.DateTime.Now.ToString("d MMM HH:mm"),
+            };
+            var vis = new List<int>(); foreach (var a in visited) vis.Add((int)a); d.visited = vis.ToArray();
+            var rel = new List<int>(); foreach (var r in me.relics) rel.Add((int)r); d.relics = rel.ToArray();
+            d.gear = new[] { me.gear[0].valid ? 1 : 0, me.gear[0].mod, (int)me.gear[0].rarity, me.gear[1].valid ? 1 : 0, me.gear[1].mod, (int)me.gear[1].rarity };
+            RunSave.Write(d);
         }
 
         public Area area = Area.Courtyard;
@@ -261,6 +340,18 @@ namespace AshenCrown
                         if (pt.opt == 0 && st == 0) text = "break the cracked wall";
                         else if (pt.opt == 1 && st == 2) text = "open the hidden chest";
                         break;
+                    case RoomType.Smithy:
+                        {
+                            int cost = Sim.SmithCost(me, pt.opt);
+                            string what = pt.opt switch
+                            {
+                                0 => me != null && me.gear[0].valid ? "temper your weapon (+1 rarity)" : "forge you a fine weapon",
+                                1 => me != null && me.gear[1].valid ? "reinforce your armour (+1 rarity)" : "fit you with sturdy armour",
+                                _ => "reforge your weapon with a new power",
+                            };
+                            text = cost < 0 ? (pt.opt == 2 ? "reforge: find a weapon first" : "already as good as it gets") : $"blacksmith: {what} for {cost} souls  <color=#bbbbbb>(you have {Camp.souls})</color>";
+                            break;
+                        }
                     case RoomType.Merchant:
                         {
                             int cost = Sim.MerchantCost[pt.opt];
@@ -281,6 +372,14 @@ namespace AshenCrown
             }
             return best;
         }
+        /// <summary>The nearest unread lore page within reach.</summary>
+        public CastleView.LorePage FindLore(Vector3 pos)
+        {
+            if (!view) return null;
+            foreach (var lp in view.lorePages) if (!lp.taken && lp.t && Hero.Flat(lp.t.position - pos).magnitude < 2.2f) return lp;
+            return null;
+        }
+
         public Area[] nextAreas = new Area[0];        // the two portals after this floor's boss
         readonly List<Area> visited = new List<Area>();
 
@@ -304,7 +403,8 @@ namespace AshenCrown
             w.Reset(Msg.StartFloor).I32(s).U8(f).U8((byte)a).U8(opts.Length);
             foreach (var o in opts) w.U8((byte)o);
             w.U8((byte)players.Count);
-            foreach (var p in players) w.U8(p.pid).Str(p.name).U8((byte)p.cls);
+            foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); p.look.Write(w); }
+            w.U8((byte)Difficulty.level).U8(Difficulty.torment);
             BroadcastW(true);
             // host / solo: one frame of the loading screen first, then build
             hud.BeginLoading(Biome.Get(a));
@@ -348,12 +448,14 @@ namespace AshenCrown
             foreach (var p in players) if (p.hero && !p.hero.down) hp[p.pid] = p.hero.hp;
             ClearWorld();
             seed = s; floor = f;
-            if (f == 0)
+            var res = resuming; resuming = null;
+            if (f == 0 && res == null)
             {
                 foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; p.gear[0] = p.gear[1] = p.offer[0] = p.offer[1] = default; }
                 Camp.runSouls = 0; Camp.runs++;
             }
-            else Camp.Gain(10, me);
+            else if (res == null) Camp.Gain(10, me);
+            if (f > 0 && res == null && players.Count > 1) Feats.Award(Feat.Companions);
             Camp.Save();
             if (!hud.Loading) hud.BeginLoading(Biome.Get(a));   // clients: the screen covers the pop-in after the build
             castle = Castle.Generate(s, f, a);
@@ -367,13 +469,14 @@ namespace AshenCrown
                 var pos = castle.HeroSpawn(0, i++);
                 p.hero = Hero.Spawn(p, pos);
                 if (hp.TryGetValue(p.pid, out var h) && f > 0) p.hero.hp = Mathf.Min(p.hero.maxHp, h + p.hero.maxHp * 0.25f);
+                if (res != null && p.local) p.hero.hp = Mathf.Max(1, p.hero.maxHp * res.hpFrac);
             }
             state = GameState.Play;
             won = false;
-            if (IsHost && f == 0)
+            if (IsHost && f == 0 && res == null)
                 foreach (var p in players)
                     foreach (var rel in AshenCrown.Skills.Passives(p)) sim.GrantRelic(p, rel);   // skill tree passives
-            if (IsHost && f == 0)
+            if (IsHost && f == 0 && res == null)
                 foreach (var p in players)
                     if (p.Lv(Up.StartingRelic) > 0)
                     {
@@ -394,6 +497,8 @@ namespace AshenCrown
             Sfx.Ui("chime");
             floorLoading = false;
             hud.FloorReady();
+            SaveRun();
+            if (f == 0 && res == null && !Tutorial.Done && net == null && !AutoTest.Running) Tutorial.Begin();
         }
 
         bool floorLoading;
@@ -437,9 +542,18 @@ namespace AshenCrown
             Time.timeScale = Mathf.Min(Time.timeScale, scale);
         }
 
+        /// <summary>The boss's last moment: slow motion (solo) and a slow orbit around it.</summary>
+        public void BossFell(Enemy boss)
+        {
+            if (state != GameState.Play || !boss) return;
+            if (!AutoTest.Running) cam.KillCam(boss, 2.6f);
+            if (net == null && !AutoTest.Running) { stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + 1.9f); Time.timeScale = 0.22f; }
+        }
+
         public void HitStop(float seconds)
         {
             if (AutoTest.Running || state != GameState.Play) return;
+            if (Time.timeScale < 0.5f && Time.unscaledTime < stopUntil) return;   // already in slow motion
             stopUntil = Mathf.Max(stopUntil, Time.unscaledTime + seconds);
             Time.timeScale = 0.06f;
         }
@@ -456,7 +570,7 @@ namespace AshenCrown
                 state = GameState.Lobby;
                 ShowMenuScene();
                 BroadcastLobby();
-                if (net == null) { state = GameState.Menu; players.Clear(); me = null; }
+                // solo: straight back to the hero select screen
             }
         }
 
@@ -473,6 +587,8 @@ namespace AshenCrown
 
             if (state == GameState.Play)
             {
+                if (!hud.MenuOpen || net != null) RunStats.time += Time.deltaTime;
+                Tutorial.Tick(Time.deltaTime);
                 if (IsHost) sim?.Tick(Time.deltaTime);
                 foreach (var z in zones.Values) z.Tick(Time.deltaTime);
                 var dead = new List<ushort>();

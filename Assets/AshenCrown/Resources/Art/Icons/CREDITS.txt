@@ -1,0 +1,4 @@
+Icons: silhouettes from game-icons.net (https://game-icons.net), licensed CC BY 3.0
+(https://creativecommons.org/licenses/by/3.0/). Artists: Lorc, Delapouite, Skoll, Carl Olsen,
+Sbed, John Colburn and the other game-icons.net contributors. Coloured and framed for Ashen Crown
+by Tools/Assets/make_icons.py.

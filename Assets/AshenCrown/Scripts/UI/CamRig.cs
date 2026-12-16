@@ -29,7 +29,39 @@ namespace AshenCrown
 
         public Enemy introBoss; public float introT, introDur;
         Vector3 introFrom; Quaternion introFromRot;
-        public bool Cinematic => introT > 0;
+        public bool Cinematic => introT > 0 || killT > 0;
+
+        // ------------------------------------------------------------ boss kill: a slow orbit around the falling boss
+
+        Enemy killBoss; float killT, killDur; Vector3 killAt; float killYaw0;
+        public void KillCam(Enemy boss, float dur)
+        {
+            killBoss = boss; killDur = killT = dur; killAt = boss.transform.position;
+            killYaw0 = yaw + 70f; Locked = null;
+        }
+
+        void KillShot()
+        {
+            killT -= Time.unscaledDeltaTime;
+            float u = 1f - killT / killDur;
+            float s = killBoss ? killBoss.def.scale : 1.5f;
+            var c = killAt + Vector3.up * 1.2f * s;
+            float ang = killYaw0 + u * 70f;
+            var off = Quaternion.Euler(12f, ang, 0) * Vector3.back * (3.5f + 2.4f * s);
+            var pos = c + off;
+            var to = pos - c;
+            if (Physics.SphereCast(c, 0.3f, to.normalized, out var hit, to.magnitude, Layers.WorldMask)) pos = c + to.normalized * Mathf.Max(1.2f, hit.distance - 0.2f);
+            var rot = Quaternion.LookRotation(c - pos);
+            // ease out of the shot back to the hero over the last part
+            float back = Mathf.SmoothStep(0, 1, Mathf.Clamp01((u - 0.8f) / 0.2f));
+            if (back > 0 && follow)
+            {
+                var hp = follow.transform.position + Vector3.up * 1.65f + Quaternion.Euler(pitch, yaw, 0) * new Vector3(0.6f, 0.15f, -dist);
+                pos = Vector3.Lerp(pos, hp, back); rot = Quaternion.Slerp(rot, Quaternion.Euler(pitch, yaw, 0), back);
+            }
+            transform.SetPositionAndRotation(pos, rot);
+            if (killT <= 0) pivotInit = false;
+        }
 
         public void BossIntro(Enemy boss, float dur)
         {
@@ -127,6 +159,7 @@ namespace AshenCrown
             if (useShot) { transform.SetPositionAndRotation(shotOverride, shotRot); return; }
             if (photo) { PhotoFly(); return; }
             if (introT > 0) { IntroShot(); return; }
+            if (killT > 0) { KillShot(); return; }
 
             if (orbit || follow == null)
             {

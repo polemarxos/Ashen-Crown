@@ -5,7 +5,7 @@ using UnityEngine;
 namespace AshenCrown
 {
     /// <summary>Menus, lobby, in-game HUD and end screen (IMGUI).</summary>
-    public class Hud : MonoBehaviour
+    public partial class Hud : MonoBehaviour
     {
         public bool MenuOpen;
         string ipField;
@@ -116,7 +116,7 @@ namespace AshenCrown
         // gamepad cursor for menus: the left stick moves it, A clicks the button under it
         Vector2 padCursor = new Vector2(-1, -1);
         bool padClick;
-        bool PadMenus => Controls.UsingPad && (Game.I.state != GameState.Play || MenuOpen || campOpen || skillsOpen || settingsOpen);
+        bool PadMenus => Controls.UsingPad && (Game.I.state != GameState.Play || MenuOpen || campOpen || skillsOpen || settingsOpen || featsOpen || journalOpen);
 
         bool Button(Rect r, string text)
         {
@@ -233,7 +233,7 @@ namespace AshenCrown
             var g = Game.I;
             GUI.depth = 0;
             if (photo) { PhotoHud(); return; }
-            if (g.cam.Cinematic) { IntroHud(g); return; }
+            if (g.cam.Cinematic) { if (g.cam.introT > 0) IntroHud(g); return; }
             switch (g.state)
             {
                 case GameState.Menu: MainMenu(g); break;
@@ -241,6 +241,8 @@ namespace AshenCrown
                 case GameState.Play: Play(g); if (MenuOpen) Pause(g); break;
                 case GameState.End: Play(g); End(g); break;
             }
+            Toasts();
+            if (g.state == GameState.Play && !MenuOpen) { TutorialPanel(); LorePanel(); }
             if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen)
             {
                 var c = GUI.color;
@@ -276,7 +278,16 @@ namespace AshenCrown
             float bw = 420 * k, bh = 58 * k, x = (w - bw) / 2, y = h * 0.42f;
             if (settingsOpen) { SettingsPanel(new Rect(x - 70 * k, Mathf.Min(y, h - 740 * k), bw + 140 * k, 720 * k)); return; }
             if (campOpen) { CampPanel(g); return; }
-            if (Button(new Rect(x, y, bw, bh), "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
+            if (featsOpen) { FeatsPanel(); return; }
+            if (journalOpen) { JournalPanel(); return; }
+            var save = RunSave.Peek();
+            if (save != null)
+            {
+                var sb = Biome.Get((Area)save.area);
+                if (Button(new Rect(x, y - bh - 12 * k, bw, bh), $"Continue · {ClassDef.Get((HeroClass)save.cls).name} · {sb.name}")) g.ContinueRun();
+                GUI.Label(new Rect(x - 100 * k, y - bh - 40 * k, bw + 200 * k, 26 * k), $"Saved run: floor {save.floor + 1} of {Castle.FloorsPerAct}, {save.stamp} (you start that floor again)", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+            }
+            if (Button(new Rect(x, y, bw, bh), save != null ? "New solo run" : "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
             if (Button(new Rect(x, y, bw, bh), SteamService.Ready ? "Host Co-op (Steam invite)" : "Host Co-op (Steam not running)")) g.HostGame(true, false); y += bh + 12 * k;
             GUI.enabled = true;
@@ -285,8 +296,11 @@ namespace AshenCrown
             if (Button(new Rect(x + bw * 0.6f, y, bw * 0.4f, bh), "Join IP")) { Settings.lastIp = ipField; Settings.Save(); g.JoinIp(ipField.Trim()); }
             y += bh + 12 * k;
             if (Button(new Rect(x, y, bw * 0.32f, bh), "Camp")) campOpen = true;
-            if (Button(new Rect(x + bw * 0.34f, y, bw * 0.32f, bh), "Settings")) settingsOpen = true;
-            if (Button(new Rect(x + bw * 0.68f, y, bw * 0.32f, bh), "Quit")) Application.Quit();
+            if (Button(new Rect(x + bw * 0.34f, y, bw * 0.32f, bh), "Feats")) featsOpen = true;
+            if (Button(new Rect(x + bw * 0.68f, y, bw * 0.32f, bh), "Journal")) journalOpen = true;
+            y += bh + 12 * k;
+            if (Button(new Rect(x, y, bw * 0.49f, bh), "Settings")) settingsOpen = true;
+            if (Button(new Rect(x + bw * 0.51f, y, bw * 0.49f, bh), "Quit")) Application.Quit();
             GUI.Label(new Rect(x, y + bh + 10 * k, bw, 30 * k), $"Souls: {Camp.souls}   ·   Best floor: {Camp.bestFloor}   ·   Wins: {Camp.wins}", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
             if (Updater.Status != null) GUI.Label(new Rect(0, h - 70 * k, w, 30 * k), Updater.Status, new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
             GUI.Label(new Rect(12 * k, h - 34 * k, w, 30 * k), "v" + Application.version + (SteamService.Ready ? "   ·   Steam: " + SteamService.Name : "   ·   " + SteamService.Error), small);
@@ -334,7 +348,8 @@ namespace AshenCrown
             float sc = Mathf.Round(GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Quality.scale, 0.5f, 1f) * 20f) / 20f;
             if (!Mathf.Approximately(sc, Quality.scale)) Quality.scale = sc;
             y += 34 * k;
-            GUI.Label(new Rect(x, y, w, 26 * k), "Changes to grass take effect on the next floor.", small);
+            GUI.Label(new Rect(x, y, w * 0.6f, 26 * k), "Changes to grass take effect on the next floor.", small);
+            if (Tutorial.Done && Button(new Rect(x + w * 0.62f, y - 6 * k, w * 0.38f, 34 * k), "Replay tutorial")) { Tutorial.Done = false; Sfx.Ui("chime"); }
             y += 36 * k;
             if (Button(new Rect(x, y, w, 50 * k), "Back")) { Quality.ApplyScale(); Settings.Save(); settingsOpen = false; }
         }
@@ -343,7 +358,8 @@ namespace AshenCrown
         {
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.45f));
-            GUI.Label(new Rect(0, 30 * k, w, 70 * k), "The Party", big);
+            bool solo = g.net == null;
+            GUI.Label(new Rect(0, 30 * k, w, 70 * k), solo ? "Choose your hero" : "The Party", big);
             if (g.me == null)
             {
                 GUI.Label(new Rect(0, h * 0.45f, w, 50 * k), g.net != null ? g.net.Status : "Connecting...", center);
@@ -361,7 +377,7 @@ namespace AshenCrown
                 GUI.Label(new Rect(px + 20 * k, py + 36 * k, 400 * k, 26 * k), def.name + " · " + def.role, small);
                 py += 72 * k;
             }
-            for (int i = g.players.Count; i < 4; i++)
+            for (int i = g.players.Count; i < (solo ? 0 : 4); i++)
             {
                 Box(new Rect(px, py, 420 * k, 64 * k), new Color(0, 0, 0, 0.4f));
                 GUI.Label(new Rect(px + 20 * k, py + 18 * k, 400 * k, 30 * k), "<i>empty</i>", small);
@@ -375,14 +391,22 @@ namespace AshenCrown
                 GUI.Label(new Rect(px, py, 420 * k, 80 * k), "Friends join with your IP and UDP port " + Settings.port + ":\n" + LocalIps(), small);
                 py += 84 * k;
             }
-            if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) g.StartRun(); py += 70 * k; }
+            py = DifficultyRow(g, px, py);
+            if (g.IsHost) { if (Button(new Rect(px, py, 420 * k, 60 * k), "Begin the descent")) { customizeOpen = false; g.StartRun(); } py += 70 * k; }
             else { GUI.Label(new Rect(px, py, 420 * k, 40 * k), "Waiting for the host to start...", label); py += 50 * k; }
             if (Button(new Rect(px, py, 135 * k, 48 * k), "Camp")) campOpen = true;
             int pts = Skills.Points(g.me.cls);
             if (Button(new Rect(px + 142 * k, py, 135 * k, 48 * k), pts > 0 ? $"Skills ({pts})" : "Skills")) { skillsOpen = true; skillView = g.me.cls; }
-            if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), "Leave")) g.Leave();
+            if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), solo ? "Back" : "Leave")) g.Leave();
+            if (solo) GUI.Label(new Rect(px, py + 114 * k, 420 * k, 80 * k), "Pick a hero on the right, change their looks, spend skill points, then begin. Each hero levels up on its own.", new GUIStyle(small) { wordWrap = true });
+            if (Button(new Rect(px, py + 56 * k, 135 * k, 48 * k), "Looks")) OpenCustomize(g);
+            if (Button(new Rect(px + 142 * k, py + 56 * k, 135 * k, 48 * k), "Feats")) featsOpen = true;
+            if (Button(new Rect(px + 284 * k, py + 56 * k, 136 * k, 48 * k), "Journal")) journalOpen = true;
             if (campOpen) { CampPanel(g); return; }
             if (skillsOpen) { SkillsPanel(g); return; }
+            if (featsOpen) { FeatsPanel(); return; }
+            if (journalOpen) { JournalPanel(); return; }
+            if (customizeOpen) { CustomizePanel(g); return; }
 
             // class cards
             float cx = 540 * k, cw = (w - cx - 60 * k) / 2 - 10 * k, ch = (h - 180 * k) / 2 - 10 * k;
@@ -396,12 +420,19 @@ namespace AshenCrown
                 GUI.Label(new Rect(r.x + 16 * k, r.y + 14 * k, r.width, 40 * k), $"<size={Mathf.RoundToInt(30 * k)}><b>{def.name}</b></size>  {def.role} · {def.hp} health", label);
                 GUI.Label(new Rect(r.xMax - 176 * k, r.y + 18 * k, 160 * k, 30 * k), $"Level {Skills.Level(def.id)}", new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
                 float ay = r.y + 60 * k;
-                GUI.Label(new Rect(r.x + 16 * k, ay, r.width - 32 * k, 26 * k), $"<b>{Controls.SlotKeys[0]}</b>  {def.basic.name}", small); ay += 28 * k;
+                float isz = 40 * k;
+                var bi = Art.Icon(def.basic.name);
+                if (bi) GUI.DrawTexture(new Rect(r.x + 16 * k, ay, isz, isz), bi);
+                GUI.Label(new Rect(r.x + 24 * k + isz, ay + 8 * k, r.width - 40 * k - isz, 26 * k), $"<b>{Controls.SlotKeys[0]}</b>  {def.basic.name}", small); ay += isz + 6 * k;
+                float rowH2 = Mathf.Min(50 * k, (r.yMax - 64 * k - ay) / 4f);
                 for (int a = 0; a < 4; a++)
                 {
                     var ab = def.abilities[a];
-                    GUI.Label(new Rect(r.x + 16 * k, ay, r.width - 32 * k, 48 * k), $"<b>{Controls.SlotKeys[a + 1]}</b>  <color=#eec777>{ab.name}</color>  {ab.desc}  <i>({ab.cooldown:0}\u00a0s)</i>", small);
-                    ay += 50 * k;
+                    var ai = Art.Icon(ab.name);
+                    float sz = Mathf.Min(isz, rowH2 - 4 * k);
+                    if (ai) GUI.DrawTexture(new Rect(r.x + 16 * k, ay, sz, sz), ai);
+                    GUI.Label(new Rect(r.x + 24 * k + isz, ay, r.width - 40 * k - isz, rowH2), $"<b>{Controls.SlotKeys[a + 1]}</b>  <color=#eec777>{ab.name}</color>  {ab.desc}  <i>({ab.cooldown:0}\u00a0s)</i>", small);
+                    ay += rowH2;
                 }
                 if (!sel && Button(new Rect(r.xMax - 170 * k, r.yMax - 56 * k, 150 * k, 44 * k), "Choose")) g.SetClass(def.id);
             }
@@ -452,9 +483,17 @@ namespace AshenCrown
                     if (rk > 0) Box(new Rect(nr.x, nr.y, 5 * k, nr.height), Gold);
                     if (t > 0) Box(new Rect(nr.center.x - 2 * k, nr.y - 14 * k, 4 * k, 14 * k), Skills.Rank(c, idx - 1) > 0 ? Gold * 0.8f : new Color(0.3f, 0.3f, 0.3f, 0.6f));
                     string kind = n.kind switch { SkillKind.Stat => "Stat", SkillKind.Upgrade => "Ability upgrade", SkillKind.Passive => "Passive", _ => "Ability swap" };
+                    var nic = Art.Icon(n.kind switch { SkillKind.Stat => "_stat", SkillKind.Upgrade => "_upgrade", SkillKind.Passive => "_passive", _ => n.name }) ?? Art.Icon("_upgrade");
+                    float nsz = Mathf.Min(44 * k, nr.height - 50 * k);
+                    if (nic)
+                    {
+                        var oc = GUI.color; if (!open) GUI.color = new Color(0.45f, 0.45f, 0.45f, 1f);
+                        GUI.DrawTexture(new Rect(nr.xMax - 14 * k - nsz, nr.y + 38 * k, nsz, nsz), nic);
+                        GUI.color = oc;
+                    }
                     GUI.Label(new Rect(nr.x + 14 * k, nr.y + 6 * k, nr.width - 120 * k, 36 * k), $"<b>{n.name}</b>  <color=#999999>{kind}</color>", open ? label : new GUIStyle(label) { normal = { textColor = new Color(0.55f, 0.55f, 0.55f) } });
                     GUI.Label(new Rect(nr.xMax - 110 * k, nr.y + 8 * k, 96 * k, 26 * k), new string('■', rk) + new string('□', n.max - rk), new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
-                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 40 * k, nr.width - 28 * k, nr.height - 84 * k), Skills.Describe(c, n), new GUIStyle(small) { wordWrap = true });
+                    GUI.Label(new Rect(nr.x + 14 * k, nr.y + 40 * k, nr.width - 40 * k - nsz, nr.height - 84 * k), Skills.Describe(c, n), new GUIStyle(small) { wordWrap = true });
                     if (rk < n.max)
                     {
                         GUI.enabled = Skills.CanBuy(c, idx) && g.state != GameState.Play;
@@ -540,11 +579,14 @@ namespace AshenCrown
                     ry += 30 * k;
                 }
             }
+            if (journalOpen) { JournalPanel(); return; }
             if (Button(new Rect(x, y, bw, bh), "Resume")) MenuOpen = false; y += bh + 12 * k;
+            if (Button(new Rect(x, y, bw, bh), "Journal")) journalOpen = true; y += bh + 12 * k;
             if (Button(new Rect(x, y, bw, bh), "Settings")) settingsOpen = true; y += bh + 12 * k;
             if (g.IsHost && Button(new Rect(x, y, bw, bh), "Abandon run")) { MenuOpen = false; g.HostGameEnd(false); }
             if (g.IsHost) y += bh + 12 * k;
-            if (Button(new Rect(x, y, bw, bh), "Leave to menu")) { MenuOpen = false; g.Leave(); }
+            if (Button(new Rect(x, y, bw, bh), g.net == null ? "Save and quit to menu" : "Leave to menu")) { MenuOpen = false; g.Leave(); }
+            if (g.net == null) GUI.Label(new Rect(x - 60 * k, y + bh + 2 * k, bw + 120 * k, 24 * k), "Solo runs are saved at the start of each floor", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
             y += bh + 30 * k;
             GUI.Label(new Rect(x - 160 * k, y, bw + 320 * k, 200 * k),
                 "<b>Keyboard</b>  WASD move · Shift sprint · Mouse look · Space dodge · LMB attack (hold to charge) · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on · P photo mode\n\n" +
@@ -564,16 +606,19 @@ namespace AshenCrown
                 string lvl = Skills.lastLevelsUp > 0 ? $"  ·  <color=#eec777><b>Level up! {cd.name} is now level {Skills.Level(g.me.cls)}</b></color> (spend points in Skills)" : $"  ·  {cd.name} level {Skills.Level(g.me.cls)}";
                 GUI.Label(new Rect(0, h * 0.3f + 196 * k, w, 34 * k), $"+{Skills.lastGain} XP{lvl}", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             }
-            float bw = 420 * k, x = (w - bw) / 2, y = h * 0.6f;
+            RunSummary(new Rect(w / 2 - 430 * k, h * 0.3f + 240 * k, 860 * k, 150 * k));
+            float bw = 420 * k, x = (w - bw) / 2, y = h * 0.3f + 410 * k;
             if (g.IsHost)
             {
-                if (Button(new Rect(x, y, bw, 58 * k), g.net != null ? "Back to the party" : "Back to the menu")) g.BackToLobby();
+                if (Button(new Rect(x, y, bw, 58 * k), g.net != null ? "Back to the party" : "Back to hero select")) g.BackToLobby();
             }
             else GUI.Label(new Rect(0, y, w, 40 * k), "Waiting for the host...", center);
             if (Button(new Rect(x, y + 70 * k, bw, 50 * k), "Leave")) g.Leave();
         }
 
         // ------------------------------------------------------------ play HUD
+
+        readonly float[] readyFlash = new float[5];
 
         struct WorldLabel { public Rect rect; public float depth; public int priority; public System.Action<Rect> draw; }
         readonly List<WorldLabel> labels = new List<WorldLabel>();
@@ -747,20 +792,35 @@ namespace AshenCrown
             {
                 var ab = hero.Ability(s);
                 var r = new Rect(sx + s * (sw + gap), sy, sw, sw);
-                Box(r, Panel);
-                Box(new Rect(r.x, r.y, r.width, 4 * k), hero.def.color * (s == 4 ? 1f : 0.7f));
-                GUI.Label(new Rect(r.x + 4 * k, r.y + 8 * k, r.width - 8 * k, 50 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(14 * k) });
-                GUI.Label(new Rect(r.x, r.yMax - 28 * k, r.width, 24 * k), Controls.SlotKeys[s], new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+                Box(new Rect(r.x - 2 * k, r.y - 2 * k, r.width + 4 * k, r.height + 4 * k), s == 4 ? hero.def.color * 0.9f : new Color(0, 0, 0, 0.8f));
+                var ic = Art.Icon(ab.name);
+                if (ic) GUI.DrawTexture(r, ic);
+                else { Box(r, Panel); GUI.Label(new Rect(r.x + 4 * k, r.y + 8 * k, r.width - 8 * k, 50 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(14 * k) }); }
+                // name above the slot, key in a chip at the corner
+                GUI.Label(new Rect(r.x - 10 * k, r.y - 22 * k, r.width + 20 * k, 20 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(13 * k), normal = { textColor = new Color(0.9f, 0.86f, 0.78f, 0.85f) } });
+                var kr = new Rect(r.xMax - 30 * k, r.yMax - 24 * k, 30 * k, 24 * k);
+                Box(kr, new Color(0, 0, 0, 0.75f));
+                GUI.Label(kr, Controls.SlotKeys[s], new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(14 * k), fontStyle = FontStyle.Bold, normal = { textColor = Gold } });
                 if (hero.cd[s] > 0)
                 {
                     float f = hero.cd[s] / Mathf.Max(0.01f, hero.cdMax[s]);
-                    Box(new Rect(r.x, r.y + r.height * (1 - f), r.width, r.height * f), new Color(0, 0, 0, 0.65f));
-                    if (s > 0) GUI.Label(r, Mathf.CeilToInt(hero.cd[s]).ToString(), center);
+                    Box(new Rect(r.x, r.y, r.width, r.height * f), new Color(0, 0, 0, 0.62f));
+                    Box(new Rect(r.x, r.y + r.height * f - 1.5f * k, r.width, 3 * k), new Color(1f, 0.85f, 0.5f, 0.5f));
+                    if (s > 0) GUI.Label(r, Mathf.CeilToInt(hero.cd[s]).ToString(), new GUIStyle(center) { fontSize = Mathf.RoundToInt(30 * k) });
+                    readyFlash[s] = 1f;
+                }
+                else if (readyFlash[s] > 0)
+                {
+                    // just came off cooldown: a short bright flash
+                    if (s > 0) Box(r, new Color(1f, 0.9f, 0.6f, 0.35f * readyFlash[s]));
+                    readyFlash[s] = Mathf.Max(0, readyFlash[s] - Time.deltaTime * 3f);
                 }
             }
 
             // interact prompt
-            if (g.FindInteract(hero.Pos, out var what) != null)
+            if (g.FindLore(hero.Pos) is CastleView.LorePage)
+                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  read the page", new GUIStyle(center) { wordWrap = true });
+            else if (g.FindInteract(hero.Pos, out var what) != null)
                 GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  " + what, new GUIStyle(center) { wordWrap = true });
             if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
             if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid && !MenuOpen && !settingsOpen)
@@ -827,6 +887,7 @@ namespace AshenCrown
                 {
                     RoomType.Boss => new Color(0.6f, 0.12f, 0.08f),
                     RoomType.Merchant => new Color(0.65f, 0.52f, 0.2f),
+                    RoomType.Smithy => new Color(0.7f, 0.38f, 0.18f),
                     RoomType.Shrine => new Color(0.25f, 0.42f, 0.6f),
                     RoomType.Treasure or RoomType.Secret => new Color(0.6f, 0.5f, 0.15f),
                     RoomType.Altar => new Color(0.5f, 0.08f, 0.12f),
@@ -845,7 +906,7 @@ namespace AshenCrown
                 if (st == 1) Box(new Rect(rr.x, rr.y, rr.width, rr.height), new Color(1f, 0.2f, 0.1f, 0.18f + 0.12f * Mathf.Sin(Time.time * 6)));
                 string icon = r.type switch
                 {
-                    RoomType.Boss => "B", RoomType.Merchant => "$", RoomType.Shrine => "+", RoomType.Treasure => st == 3 ? "" : "*",
+                    RoomType.Boss => "B", RoomType.Merchant => "$", RoomType.Smithy => "T", RoomType.Shrine => "+", RoomType.Treasure => st == 3 ? "" : "*",
                     RoomType.Secret => st == 3 ? "" : "*", RoomType.Altar => st == 3 ? "" : "A", RoomType.Arena => st >= 2 ? "" : "!", RoomType.Ambush => "",
                     _ => "",
                 };

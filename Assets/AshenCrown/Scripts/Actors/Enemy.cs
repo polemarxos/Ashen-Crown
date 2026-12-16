@@ -40,6 +40,13 @@ namespace AshenCrown
         Transform modelRoot;
         ParticleSystem handGlow;
 
+        static Transform FindDeep(Transform t, string n)
+        {
+            if (t.name == n) return t;
+            foreach (Transform c in t) { var f = FindDeep(c, n); if (f) return f; }
+            return null;
+        }
+
         public static float SpawnTime(EnemyType t)
         {
             var def = EnemyDef.Get(t);
@@ -47,7 +54,10 @@ namespace AshenCrown
             return def.boss ? 3.2f : 0.9f;   // bosses wait out their intro
         }
 
-        public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room)
+        public bool elite;      // a wandering champion: bigger, golden, worth more
+        bool met;
+
+        public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room, bool elite = false)
         {
             var def = EnemyDef.Get(type);
             var go = new GameObject(def.name + " " + id);
@@ -59,6 +69,36 @@ namespace AshenCrown
             e.rig = CharacterRig.Create(go.transform, def.mat, def.scale, def.weaponR, def.weaponL);
             e.modelRoot = e.rig.transform;
             if (!def.boss) e.rig.Vary(id * 7919 + (int)type * 31);
+            e.elite = elite;
+            if (elite)
+            {
+                e.rig.transform.localScale *= 1.22f;
+                e.rig.height *= 1.22f;
+                go.name = "Champion " + go.name;
+                var aura = Fx.Embers(e.rig.transform, Vector3.up * 1.1f, 0.7f, new Color(1f, 0.78f, 0.3f));
+                var em = aura.emission; em.rateOverTime = 18;
+                var l = new GameObject("ChampionLight").AddComponent<Light>();
+                l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up * 2.2f;
+                l.type = LightType.Point; l.color = new Color(1f, 0.75f, 0.35f); l.range = 5; l.intensity = 1.6f;
+            }
+            if (type == EnemyType.Mimic && e.rig.model)
+            {
+                // a chest grown onto its back, lid open like a jaw
+                var chest = Art.Prop("treasure_chest", 0.8f, e.rig.transform, pos + Vector3.up * 1.2f, 0, false);
+                var spine = e.rig.model.Find("root") ? FindDeep(e.rig.model, "spine_03") : null;
+                if (spine) { chest.transform.SetParent(spine, true); chest.transform.localPosition = new Vector3(0, 0.05f, 0.18f); chest.transform.localRotation = Quaternion.Euler(-80, 0, 0); }
+                e.rig.Flash();
+            }
+            if (type == EnemyType.Thief && e.rig.model)
+            {
+                // a bulging sack of souls on his back, glowing faintly
+                var spine = FindDeep(e.rig.model, "spine_03");
+                if (spine)
+                {
+                    var sack = CastleView.Prim(PrimitiveType.Sphere, spine, new Vector3(0, 0.1f, -0.25f), new Vector3(0.45f, 0.5f, 0.4f), Art.Mat("C_Cloth_Purple"));
+                    Fx.Embers(sack, Vector3.zero, 0.3f, new Color(0.6f, 0.8f, 1f));
+                }
+            }
             e.modelRoot.localPosition = Vector3.down * 2f * def.scale;
             e.riseT = 0;
             if (def.ranged && def.weaponL != "bow" && e.rig.handR)
@@ -173,6 +213,7 @@ namespace AshenCrown
                     if (d < bd) { bd = d; best = p.hero; }
                 }
                 rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
+                if (!met && state != 0 && state != 5 && Game.I.me?.hero && Hero.Flat(Game.I.me.hero.Pos - transform.position).magnitude < 22f) { met = true; Bestiary.Meet(def.id); }
                 rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
                 rig.SetWound(Mathf.Clamp01((rig.hurt - 0.1f) * 1.3f));
                 if (def.undead && state == 1) Sfx.Voice("growl", transform.position, 0.3f, 0.02f, 1.5f, 6f);
@@ -418,6 +459,14 @@ namespace AshenCrown
             }
             bool crit = (flags & 1) != 0;
             bool weak = (flags & 16) != 0, resist = (flags & 32) != 0;
+            // run summary: blows that came from our own hero (the nearest hero to where the blow came from)
+            var g0 = Game.I;
+            if (g0.me?.hero)
+            {
+                Hero nearest = null; float nd = float.MaxValue;
+                foreach (var p in g0.players) if (p.hero) { float d = Hero.Flat(p.hero.Pos - from).sqrMagnitude; if (d < nd) { nd = d; nearest = p.hero; } }
+                if (nearest == g0.me.hero) { RunStats.damageDealt += amount; if (amount > RunStats.bestHit) { RunStats.bestHit = amount; RunStats.bestHitOn = def.name; } }
+            }
             var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : weak ? new Color(1f, 0.8f, 0.45f) : resist ? new Color(0.62f, 0.62f, 0.62f) : Color.white;
             // the first time a weapon type works well (or badly) on this enemy, say so
             if ((weak || resist) && !typeShown) { typeShown = true; Fx.Num(transform.position + Vector3.up * (rig.height + 0.9f), weak ? "WEAK SPOT" : "RESISTS", weak ? new Color(1f, 0.8f, 0.45f) : new Color(0.7f, 0.7f, 0.7f), 0.75f); }
@@ -460,11 +509,30 @@ namespace AshenCrown
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
         }
 
+        /// <summary>Gone without dying (the thief slipping away): a puff of smoke.</summary>
+        public void Escape()
+        {
+            state = 5;
+            Vfx.Impact(transform.position + Vector3.up * 0.8f, Vector3.up, ImpactKind.Dust, 30);
+            Fx.Burst(transform.position + Vector3.up, new Color(0.3f, 0.3f, 0.35f), 1.5f, 30, 0.4f);
+            Sfx.Play("roll", transform.position, 0.6f);
+            Destroy(gameObject);
+        }
+
         public void Die()
         {
             if (state == 5) return;
             state = 5;
             hp = 0;
+            // bestiary, run summary, feats (every peer counts the party's kills)
+            Bestiary.Kill(def.id);
+            RunStats.kills++;
+            Feats.Add("kills");
+            if (def.boss) { RunStats.bossKills++; Feats.Add("bosses"); }
+            if (elite) RunStats.eliteKills++;
+            if (def.id == EnemyType.Thief) Feats.Award(Feat.ThiefCatcher);
+            if (def.id == EnemyType.Mimic) Feats.Award(Feat.MimicHunter);
+            if (def.boss) Game.I.BossFell(this);
             pending.Clear();
             // ordinary enemies fall as ragdolls, pushed away from the last blow; bosses keep their death animation
             if (def.boss) rig.Hold("Death01");

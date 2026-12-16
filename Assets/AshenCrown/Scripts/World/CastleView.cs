@@ -32,6 +32,7 @@ namespace AshenCrown
             v.outdoor = c.biome.outdoor;
             if (v.outdoor) { v.MakeOutdoor(); v.Kickables(new System.Random(c.seed + c.floor * 53)); } else v.Make();
             v.Secrets();
+            v.PlaceLore();
             return v;
         }
 
@@ -447,6 +448,7 @@ namespace AshenCrown
                     else Breakables.Mark(Art.Prop("gothic_statue", 3.2f, root, c + new Vector3(0, 0, hd - 2f), 180), 0.6f, 4, StoneDust);
                     break;
                 case RoomType.Merchant: Merchant(r, root); break;
+                case RoomType.Smithy: Smithy(r, root); break;
                 case RoomType.Altar: Altar(r, root); break;
                 case RoomType.Ambush:
                     {
@@ -652,6 +654,65 @@ namespace AshenCrown
         }
 
         // ------------------------------------------------------------ special encounters
+
+        /// <summary>The blacksmith: an anvil, a glowing forge, the smith at work, three services.</summary>
+        void Smithy(Room r, Transform root)
+        {
+            var c = r.Center;
+            var rng = new System.Random(r.index * 31 + 7);
+            var at = c + new Vector3(0, 0, 1.4f);
+            Anvil(root, at, rng);
+            var smith = new GameObject("Smith").transform;
+            smith.SetParent(root, false); smith.position = at + new Vector3(0, 0, 1.1f); smith.rotation = Quaternion.Euler(0, 180, 0);
+            var npc = CharacterRig.Create(smith, "K_Captain", 1.05f, "ornate_medieval_mace", null);
+            npc.Loop("Mining_Loop", 0.8f);
+            smith.gameObject.AddComponent<SmithSparks>().Init(at + Vector3.up * 0.85f);
+            Art.Prop("wooden_crate_01", 0.7f, root, at + new Vector3(-2.4f, 0, 1.2f), 30);
+            Art.Prop("wine_barrel_01", 1.0f, root, at + new Vector3(2.6f, 0, 1.0f), 10);
+            // racks with a blade, a shield and a hammer as the three services
+            string[] goods = { "ornate_medieval_mace", "kite_shield", "wooden_axe" };
+            for (int i = 0; i < 3; i++)
+            {
+                var wp = c + new Vector3(-2.4f + i * 2.4f, 0, -1.6f);
+                Prim(PrimitiveType.Cube, root, wp + new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 0.6f), Art.Mat("T_dark_wooden_planks"));
+                var item = Art.Prop(goods[i], i == 1 ? 0.8f : 0.7f, root, wp + new Vector3(0, 0.95f, 0), 80, false);
+                item.transform.rotation = i == 1 ? Quaternion.Euler(70, 0, 0) : Quaternion.Euler(0, 80, 90);
+                var spot = new GameObject("Service " + i).transform; spot.SetParent(root, false); spot.position = wp + Vector3.back * 0.9f;
+                AddPoint(r.index, i, spot);
+            }
+            PointLight(root, c + new Vector3(0, 3.2f, 0), new Color(1f, 0.7f, 0.45f), 12, 1.4f);
+        }
+
+        // ------------------------------------------------------------ lore pages: one somewhere on each floor (read on your own)
+
+        public class LorePage { public Transform t; public int page; public bool taken; }
+        public readonly List<LorePage> lorePages = new List<LorePage>();
+
+        void PlaceLore()
+        {
+            var rng = new System.Random(castle.seed * 13 + castle.floor * 977 + 5);
+            if (rng.NextDouble() > 0.85) return;
+            var rooms = castle.rooms.FindAll(x => x.type != RoomType.Boss && x.type != RoomType.Start);
+            if (rooms.Count == 0) return;
+            var r = rooms[rng.Next(rooms.Count)];
+            for (int tries = 0; tries < 30; tries++)
+            {
+                var p = new Vector3(Mathf.Lerp(r.rect.xMin + 2f, r.rect.xMax - 2f, (float)rng.NextDouble()), 0, Mathf.Lerp(r.rect.yMin + 2f, r.rect.yMax - 2f, (float)rng.NextDouble()));
+                if (!castle.Walkable(p)) continue;
+                var t = new GameObject("LorePage").transform; t.SetParent(transform, false); t.position = p;
+                // a small lectern with a pale page and a faint glow
+                var wood = Art.Mat("T_dark_wooden_planks");
+                Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.45f, 0), new Vector3(0.12f, 0.45f, 0.12f), wood);
+                var top = Prim(PrimitiveType.Cube, t, new Vector3(0, 0.95f, 0), new Vector3(0.6f, 0.05f, 0.45f), wood);
+                top.localRotation = Quaternion.Euler(-25, 0, 0);
+                var page = Prim(PrimitiveType.Cube, t, new Vector3(0, 0.99f, 0.01f), new Vector3(0.36f, 0.01f, 0.28f), Art.Glow(new Color(1f, 0.92f, 0.75f), 1.3f));
+                page.localRotation = Quaternion.Euler(-25, 0, 0);
+                PointLight(t, new Vector3(0, 1.5f, 0), new Color(1f, 0.85f, 0.6f), 4f, 0.9f);
+                Fx.Embers(t, Vector3.up * 1f, 0.3f, new Color(1f, 0.85f, 0.5f));
+                lorePages.Add(new LorePage { t = t, page = Lore.Next(rng) });
+                break;
+            }
+        }
 
         void Merchant(Room r, Transform root)
         {

@@ -20,6 +20,36 @@ namespace AshenCrown
         class RoomRun { public List<List<EnemyType>> waves = new List<List<EnemyType>>(); public int wave; public float nextT, arenaEnd; }
         public const float ArenaTime = 40f;
         public static readonly int[] MerchantCost = { 20, 50, 35 };   // heal, relic, gear
+
+        /// <summary>Blacksmith prices for this player's gear (-1 = can't: maxed, or nothing to reforge).</summary>
+        public static int SmithCost(PlayerInfo p, int opt)
+        {
+            if (p == null) return -1;
+            if (opt == 2) return p.gear[0].valid ? 30 : -1;
+            var gr = p.gear[opt & 1];
+            if (!gr.valid) return 25;
+            return gr.rarity >= Rarity.Legendary ? -1 : new[] { 40, 70, 110 }[(int)gr.rarity];
+        }
+
+        void Smith(PlayerInfo p, int opt)
+        {
+            int slot = opt == 2 ? 0 : opt & 1;
+            var gr = p.gear[slot];
+            if (opt == 2)
+            {
+                if (!gr.valid) return;
+                var mods = new List<WMod>(); for (int i = 1; i < (int)WMod.Count; i++) if ((WMod)i != gr.W) mods.Add((WMod)i);
+                gr.mod = (byte)mods[Random.Range(0, mods.Count)];
+            }
+            else if (!gr.valid) gr = slot == 0 ? Gear.Weapon(WMod.Plain, Rarity.Common) : Gear.Armour(AMod.Plain, Rarity.Common);
+            else if (gr.rarity < Rarity.Legendary) gr.rarity++;
+            else return;
+            p.gear[slot] = gr;
+            var gw = new Writer(); gw.Reset(Msg.GearSet).U8(p.pid); gr.Write(gw);
+            g.Broadcast(gw, true);
+            g.OnGear(p, slot);
+            g.HostNotice(p.name + " had the blacksmith work on their gear");
+        }
         bool cursed;                                                    // altar: enemies hit harder this floor
         readonly Dictionary<int, RoomRun> runs = new Dictionary<int, RoomRun>();
 
@@ -33,6 +63,115 @@ namespace AshenCrown
         {
             g = game; c = game.castle;
             dist = new int[c.W, c.H];
+            // random events for this floor
+            if (!c.FinalFloor && Random.value < 0.4f) thiefAt = Random.Range(35f, 110f);
+            if (g.floor >= 1 && !c.FinalFloor && Random.value < 0.45f) championAt = Random.Range(45f, 120f);
+            mimicChance = g.floor >= 1 ? 0.3f : 0f;
+            if (AutoTest.Running && AutoTest.ForceEvents) { thiefAt = 4f; championAt = 6f; mimicChance = 1f; }
+        }
+
+        // ------------------------------------------------------------ random events: the thief, a wandering champion, mimics
+
+        float thiefAt = -1, championAt = -1, mimicChance, floorTime;
+        Enemy thief; float thiefT;
+
+        bool FightOn { get { foreach (var s in g.roomState) if (s == 1) return true; return false; } }
+
+        Vector3 EventSpot(float minD, float maxD)
+        {
+            Hero h = null; foreach (var p in g.players) if (p.hero && !p.hero.down) { h = p.hero; break; }
+            if (!h) return Vector3.zero;
+            for (int t = 0; t < 80; t++)
+            {
+                var p = h.Pos + Quaternion.Euler(0, Random.Range(0f, 360f), 0) * Vector3.forward * Random.Range(minD, maxD);
+                p.y = 0;
+                if (!c.Walkable(p)) continue;
+                int ri = c.RoomAt(p);
+                if (ri >= 0 && (g.roomState[ri] == 1 || (c.rooms[ri].Gated && g.roomState[ri] == 0))) continue;   // not in a fight, not in a room that would start one
+                return p;
+            }
+            return Vector3.zero;
+        }
+
+        void Events(float dt)
+        {
+            floorTime += dt;
+            if (thiefAt > 0 && floorTime >= thiefAt && !FightOn)
+            {
+                var p = EventSpot(9f, 16f);
+                if (p != Vector3.zero)
+                {
+                    thiefAt = -1;
+                    thief = SpawnEnemy(EnemyType.Thief, p, -1);
+                    thief.engage = true; thiefT = 0;
+                    g.HostNotice("A thief is making off with a sack of souls! Catch him!");
+                }
+            }
+            if (championAt > 0 && floorTime >= championAt && !FightOn)
+            {
+                var p = EventSpot(18f, 30f);
+                if (p != Vector3.zero)
+                {
+                    championAt = -1;
+                    var ae = c.biome.enemies;
+                    SpawnEnemy(Random.value < 0.6f ? ae[3] : ae[0], p, -1, true);
+                    g.HostNotice("A champion stalks this floor. It is hunting you.");
+                }
+            }
+            if (thief && thief.Alive)
+            {
+                thiefT += dt;
+                float near = float.MaxValue;
+                foreach (var pl in g.players) if (pl.hero && !pl.hero.down) near = Mathf.Min(near, Hero.Flat(pl.hero.Pos - thief.transform.position).magnitude);
+                if (thiefT > 24f || near > 40f)
+                {
+                    g.enemies.Remove(thief.id);
+                    w.Reset(Msg.Escape).U16(thief.id); g.Broadcast(w, true);
+                    thief.Escape();
+                    g.HostNotice("The thief got away");
+                    thief = null;
+                }
+            }
+        }
+
+        /// <summary>The thief runs from the nearest hero, cutting sideways when cornered.</summary>
+        void Flee(Enemy e, float dt)
+        {
+            var pos = e.transform.position;
+            Vector3 away = Vector3.zero;
+            foreach (var p in g.players)
+            {
+                if (!p.hero || p.hero.down) continue;
+                var d = Hero.Flat(pos - p.hero.Pos);
+                away += d.normalized / Mathf.Max(1f, d.magnitude * 0.3f);
+            }
+            if (away.sqrMagnitude < 1e-4f) away = e.transform.forward;
+            var dir = away.normalized;
+            // look a little ahead: blocked → try left or right
+            if (!c.Walkable(pos + dir * 1.5f))
+            {
+                var l = Quaternion.Euler(0, 75, 0) * dir; var r = Quaternion.Euler(0, -75, 0) * dir;
+                dir = c.Walkable(pos + l * 1.5f) ? l : c.Walkable(pos + r * 1.5f) ? r : -dir;
+            }
+            Move(e, dir, e.def.speed, dt);
+            Face(e, dir, dt * 8f);
+        }
+
+        /// <summary>Knocked into lava, bog or poison: the world finishes the job.</summary>
+        void EnvCheck(Enemy e)
+        {
+            if (e.def.boss || !e.Alive) return;
+            foreach (var z in g.zones.Values)
+            {
+                if (z.kind != ZoneKind.Lava && z.kind != ZoneKind.Bog && z.kind != ZoneKind.Poison) continue;
+                if (Hero.Flat(z.pos - e.transform.position).magnitude > z.radius * 0.9f) continue;
+                var at = e.transform.position;
+                if (z.kind == ZoneKind.Lava) { Combo("Into the lava", at); HitEnemy(e, e.maxHp * 2f, null, true, 0, false); }
+                else if (z.kind == ZoneKind.Bog) { Combo("Swallowed by the bog", at); HitEnemy(e, e.maxHp * 0.65f, null, false, 2f, false); }
+                else { Combo("Poisoned pit", at); HitEnemy(e, e.maxHp * 0.45f, null, false, 1f, false); }
+                e.knockVel = Vector3.zero;
+                return;
+            }
         }
 
         int N => Mathf.Max(1, g.players.Count);
@@ -50,6 +189,7 @@ namespace AshenCrown
             if (g.state != GameState.Play) return;
 
             Rooms(dt);
+            Events(dt);
             flowT -= dt;
             if (flowT <= 0) { flowT = 0.25f; Flow(); Surround(); }
             var list = new List<Enemy>(g.enemies.Values);
@@ -273,20 +413,20 @@ namespace AshenCrown
             return r.Center;
         }
 
-        public Enemy SpawnEnemy(EnemyType t, Vector3 pos, int room)
+        public Enemy SpawnEnemy(EnemyType t, Vector3 pos, int room, bool elite = false)
         {
             var def = EnemyDef.Get(t);
             ushort id = nextEnemy++;
-            float hp = Mathf.Round(def.hp * HpScale(def.boss));
+            float hp = Mathf.Round(def.hp * HpScale(def.boss) * Difficulty.EnemyHp * (elite ? 3.2f : 1f));
             Vector3 face = Vector3.zero;
             foreach (var p in g.players) if (p.hero) { face = p.hero.Pos - pos; break; }
             float yaw = face.sqrMagnitude > 0.01f ? Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg : 180;
-            var e = Enemy.Spawn(id, t, pos, yaw, hp, room);
+            var e = Enemy.Spawn(id, t, pos, yaw, hp, room, elite);
             e.stateT = Enemy.SpawnTime(t);
-            e.damageMul = DmgScale;
+            e.damageMul = DmgScale * Difficulty.EnemyDmg * (elite ? 1.35f : 1f);
             e.attackCd = Random.Range(0.3f, 1.2f);
             g.enemies[id] = e;
-            w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room);
+            w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room).U8(elite ? 1 : 0);
             g.Broadcast(w, true);
             if (def.boss) Sfx.Play("roar", pos, 1f, 0.3f);
             return e;
@@ -434,6 +574,7 @@ namespace AshenCrown
                 var np = e.transform.position + e.knockVel * dt;
                 bool inRoom = e.room < 0 || g.roomState[e.room] != 1 || c.rooms[e.room].Contains(np, 0.5f);
                 if (c.Walkable(np) && inRoom) e.transform.position = np;
+                if (e.knockVel.sqrMagnitude > 4f) { EnvCheck(e); if (!e.Alive) return; }
                 e.knockVel = Vector3.MoveTowards(e.knockVel, Vector3.zero, 40f * dt);
             }
             if (e.stunT > 0) { e.stunT -= dt; e.state = 4; if (e.stunT <= 0) e.state = 1; return; }
@@ -445,8 +586,9 @@ namespace AshenCrown
                 if ((z.kind == ZoneKind.Oil || z.kind == ZoneKind.Sanctuary) && Hero.Flat(z.pos - e.transform.position).magnitude < z.radius) slow = 0.5f;
             }
             if (e.slowT > 0) slow *= 0.65f;
-            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f);
+            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f) * Difficulty.EnemySpeed;
 
+            if (def.id == EnemyType.Thief && (e.state == 1 || e.state == 6)) { e.state = 1; Flee(e, dt); return; }
             var target = Target(e);
             var pos = e.transform.position;
 
@@ -1136,6 +1278,16 @@ namespace AshenCrown
 
         bool AnyHas(R r) { foreach (var p in g.players) if (p.Has(r)) return true; return false; }
 
+        void TreasureReward()
+        {
+            var b = (Blessing)Random.Range(0, 4);
+            g.ApplyBlessing(b);
+            w.Reset(Msg.Blessing).U8((byte)b);
+            g.Broadcast(w, true);
+            GrantRandomRelics();
+            foreach (var op in g.players) OfferGear(op);
+        }
+
         void Combo(string name, Vector3 at)
         {
             g.ShowCombo(name, at);
@@ -1183,7 +1335,7 @@ namespace AshenCrown
                 for (int i = 0; i < (int)R.Count; i++)
                 {
                     var r = (R)i;
-                    if (!p.Has(r) || Stacks(r)) pool.Add(r);
+                    if ((!p.Has(r) || Stacks(r)) && Feats.RelicOpen(r)) pool.Add(r);
                 }
                 if (p.cls != HeroClass.Pyromancer) pool.Remove(R.SplitShot);
                 if (pool.Count > 0) GrantRelic(p, pool[Random.Range(0, pool.Count)]);
@@ -1394,6 +1546,14 @@ namespace AshenCrown
             g.enemies.Remove(e.id);
             w.Reset(Msg.EnemyDie).U16(e.id);
             g.Broadcast(w, true);
+            if (e.elite)
+            {
+                g.HostNotice("The champion has fallen! Its treasure is yours.");
+                GrantRandomRelics();
+                foreach (var p in g.players) OfferGear(p);
+            }
+            if (e.def.id == EnemyType.Mimic) TreasureReward();
+            if (e.def.id == EnemyType.Thief) foreach (var p in g.players) OfferGear(p);
             if (e.def.boss)
             {
                 foreach (var o in new List<Enemy>(g.enemies.Values)) if (o && o.Alive) Kill(o);
@@ -1423,13 +1583,16 @@ namespace AshenCrown
                         g.HostNextFloor(g.nextAreas[opt]);
                         return;
                     }
+                case RoomType.Smithy:
+                    Smith(p, opt);   // paid by the buyer
+                    return;
                 case RoomType.Merchant:
                     // the buyer already paid with their own souls
                     if (opt == 0) HealPlayer(p, 9999);
                     else if (opt == 1)
                     {
                         var pool = new List<R>();
-                        for (int i = 0; i < (int)R.Count; i++) { var rr = (R)i; if (!p.Has(rr) || Stacks(rr)) pool.Add(rr); }
+                        for (int i = 0; i < (int)R.Count; i++) { var rr = (R)i; if ((!p.Has(rr) || Stacks(rr)) && Feats.RelicOpen(rr)) pool.Add(rr); }
                         if (p.cls != HeroClass.Pyromancer) pool.Remove(R.SplitShot);
                         if (pool.Count > 0) GrantRelic(p, pool[Random.Range(0, pool.Count)]);
                     }
@@ -1466,13 +1629,17 @@ namespace AshenCrown
                     break;
                 case RoomType.Treasure:
                     {
-                        var b = (Blessing)Random.Range(0, 4);
-                        g.ApplyBlessing(b);
-                        w.Reset(Msg.Blessing).U8((byte)b);
-                        g.Broadcast(w, true);
                         g.HostRoom(room, 3);
-                        GrantRandomRelics();
-                        foreach (var op in g.players) OfferGear(op);
+                        if (Random.value < mimicChance)
+                        {
+                            // the chest bites back
+                            var at = r.Center + new Vector3(0, 0, 0.5f);
+                            var m = SpawnEnemy(EnemyType.Mimic, at, -1);
+                            m.stateT = 0.6f; m.engage = true;
+                            g.HostNotice("The chest was a mimic!");
+                            break;
+                        }
+                        TreasureReward();
                         break;
                     }
 

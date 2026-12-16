@@ -115,9 +115,11 @@ namespace AshenCrown
             float mul = 1f + 0.2f * Level(Up.Fortune);
             if (me != null && me.Has(R.SoulHarvest)) mul += 0.5f;
             if (me != null && me.gear[1].valid && me.gear[1].A == AMod.Gilded) mul += 0.25f;
+            mul *= Difficulty.Reward;
             int n = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
             runSouls += n;
             souls += n;
+            if (runSouls >= 300) Feats.Award(Feat.Hoarder);
         }
 
         public static int KillSouls(EnemyType t) => t switch
@@ -125,6 +127,7 @@ namespace AshenCrown
             EnemyType.AshenKing => 60,
             EnemyType.Brute or EnemyType.Golem => 5,
             EnemyType.Cultist or EnemyType.Wraith or EnemyType.Wretch or EnemyType.SkeletonArcher or EnemyType.Soldier => 2,
+            EnemyType.Thief => 45, EnemyType.Mimic => 25,
             _ => EnemyDef.Get(t).boss ? 40 : 1,
         };
 

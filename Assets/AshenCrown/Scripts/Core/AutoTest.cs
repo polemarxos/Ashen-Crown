@@ -15,6 +15,7 @@ namespace AshenCrown
     {
         public static bool Running;
         public static bool SkipIntros;   // world tours skip the boss fly-ins to save time
+        public static bool ForceEvents, AllowFeats;   // events scenario: thief / champion / mimic right away
         public static bool Requested => Environment.GetCommandLineArgs().Contains("-autotest");
         string dir, scenario;
         int shot;
@@ -264,7 +265,7 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ animation check: frame sequences at 30 fps
 
-        IEnumerator Rec(string name, int frames, Action<int> step, Func<Vector3> sideOf = null, float side = 5.5f)
+        IEnumerator Rec(string name, int frames, Action<int> step, Func<Vector3> sideOf = null, float side = 3.4f)
         {
             var ad = Path.Combine(dir, "anim"); Directory.CreateDirectory(ad);
             var g = Game.I;
@@ -275,8 +276,8 @@ namespace AshenCrown
                 {
                     var c = sideOf();
                     g.cam.useShot = true;
-                    g.cam.shotOverride = c + new Vector3(side, 1.5f, -side * 0.35f);
-                    g.cam.shotRot = Quaternion.LookRotation(c + Vector3.up * 1.0f - g.cam.shotOverride);
+                    g.cam.shotOverride = c + new Vector3(side, 1.35f, -side * 0.3f);
+                    g.cam.shotRot = Quaternion.LookRotation(c + Vector3.up * 1.05f - g.cam.shotOverride);
                 }
                 else g.cam.useShot = false;
                 yield return new WaitForEndOfFrame();
@@ -308,6 +309,7 @@ namespace AshenCrown
             {
                 SwapClass(g, c);
                 H().Teleport(at); H().yaw = yaw; H().transform.rotation = Quaternion.Euler(0, yaw, 0);
+                H().testAim = at + Quaternion.Euler(0, yaw, 0) * Vector3.forward * 4f;   // swing the way it faces
                 g.cam.Follow(H());
             }
             var c0 = start.Center;
@@ -352,7 +354,7 @@ namespace AshenCrown
             Place(HeroClass.Warden, c0 + new Vector3(-6f, 0, 0), 90f);
             yield return Rec("runattack_warden", 100, i =>
             {
-                var h = H(); h.autoMove = i < 85 ? Vector3.right : Vector3.zero;
+                var h = H(); h.autoMove = i < 85 ? Vector3.right : Vector3.zero; h.testAim = h.Pos + Vector3.right * 4f;
                 if (i == 20 || i == 50) h.TestSwing(i == 20 ? 0 : 1);
             }, () => H().Pos);
             // 7. enemies attacking (side view on the hero, who just stands guard)
@@ -369,7 +371,7 @@ namespace AshenCrown
                 { t += Time.deltaTime; H().autoMove = Hero.Flat(fightRoom.Center - H().Pos).normalized * 0.6f; yield return null; }
                 H().autoMove = Vector3.zero;
                 Time.captureFramerate = 30;
-                yield return Rec("enemies_attack", 160, i => { H().autoMove = Vector3.zero; }, () => H().Pos, 6.5f);
+                yield return Rec("enemies_attack", 160, i => { H().autoMove = Vector3.zero; }, () => H().Pos, 5.5f);
                 // 8. locked on, strafing round them
                 yield return Rec("strafe_lockon", 90, i =>
                 {

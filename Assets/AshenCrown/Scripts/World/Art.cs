@@ -333,6 +333,18 @@ namespace AshenCrown
             return clip;
         }
 
+        static readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
+        /// <summary>HUD icon for an ability (by its name) or a menu icon ("_trophy", "_book"...). Null if none.</summary>
+        public static Texture2D Icon(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (icons.TryGetValue(name, out var t)) return t;
+            string slug = name.Trim('_').ToLowerInvariant().Replace(' ', '_').Replace("'", "");
+            t = Resources.Load<Texture2D>("Art/Icons/icon_" + slug);
+            icons[name] = t;
+            return t;
+        }
+
         public static bool HasClip(string name)
         {
             Clip("Idle_Loop");

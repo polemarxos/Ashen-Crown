@@ -85,7 +85,14 @@ namespace AshenCrown
                 QualitySettings.shadowDistance = 40f * Quality.ShadowMul;
             }
 
-            if (b.outdoor) new GameObject("SkyMotion").AddComponent<SkyMotion>().transform.SetParent(parent, false);
+            WeatherDirector.Reset();
+            if (b.outdoor)
+            {
+                var sm = new GameObject("SkyMotion");
+                sm.transform.SetParent(parent, false);
+                sm.AddComponent<SkyMotion>();
+                if (Game.I.state == GameState.Play || Game.I.castle == null || Game.I.castle.biome == b) sm.AddComponent<WeatherDirector>().Init(b, Game.I.castle != null ? Game.I.castle.seed * 7 + floor : 1);
+            }
 
             if (b.weather != Weather.None)
             {
@@ -104,7 +111,7 @@ namespace AshenCrown
     {
         float rot, nextBolt, flashT = -1, thunderAt = -1, baseAmb, baseExp;
         Light bolt; Material sky; Vector3 sunE;
-        bool storm;
+        public bool storm;
 
         void Start()
         {
@@ -115,7 +122,12 @@ namespace AshenCrown
             baseAmb = RenderSettings.ambientIntensity;
             storm = b != null && (b.weather == Weather.Rain || b.id == Area.Marsh);
             nextBolt = Time.time + Random.Range(6f, 14f);
-            if (storm)
+            MakeBolt();
+        }
+
+        void MakeBolt()
+        {
+            if (!bolt)
             {
                 bolt = new GameObject("Lightning").AddComponent<Light>();
                 bolt.transform.SetParent(transform, false);
@@ -131,7 +143,9 @@ namespace AshenCrown
             float dt = Time.deltaTime;
             if (sky && sky.HasProperty("_Rotation")) { rot = (rot + dt * 0.35f) % 360f; sky.SetFloat("_Rotation", rot); }
             if (Sky.sun) { sunE.y += dt * 0.05f; Sky.sun.transform.rotation = Quaternion.Euler(sunE); }
-            if (!storm) return;
+            float ambM = WeatherDirector.amb, expM = WeatherDirector.exp;
+            if (flashT < 0) { RenderSettings.ambientIntensity = baseAmb * ambM; if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * expM); }
+            if (!storm && !WeatherDirector.stormy) return;
             if (Time.time > nextBolt && flashT < 0)
             {
                 flashT = 0;
@@ -146,9 +160,9 @@ namespace AshenCrown
                 float k = flashT < 0.08f ? 1f : flashT < 0.14f ? 0.2f : flashT < 0.24f ? 0.85f : Mathf.Clamp01(1f - (flashT - 0.24f) / 0.5f) * 0.5f;
                 bolt.enabled = k > 0.01f;
                 bolt.intensity = k * 1.6f;
-                RenderSettings.ambientIntensity = baseAmb * (1f + k * 1.2f);
-                if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * (1f + k * 3f));
-                if (flashT > 0.8f) { flashT = -1; bolt.enabled = false; RenderSettings.ambientIntensity = baseAmb; if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp); }
+                RenderSettings.ambientIntensity = baseAmb * ambM * (1f + k * 1.2f);
+                if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * expM * (1f + k * 3f));
+                if (flashT > 0.8f) { flashT = -1; bolt.enabled = false; RenderSettings.ambientIntensity = baseAmb * ambM; if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * expM); }
             }
             if (thunderAt > 0 && Time.time > thunderAt)
             {
@@ -157,6 +171,67 @@ namespace AshenCrown
                 Sfx.Play("boom", cam + Random.onUnitSphere * 3f, 0.4f, 0f);
                 Game.I.cam.Shake(0.08f);
             }
+        }
+    }
+
+    /// <summary>
+    /// Weather that changes during a floor (outdoors): a storm rolls in, fog thickens, a blizzard blows up or
+    /// night falls — and later passes. The schedule comes from the floor's seed, so everyone in co-op sees the
+    /// same sky at roughly the same moment.
+    /// </summary>
+    public class WeatherDirector : MonoBehaviour
+    {
+        public static float amb = 1f, exp = 1f; public static bool stormy;
+        enum Kind { Storm, Fog, Blizzard, Night }
+        Kind kind; float startAt, holdFor, t, k;
+        float baseFog, baseSun; Color baseFogCol, baseSunCol;
+        WeatherFx extra; bool announced, ended;
+        Biome b;
+
+        public static void Reset() { amb = 1f; exp = 1f; stormy = false; }
+
+        public void Init(Biome biome, int seed)
+        {
+            b = biome;
+            var rng = new System.Random(seed);
+            var kinds = new System.Collections.Generic.List<Kind> { Kind.Night };
+            if (b.id == Area.Frostpeak) kinds.Add(Kind.Blizzard);
+            else { kinds.Add(Kind.Storm); kinds.Add(Kind.Fog); }
+            kind = kinds[rng.Next(kinds.Count)];
+            startAt = AutoTest.Running && AutoTest.ForceEvents ? 3f : 60f + (float)rng.NextDouble() * 120f;
+            holdFor = 70f + (float)rng.NextDouble() * 80f;
+            if (rng.NextDouble() < 0.25 && !(AutoTest.Running && AutoTest.ForceEvents)) startAt = float.MaxValue;   // some floors keep their weather
+            baseFog = RenderSettings.fogDensity; baseFogCol = RenderSettings.fogColor;
+            if (Sky.sun) { baseSun = Sky.sun.intensity; baseSunCol = Sky.sun.color; }
+        }
+
+        void Update()
+        {
+            if (Game.I.state != GameState.Play) return;
+            t += Time.deltaTime;
+            float want = t >= startAt && t < startAt + holdFor ? 1f : 0f;
+            k = Mathf.MoveTowards(k, want, Time.deltaTime / 22f);   // a slow change, about 20 seconds
+            if (want > 0 && !announced) { announced = true; Game.I.Notice(kind switch { Kind.Storm => "A storm rolls in", Kind.Fog => "Fog rolls in", Kind.Blizzard => "A blizzard blows up", _ => "Night falls" }, 3f); }
+            if (want == 0 && announced && !ended && k < 0.5f) { ended = true; if (kind != Kind.Night) Game.I.Notice(kind == Kind.Fog ? "The fog lifts" : "The storm passes", 2.5f); }
+            float s = Mathf.SmoothStep(0, 1, k);
+            float fogM = 1f, sunM = 1f; Color sunTint = Color.white; amb = 1f; exp = 1f; stormy = false;
+            switch (kind)
+            {
+                case Kind.Storm: fogM = 1f + 0.7f * s; sunM = 1f - 0.6f * s; amb = 1f - 0.35f * s; exp = 1f - 0.45f * s; stormy = s > 0.4f; break;
+                case Kind.Fog: fogM = 1f + 1.6f * s; sunM = 1f - 0.3f * s; amb = 1f - 0.1f * s; exp = 1f - 0.25f * s; break;
+                case Kind.Blizzard: fogM = 1f + 1.9f * s; sunM = 1f - 0.5f * s; amb = 1f - 0.2f * s; exp = 1f - 0.4f * s; break;
+                case Kind.Night: fogM = 1f + 0.2f * s; sunM = 1f - 0.82f * s; sunTint = Color.Lerp(Color.white, new Color(0.55f, 0.65f, 1f), s); amb = 1f - 0.55f * s; exp = 1f - 0.75f * s; break;
+            }
+            RenderSettings.fogDensity = baseFog * fogM;
+            RenderSettings.fogColor = kind == Kind.Night ? Color.Lerp(baseFogCol, baseFogCol * 0.35f, s) : kind == Kind.Storm ? Color.Lerp(baseFogCol, baseFogCol * 0.7f, s) : baseFogCol;
+            if (Sky.sun) { Sky.sun.intensity = baseSun * sunM; Sky.sun.color = baseSunCol * sunTint; }
+            if ((kind == Kind.Storm || kind == Kind.Blizzard) && s > 0.05f && !extra && b.weather != (kind == Kind.Storm ? Weather.Rain : Weather.Snow))
+            {
+                var go = new GameObject("WeatherChange"); go.transform.SetParent(transform, false);
+                extra = go.AddComponent<WeatherFx>(); extra.Init(kind == Kind.Storm ? Weather.Rain : Weather.Snow);
+            }
+            if (extra) extra.Rate(s);
+            if (kind == Kind.Storm) { Shader.SetGlobalFloat("_GlobalWet", Mathf.Max(b.weather == Weather.Rain ? 0.75f : b.wet * 0.5f, 0.75f * s)); Shader.SetGlobalFloat("_GlobalRain", Mathf.Max(b.weather == Weather.Rain ? 1f : 0f, s)); }
         }
     }
 
@@ -228,6 +303,15 @@ namespace AshenCrown
             r.shadowCastingMode = ShadowCastingMode.Off;
             p.Play();
             return p;
+        }
+
+        float[] baseRates;
+        /// <summary>Scale the particle rate (weather coming in or easing off).</summary>
+        public void Rate(float k)
+        {
+            var all = GetComponentsInChildren<ParticleSystem>();
+            if (baseRates == null) { baseRates = new float[all.Length]; for (int i = 0; i < all.Length; i++) baseRates[i] = all[i].emission.rateOverTime.constant; }
+            for (int i = 0; i < all.Length && i < baseRates.Length; i++) { var em = all[i].emission; em.rateOverTime = baseRates[i] * k * (kind == Weather.Snow ? 2.5f : 1f); }
         }
 
         void LateUpdate()

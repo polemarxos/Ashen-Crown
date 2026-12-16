@@ -17,6 +17,24 @@ namespace AshenCrown
         public bool beard;
         public int skin = -1;          // 0 light, 1 dark, -1 by seed
         public int shade = -1;         // outfit colour variant 0..2, -1 by seed
+        public Color skinTint = Color.white, hairTint = new Color(-1, 0, 0), dyeTint = Color.white;
+        public bool custom;
+
+        /// <summary>A player's own look (Custom) laid over the class's look.</summary>
+        public Look With(Custom c, bool helmed)
+        {
+            var l = (Look)MemberwiseClone();
+            l.custom = true;
+            l.female = c.body == 1;
+            l.skin = Custom.SkinTex[c.skin % Custom.SkinTex.Length];
+            l.skinTint = Custom.SkinTint[c.skin % Custom.SkinTint.Length];
+            l.hair = helmed ? null : Custom.HairAssets[c.hair % Custom.HairAssets.Length];
+            l.hairTint = Custom.HairTint[c.hairCol % Custom.HairTint.Length];
+            l.beard = c.beard == 1 && !l.female;
+            l.shade = Custom.DyeShade[c.dye % Custom.DyeShade.Length];
+            l.dyeTint = Custom.DyeTint[c.dye % Custom.DyeTint.Length];
+            return l;
+        }
 
         public static readonly Dictionary<string, Look> ByMat = new Dictionary<string, Look>
         {
@@ -47,12 +65,13 @@ namespace AshenCrown
             var rng = new System.Random(seed);
             int skin = l.skin >= 0 ? l.skin : rng.Next(2);
             string skinMat = $"CH_{(l.female ? "Female" : "Male")}_{(skin == 0 ? "Light" : "Dark")}";
+            var skinM = Tinted(skinMat, l.skinTint);
             foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
                 string n = r.name.ToLowerInvariant();
-                var m = n.Contains("eyebrow") || n.Contains("brow") ? "CH_Brows" : n.Contains("eye") ? "CH_Eyes" : skinMat;
+                var m = n.Contains("eyebrow") || n.Contains("brow") ? Art.Mat("CH_Brows") : n.Contains("eye") ? Art.Mat("CH_Eyes") : skinM;
                 var mats = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                for (int i = 0; i < mats.Length; i++) mats[i] = Art.Mat(m);
+                for (int i = 0; i < mats.Length; i++) mats[i] = m;
                 r.sharedMaterials = mats;
                 r.updateWhenOffscreen = true;
             }
@@ -60,7 +79,21 @@ namespace AshenCrown
         }
 
         /// <summary>Skin another model's meshes (outfit, hair) onto this body's bones, by bone name.</summary>
-        public static void Attach(Transform body, string asset, string mat, string[] hide, float inflate)
+        static readonly Dictionary<string, Material> tinted = new Dictionary<string, Material>();
+        /// <summary>A shared copy of a material with its colour multiplied (skin tones, hair colours, dyes).</summary>
+        public static Material Tinted(string mat, Color tint)
+        {
+            var src = Art.Mat(mat);
+            if (!src || (Mathf.Approximately(tint.r, 1) && Mathf.Approximately(tint.g, 1) && Mathf.Approximately(tint.b, 1))) return src;
+            string key = mat + tint.ToString();
+            if (tinted.TryGetValue(key, out var m) && m) return m;
+            m = new Material(src) { name = mat + "_tint" };
+            m.color = src.color * tint;
+            tinted[key] = m;
+            return m;
+        }
+
+        public static void Attach(Transform body, string asset, string mat, string[] hide, float inflate, Color? tint = null)
         {
             var src = Art.CharacterAsset(asset);
             if (!src) return;
@@ -84,7 +117,8 @@ namespace AshenCrown
                 if (r.rootBone && bones.TryGetValue(r.rootBone.name, out var rb)) r.rootBone = rb;
                 if (inflate > 0 && r.sharedMesh) r.sharedMesh = Inflated(r.sharedMesh, inflate);
                 var mats = new Material[Mathf.Max(1, r.sharedMaterials.Length)];
-                for (int i = 0; i < mats.Length; i++) mats[i] = Art.Mat(mat);
+                var mm = tint.HasValue ? Tinted(mat, tint.Value) : Art.Mat(mat);
+                for (int i = 0; i < mats.Length; i++) mats[i] = mm;
                 r.sharedMaterials = mats;
                 r.updateWhenOffscreen = true;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;

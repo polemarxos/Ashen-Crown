@@ -48,7 +48,7 @@ namespace AshenCrown
                 switch (e.type)
                 {
                     case NetEv.Connected:
-                        if (!IsHost) { w.Reset(Msg.Hello).Str(Settings.PlayerName).U8((byte)Settings.cls).U16(Proto.Version); WriteUps(w); Send(w, true); }
+                        if (!IsHost) { w.Reset(Msg.Hello).Str(Settings.PlayerName).U8((byte)Settings.cls).U16(Proto.Version); WriteUps(w); Custom.Load(Settings.cls).Write(w); Send(w, true); }
                         break;
                     case NetEv.Disconnected:
                         if (IsHost)
@@ -99,6 +99,7 @@ namespace AshenCrown
             if (players.Count >= 4) { w.Reset(Msg.Reject).Str("The party is full"); net.Send(conn, w.buf, w.len, true); return; }
             var p = new PlayerInfo { pid = nextPid++, conn = conn, name = string.IsNullOrWhiteSpace(name) ? "Player" : name, cls = cls };
             ReadUps(r, p);
+            p.look = Custom.Read(r);
             players.Add(p);
             w.Reset(Msg.Welcome).U8(p.pid);
             net.Send(conn, w.buf, w.len, true);
@@ -115,7 +116,7 @@ namespace AshenCrown
             switch (m)
             {
                 case Msg.SetClass:
-                    if (state == GameState.Lobby) { p.cls = (HeroClass)Mathf.Clamp(r.U8(), 0, 3); BroadcastLobby(); }
+                    if (state == GameState.Lobby) { p.cls = (HeroClass)Mathf.Clamp(r.U8(), 0, 3); p.look = Custom.Read(r); BroadcastLobby(); }
                     break;
                 case Msg.PState:
                     if (p.hero && !p.local) p.hero.ReadState(r, Time.time);
@@ -177,7 +178,7 @@ namespace AshenCrown
             switch (m)
             {
                 case Msg.Welcome:
-                    me = new PlayerInfo { pid = r.U8(), name = Settings.PlayerName, cls = Settings.cls, local = true };
+                    me = new PlayerInfo { pid = r.U8(), name = Settings.PlayerName, cls = Settings.cls, local = true, look = Custom.Load(Settings.cls) };
                     SyncSkills(me);
                     break;
                 case Msg.Reject:
@@ -194,6 +195,7 @@ namespace AshenCrown
                             var p = players.Find(x => x.pid == pid) ?? new PlayerInfo { pid = pid };
                             p.name = name; p.cls = cls;
                             for (int k = 0; k < Skills.Nodes; k++) p.skills[(int)cls][k] = (byte)r.U8();
+                            p.look = Custom.Read(r);
                             p.local = me != null && pid == me.pid;
                             if (p.local) SyncSkills(p);
                             if (p.local) me = p;
@@ -201,6 +203,7 @@ namespace AshenCrown
                         }
                         foreach (var old in players) if (!list.Contains(old) && old.hero) Destroy(old.hero.gameObject);
                         players.Clear(); players.AddRange(list);
+                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.torment = r.U8();
                         if (state == GameState.Play || state == GameState.End) { state = GameState.Lobby; ShowMenuScene(); }
                         break;
                     }
@@ -216,10 +219,12 @@ namespace AshenCrown
                             int pid = r.U8(); string name = r.Str(); var cls = (HeroClass)r.U8();
                             var p = players.Find(x => x.pid == pid) ?? new PlayerInfo { pid = pid };
                             p.name = name; p.cls = cls; p.local = me != null && pid == me.pid;
+                            p.look = Custom.Read(r);
                             if (p.local) me = p;
                             list.Add(p);
                         }
                         players.Clear(); players.AddRange(list);
+                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.torment = r.U8();
                         if (f == 0) { dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0; }
                         LoadFloor(s, f, ar, opts);
                         break;
@@ -253,10 +258,16 @@ namespace AshenCrown
                         if (p?.hero && !p.local) p.hero.CastVisual(slot, pos, dir, aim, target);
                         break;
                     }
+                case Msg.Escape:
+                    {
+                        ushort id = (ushort)r.U16();
+                        if (enemies.TryGetValue(id, out var e) && e) { enemies.Remove(id); e.Escape(); }
+                        break;
+                    }
                 case Msg.EnemySpawn:
                     {
-                        ushort id = (ushort)r.U16(); var type = (EnemyType)r.U8(); var pos = r.V2(); float yaw = r.Yaw(); float hp = r.F(); int room = r.U8();
-                        if (!enemies.ContainsKey(id)) enemies[id] = Enemy.Spawn(id, type, pos, yaw, hp, room);
+                        ushort id = (ushort)r.U16(); var type = (EnemyType)r.U8(); var pos = r.V2(); float yaw = r.Yaw(); float hp = r.F(); int room = r.U8(); bool elite = r.U8() == 1;
+                        if (!enemies.ContainsKey(id)) enemies[id] = Enemy.Spawn(id, type, pos, yaw, hp, room, elite);
                         break;
                     }
                 case Msg.EnemyAttack:
@@ -387,6 +398,12 @@ namespace AshenCrown
         public void ApplyRoom(int idx, byte st)
         {
             if (idx < 0 || idx >= roomState.Length) return;
+            // Untouchable: a fight you were in, cleared without taking a hit
+            var rm = castle.rooms[idx];
+            bool fightRoom = rm.type == RoomType.Combat || rm.type == RoomType.Elite || rm.type == RoomType.Ambush || rm.type == RoomType.Arena || rm.type == RoomType.Boss;
+            if (fightRoom && st == 1) RunStats.hurtThisRoom = false;
+            if (fightRoom && st == 2 && roomState[idx] == 1 && me?.hero && !me.hero.down && rm.Contains(me.hero.Pos, 1f) && !RunStats.hurtThisRoom && !godMode)
+            { RunStats.roomsUntouched++; Feats.Award(Feat.Untouchable); }
             roomState[idx] = st;
             if (st == 1)
             {
@@ -512,16 +529,27 @@ namespace AshenCrown
             Camp.bestFloor = Mathf.Max(Camp.bestFloor, floor + 1);
             if (won) Camp.wins++;
             Camp.Save();
+            if (net == null) RunSave.Clear();   // the run is over: nothing to continue
+            if (won)
+            {
+                Feats.Award(Feat.CrownBreaker);
+                if (Difficulty.level == Diff.Hard) Feats.Award(Feat.Veteran);
+                if (Difficulty.level == Diff.Hard && Difficulty.torment >= 3) Feats.Award(Feat.Tormented);
+                if (RunStats.time < 35 * 60) Feats.Award(Feat.Swift);
+                if (IsHost) Difficulty.OnWin();
+            }
             // class XP: every floor cleared, plus the crown
             if (me != null)
             {
                 int cleared = won ? Castle.FloorsPerAct : floor;
-                Skills.Gain(me.cls, Skills.RunXp(cleared, won));
+                Skills.Gain(me.cls, Mathf.RoundToInt(Skills.RunXp(cleared, won) * Difficulty.Reward));
+                for (int c = 0; c < 4; c++) if (Skills.Level((HeroClass)c) >= 5) Feats.Award(Feat.MasterOfArms);
             }
         }
 
         public void ShowCombo(string name, Vector3 at)
         {
+            if (name == "Into the lava" || name == "Swallowed by the bog" || name == "Poisoned pit") { RunStats.envKills++; Feats.Add("envkills"); }
             Fx.Num(at + Vector3.up * 2.6f, name.ToUpperInvariant() + "!", new Color(1f, 0.78f, 0.25f), 1.5f);
             Sfx.Play("chime", at, 0.5f);
         }
@@ -538,7 +566,7 @@ namespace AshenCrown
 
         public void OnGear(PlayerInfo p, int slot)
         {
-            if (p.hero) { p.hero.rig.ApplyGear(p.gear[0], p.gear[1], p.cls); p.hero.RecalcStats(); }
+            if (p.hero) { p.hero.Dress(); p.hero.RecalcStats(); }
             if (p.local)
             {
                 var gr = p.gear[slot];
@@ -550,6 +578,7 @@ namespace AshenCrown
 
         public void OnRelic(PlayerInfo p, R r)
         {
+            if (p.local) { RunStats.relics = p.relics.Count; if (p.relics.Count >= 8) Feats.Award(Feat.Collector); }
             var d = RelicDef.Get(r);
             if (p.local)
             {

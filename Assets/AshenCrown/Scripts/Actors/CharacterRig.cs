@@ -50,11 +50,12 @@ namespace AshenCrown
         public bool RealBody => look != null;
         float weaponLen = 0.8f;
 
-        public static CharacterRig Create(Transform parent, string mat, float scale, string weaponR, string weaponL)
+        public static CharacterRig Create(Transform parent, string mat, float scale, string weaponR, string weaponL, Custom look = default)
         {
             var go = new GameObject("Rig");
             go.transform.SetParent(parent, false);
             var rig = go.AddComponent<CharacterRig>();
+            rig.custom = look;
             rig.Build(mat, scale, weaponR, weaponL);
             return rig;
         }
@@ -66,9 +67,13 @@ namespace AshenCrown
             return null;
         }
 
+        Custom custom;
+        static readonly Color[] NpcHair = { new Color(0.22f, 0.17f, 0.13f), new Color(0.62f, 0.4f, 0.22f), new Color(0.3f, 0.24f, 0.2f), new Color(1.3f, 1.05f, 0.7f), new Color(0.95f, 0.95f, 0.95f) };
+
         void Build(string mat, float scale, string wR, string wL)
         {
             look = Look.For(mat);
+            if (look != null && custom.set) look = look.With(custom, mat == "C_Knight");
             GameObject m;
             if (look != null)
             {
@@ -78,11 +83,13 @@ namespace AshenCrown
                 int shade = look.shade >= 0 ? look.shade : rng.Next(3);
                 if (look.outfit != null)
                 {
-                    Bodies.Attach(m.transform, (look.female ? "Female_" : "Male_") + look.outfit, "CH_" + look.outfit + (shade == 0 ? "" : "_" + (shade + 1)), look.hide, 0.006f);
+                    Bodies.Attach(m.transform, (look.female ? "Female_" : "Male_") + look.outfit, "CH_" + look.outfit + (shade == 0 ? "" : "_" + (shade + 1)), look.hide, 0.006f, look.dyeTint);
                     Bodies.MaskBody(m.transform, (look.female ? "F" : "M") + look.outfit + string.Join(",", look.hide ?? new string[0]));
                 }
-                if (look.hair != null) Bodies.Attach(m.transform, look.hair, rng.NextDouble() < 0.5 ? "CH_Hair_1" : "CH_Hair_2", null, 0f);
-                if (look.beard) Bodies.Attach(m.transform, "Hair_Beard", "CH_Hair_1", null, 0f);
+                // the hair textures are grey: a natural colour for everyone else, the player's choice for heroes
+                var hairCol = look.custom ? look.hairTint : NpcHair[rng.Next(NpcHair.Length)];
+                if (look.hair != null) Bodies.Attach(m.transform, look.hair, rng.NextDouble() < 0.5 ? "CH_Hair_1" : "CH_Hair_2", null, 0f, hairCol);
+                if (look.beard) Bodies.Attach(m.transform, "Hair_Beard", "CH_Hair_1", null, 0f, hairCol);
             }
             else m = Art.Character();
             model = m.transform;
@@ -334,6 +341,7 @@ namespace AshenCrown
             bool swinging = oneShot != null && !held && actWeight > 0.4f &&
                             (oneShot.StartsWith("Sword_") || oneShot.StartsWith("Melee_") || oneShot.StartsWith("Zombie_Scratch") || oneShot == "Punch_Jab" || oneShot.StartsWith("Shield_Dash"))
                             && !oneShot.Contains("Idle") && !oneShot.Contains("Block");
+            if (swinging && !trail.emitting) trail.Clear();   // start fresh: no streak from wherever the blade was last time
             trail.emitting = swinging;
             if (swinging)
             {
@@ -737,11 +745,11 @@ namespace AshenCrown
             for (int g = 0; g < gaits.Length; g++)
             {
                 float sp = ClipInfo.Get(gaits[g]).speed * scale;
-                float spNext = g + 1 < gaits.Length ? ClipInfo.Get(gaits[g + 1]).speed * scale : float.MaxValue;
                 if (g == 0 && s <= sp) { Put(gaits[0], w); return; }
+                if (g == gaits.Length - 1) { Put(gaits[g], w); return; }
+                float spNext = ClipInfo.Get(gaits[g + 1]).speed * scale;
                 if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k)); Put(gaits[g + 1], w * k); return; }
             }
-            Put(gaits[gaits.Length - 1], w);
         }
 
         void Put(string clip, float w)
@@ -1027,6 +1035,23 @@ namespace AshenCrown
             var m = Art.Additive(new Color(c.r, c.g, c.b, 0.08f + 0.03f * (int)r));
             m.mainTexture = Fx.Soft;
             return m;
+        }
+
+        readonly Dictionary<Renderer, Material[]> weaponBase = new Dictionary<Renderer, Material[]>();
+        /// <summary>Cosmetic weapon finish: 1 gilded, 7 bone (the element finishes glow through ApplyGear).</summary>
+        public void WeaponFinish(int finish)
+        {
+            if (!weaponR) return;
+            string m = finish == 1 ? "C_Gold" : finish == 7 ? "C_Bone" : null;
+            foreach (var r in weaponR.GetComponentsInChildren<Renderer>())
+            {
+                if (r is TrailRenderer || r is ParticleSystemRenderer || r.name.Contains("Capsule")) continue;
+                if (!weaponBase.ContainsKey(r)) weaponBase[r] = r.sharedMaterials;
+                if (m == null) { r.sharedMaterials = weaponBase[r]; continue; }
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = Art.Mat(m);
+                r.sharedMaterials = mats;
+            }
         }
 
         public void ApplyGear(Gear w, Gear a, HeroClass cls)

@@ -110,26 +110,29 @@ namespace AshenCrown
                 }
                 float dt = c.length / n;
 
-                // travel speed: the planted (lower) foot slides back under the body at exactly the walking speed
-                Vector3 sum = Vector3.zero; int cnt = 0;
-                float minY = float.MaxValue, maxY = float.MinValue;
-                for (int i = 0; i <= n; i++) { minY = Mathf.Min(minY, fl[i].y, fr[i].y); maxY = Mathf.Max(maxY, fl[i].y, fr[i].y); }
-                float low = minY + (maxY - minY) * 0.3f + 0.005f;
-                for (int i = 0; i < n; i++)
+                // travel speed: the planted foot slides back under the body at exactly the travel speed. Take the
+                // quarter of the frames where a foot is lowest (truly planted, even in a sprint's short contacts)
+                // and the median of that foot's backward speed relative to the body.
+                var idx = new List<int>();
+                for (int i = 0; i < n; i++) idx.Add(i);
+                idx.Sort((x, y) => Mathf.Min(fl[x].y, fr[x].y).CompareTo(Mathf.Min(fl[y].y, fr[y].y)));
+                var vels = new List<Vector3>();
+                for (int q = 0; q < Mathf.Max(3, n / 4); q++)
                 {
+                    int i = idx[q];
                     bool l = fl[i].y <= fr[i].y;
                     var a = l ? fl[i] : fr[i]; var b = l ? fl[i + 1] : fr[i + 1];
-                    if (Mathf.Max(a.y, b.y) > low) continue;
-                    var ra = root[i]; var rb = root[i + 1];
-                    var v = ((b - rb) - (a - ra)) / dt;   // foot relative to the body
+                    var v = ((b - root[i + 1]) - (a - root[i])) / dt;   // foot relative to the body
                     v.y = 0;
-                    sum += v; cnt++;
+                    vels.Add(-v);
                 }
-                if (cnt > 2)
+                if (vels.Count > 2)
                 {
-                    var vel = -sum / cnt;
-                    info.speed = vel.magnitude;
-                    info.dir = vel.sqrMagnitude > 0.01f ? vel.normalized : Vector3.forward;
+                    var sumv = Vector3.zero; foreach (var v in vels) sumv += v;
+                    var dir = sumv.sqrMagnitude > 1e-4f ? sumv.normalized : Vector3.forward;
+                    vels.Sort((x, y) => Vector3.Dot(x, dir).CompareTo(Vector3.Dot(y, dir)));
+                    info.speed = Mathf.Max(0f, Vector3.Dot(vels[vels.Count / 2], dir));
+                    info.dir = dir;
                 }
                 // which moment has the left foot furthest ahead along the way of travel
                 float best = float.MinValue;
@@ -140,10 +143,11 @@ namespace AshenCrown
                 }
                 // strike: the fastest hand movement (relative to the hips) in the middle of the clip
                 float top = 0;
-                for (int i = Mathf.Max(1, n / 10); i < n * 0.85f; i++)
+                for (int i = Mathf.Max(1, Mathf.RoundToInt(n * 0.15f)); i < n * 0.8f; i++)
                 {
-                    float sr = ((hr[i] - pv[i]) - (hr[i - 1] - pv[i - 1])).magnitude / dt;
-                    float sl = ((hl[i] - pv[i]) - (hl[i - 1] - pv[i - 1])).magnitude / dt;
+                    // hands relative to the feet's ground (the root): a slam that drops the whole body counts too
+                    float sr = ((hr[i] - root[i]) - (hr[i - 1] - root[i - 1])).magnitude / dt;
+                    float sl = ((hl[i] - root[i]) - (hl[i - 1] - root[i - 1])).magnitude / dt;
                     float s = Mathf.Max(sr, sl * 0.85f);
                     if (s > top) { top = s; info.contact = (i - 0.5f) * dt; }
                 }
