@@ -87,14 +87,21 @@ namespace AshenCrown
             {
                 // a chest grown onto its back, lid open like a jaw
                 var chest = Art.Prop("treasure_chest", 0.8f, e.rig.transform, pos + Vector3.up * 1.2f, 0, false);
-                var spine = e.rig.model.Find("root") ? FindDeep(e.rig.model, "spine_03") : null;
-                if (spine) { chest.transform.SetParent(spine, true); chest.transform.localPosition = new Vector3(0, 0.05f, 0.18f); chest.transform.localRotation = Quaternion.Euler(-80, 0, 0); }
+                var spine = e.rig.Bone("spine_03");
+                if (spine)
+                {
+                    // placed in the world (bone axes differ between skeletons), then carried by the spine
+                    var back = -e.rig.transform.forward;
+                    chest.transform.position = spine.position + back * 0.3f * def.scale - Vector3.up * 0.15f * def.scale;
+                    chest.transform.rotation = Quaternion.LookRotation(back, Vector3.up) * Quaternion.Euler(-12, 0, 0);
+                    chest.transform.SetParent(spine, true);
+                }
                 e.rig.Flash();
             }
             if (type == EnemyType.Thief && e.rig.model)
             {
                 // a bulging sack of souls on his back, glowing faintly
-                var spine = FindDeep(e.rig.model, "spine_03");
+                var spine = e.rig.Bone("spine_03");
                 if (spine)
                 {
                     var sack = CastleView.Prim(PrimitiveType.Sphere, spine, new Vector3(0, 0.1f, -0.25f), new Vector3(0.45f, 0.5f, 0.4f), Art.Mat("C_Cloth_Purple"));
@@ -248,7 +255,7 @@ namespace AshenCrown
             gaits = def.id switch
             {
                 EnemyType.Ghoul => CharacterRig.LocoSet.Zombie,
-                EnemyType.Hollow => CharacterRig.LocoSet.ZombieWalk,
+                EnemyType.Hollow => rig.mx != null ? CharacterRig.LocoSet.Zombie : CharacterRig.LocoSet.ZombieWalk,   // the scanned zombie walks slowly: it breaks into a run
                 EnemyType.AshenKing => CharacterRig.LocoSet.Formal,
                 EnemyType.Brute => CharacterRig.LocoSet.Walker,
                 _ => m.StartsWith("Zombie_Run") ? CharacterRig.LocoSet.Zombie : m.StartsWith("Zombie") ? CharacterRig.LocoSet.ZombieWalk
@@ -330,9 +337,9 @@ namespace AshenCrown
                 case 1: // bolt
                     {
                         string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[0] : "Spell_Simple_Shoot";
-                        var cl = Art.Clip(clip);
+                        var cl = Art.Clip(rig.Resolve(clip) ?? clip);
                         float at = (cl ? cl.length : 0.8f) * (clip == "Bow_Shoot" ? 0.35f : clip == "OverhandThrow" ? 0.45f : 0.6f);
-                        if (ClipInfo.Get(clip).contact > 0) rig.PlayStrike(clip, windup, false, 1f, 0.12f);
+                        if (ClipInfo.Get(rig.Resolve(clip) ?? clip).contact > 0) rig.PlayStrike(clip, windup, false, 1f, 0.12f);
                         else rig.Play(clip, Mathf.Clamp(at / Mathf.Max(0.1f, windup), 0.4f, 2f), 0.12f);
                         bool arrow = def.weaponL == "bow";
                         if (!arrow) Fx.Burst(transform.position + Vector3.up * 1.5f * def.scale, def.bolt, 0.4f, 12, windup);

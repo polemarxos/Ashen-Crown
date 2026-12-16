@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 8;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -36,7 +36,7 @@ namespace AshenCrown.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
-            ti.maxTextureSize = assetPath.Contains("/Art/Characters/") ? 2048 : 1024;
+            ti.maxTextureSize = assetPath.Contains("/Art/Characters/") || assetPath.Contains("/Art/Mixamo/") ? 2048 : 1024;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
             ti.textureCompression = TextureImporterCompression.Compressed;
@@ -68,10 +68,24 @@ namespace AshenCrown.EditorTools
             mi.importBlendShapes = false;
             mi.importCameras = false;
             mi.importLights = false;
-            if (assetPath.Contains("/Art/Characters/"))
+            if (assetPath.Contains("/Art/Mixamo/"))
             {
-                // Quaternius base bodies, outfits and hair: same skeleton as the UAL clips (Generic, bound by bone path)
-                mi.animationType = ModelImporterAnimationType.Generic;
+                // Mixamo bodies and clips: Humanoid, so every clip (Mixamo or UAL) plays on every body
+                mi.animationType = ModelImporterAnimationType.Human;
+                mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                bool anim = assetPath.Contains("/Anims/");
+                mi.importAnimation = anim;
+                mi.animationCompression = ModelImporterAnimationCompression.Optimal;
+                mi.materialImportMode = ModelImporterMaterialImportMode.None;   // materials come from Resources/Mats (ArtSetup)
+                mi.isReadable = false;
+                mi.addCollider = false;
+            }
+            else if (assetPath.Contains("/Art/Characters/"))
+            {
+                // Quaternius base bodies (Humanoid: they play UAL and Mixamo clips through the avatar); outfits and
+                // hair are only mesh donors, skinned onto the body's bones by name (Generic)
+                bool body = assetPath.Contains("FullBody");
+                mi.animationType = body ? ModelImporterAnimationType.Human : ModelImporterAnimationType.Generic;
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mi.importAnimation = false;
                 mi.isReadable = true;   // outfits are pushed out a little at runtime so the body doesn't poke through
@@ -80,7 +94,7 @@ namespace AshenCrown.EditorTools
             }
             else if (assetPath.Contains("/UAL/"))
             {
-                mi.animationType = ModelImporterAnimationType.Generic;
+                mi.animationType = ModelImporterAnimationType.Human;
                 mi.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
                 mi.importAnimation = true;
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
@@ -95,25 +109,31 @@ namespace AshenCrown.EditorTools
 
         void OnPreprocessAnimation()
         {
-            if (!IsArt(assetPath) || !assetPath.Contains("/UAL/")) return;
+            bool ual = assetPath.Contains("/UAL/"), mx = assetPath.Contains("/Art/Mixamo/Anims/");
+            if (!IsArt(assetPath) || !(ual || mx)) return;
             var mi = (ModelImporter)assetImporter;
             var clips = mi.defaultClipAnimations;
             if (clips == null || clips.Length == 0) return;
+            string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             foreach (var c in clips)
             {
                 string n = c.name;
                 int bar = n.LastIndexOf('|');
                 if (bar >= 0) n = n.Substring(bar + 1);
+                if (mx) n = file;   // Mixamo names every clip "mixamo.com": use the file's name
                 c.name = n;
-                bool loop = n.Contains("Loop") || n == "Sword_Idle";
+                bool loop = mx ? AshenCrown.MixamoStyles.Loops.Contains(n) : n.Contains("Loop") || n == "Sword_Idle";
                 c.loopTime = loop;
                 c.loopPose = loop;
+                // Humanoid root: turning and height stay in the pose (falls, crouches, spins), travel does not —
+                // the game moves the character and the clip plays in place
                 c.lockRootRotation = true;
-                c.lockRootHeightY = false;
-                c.lockRootPositionXZ = true;
                 c.keepOriginalOrientation = true;
-                c.keepOriginalPositionXZ = true;
+                c.lockRootHeightY = true;
                 c.keepOriginalPositionY = true;
+                c.heightFromFeet = false;
+                c.lockRootPositionXZ = false;
+                c.keepOriginalPositionXZ = true;
             }
             mi.clipAnimations = clips.ToArray();
         }

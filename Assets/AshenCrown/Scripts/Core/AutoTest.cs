@@ -385,6 +385,80 @@ namespace AshenCrown
             }
             Time.captureFramerate = fr;
             H().autoMove = null;
+            yield return MixamoLineup(g, c0);
+        }
+
+        /// <summary>Every scanned body side by side: standing, walking, running, striking and falling.</summary>
+        IEnumerator MixamoLineup(Game g, Vector3 c0)
+        {
+            var mats = Mixamo.ByMat.Keys.ToArray();
+            var rigs = new System.Collections.Generic.List<CharacterRig>();
+            int perRow = 7;
+            for (int k = 0; k < mats.Length; k++)
+            {
+                var holder = new GameObject("MX " + mats[k]);
+                int row = k / perRow, col = k % perRow;
+                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f) * 1.45f, 0, 2.5f + row * 2.2f);
+                holder.transform.rotation = Quaternion.Euler(0, 180, 0);
+                var rig = CharacterRig.Create(holder.transform, mats[k], 1f, null, null);
+                rigs.Add(rig);
+                Log($"mixamo {mats[k]}: body {(rig.mx != null ? rig.mx.slug : "NONE")} style {rig.style} humanoid {(rig.animator && rig.animator.isHuman)} " +
+                    $"hands {(rig.handR != null)}/{(rig.handL != null)} head {(rig.head != null)} feet {(rig.Bone("foot_l") != null)} chest {(rig.Bone("spine_03") != null)}");
+                if (rig.mx == null || !rig.animator || !rig.animator.isHuman) { Log("ERROR: scanned body missing or not humanoid: " + mats[k]); errors++; }
+            }
+            foreach (var st in MixamoStyles.Map.Keys)
+                foreach (var kv in MixamoStyles.Map[st])
+                    if (kv.Value.Length > 0 && !Art.HasClip(kv.Value)) { Log($"ERROR: style {st} clip {kv.Value} missing"); errors++; }
+            Log("mixamo clips:\n" + ClipInfo.Report(MixamoStyles.Map.Values.SelectMany(m => m.Values).Where(v => v.Length > 0).Distinct().OrderBy(v => v).ToArray()));
+            g.cam.useShot = true;
+            var mid = c0 + new Vector3(0, 0, 3.6f);
+            void Cam(Vector3 off) { g.cam.shotOverride = mid + off; g.cam.shotRot = Quaternion.LookRotation(mid + Vector3.up * 1.0f - g.cam.shotOverride); }
+            Cam(new Vector3(0, 1.7f, -7.5f));
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot("mx_lineup_front");
+            Cam(new Vector3(-6f, 1.4f, -4.5f));
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("mx_lineup_angle");
+            // walking, then running, on the spot (the clips play in place)
+            foreach (var (speed, tag) in new[] { (1.4f, "walk"), (4.2f, "run"), (1.3f, "strafe") })
+            {
+                for (float t = 0; t < 1.6f; t += Time.deltaTime)
+                {
+                    foreach (var r in rigs)
+                    {
+                        r.moving = true;
+                        var v = tag == "strafe" ? r.transform.right * speed : r.transform.forward * speed;
+                        r.Locomote(CharacterRig.LocoSet.Human, v, "Idle_Loop");
+                    }
+                    yield return null;
+                }
+                Cam(tag == "strafe" ? new Vector3(0, 1.7f, -7.5f) : new Vector3(-7f, 1.3f, 0.2f));
+                yield return null;
+                yield return Shot("mx_" + tag);
+            }
+            foreach (var r in rigs) { r.moving = false; r.Loop("Idle_Loop"); }
+            yield return new WaitForSeconds(0.5f);
+            // a strike each, in its own style
+            Cam(new Vector3(0, 1.7f, -7.5f));
+            foreach (var r in rigs)
+            {
+                string atk = r.style switch { "Shield" => "Sword_Heavy_A", "Magic" => "Spell_Simple_Shoot", "Axe" => "Sword_Regular_A", "Bow" => "Bow_Shoot", "Zombie" => "Zombie_Scratch", "Creature" => "Sword_Attack", _ => "Sword_Light_A" };
+                r.PlayStrike(atk, 0.45f);
+            }
+            yield return new WaitForSeconds(0.42f);
+            yield return Shot("mx_strike");
+            yield return new WaitForSeconds(1.2f);
+            foreach (var r in rigs) r.Play("Hit_Chest", 1f, 0.05f, true);
+            yield return new WaitForSeconds(0.25f);
+            yield return Shot("mx_hit");
+            yield return new WaitForSeconds(0.8f);
+            foreach (var r in rigs) { r.dead = true; r.Hold("Death01"); }
+            yield return new WaitForSeconds(2.6f);
+            Cam(new Vector3(-6f, 2.4f, -4.5f));
+            yield return null;
+            yield return Shot("mx_death");
+            g.cam.useShot = false;
+            foreach (var r in rigs) if (r) Destroy(r.transform.parent.gameObject);
         }
 
         IEnumerator Overview(Game g, Room r, string name)

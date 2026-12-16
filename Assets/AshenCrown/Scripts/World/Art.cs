@@ -329,7 +329,13 @@ namespace AshenCrown
                     }
                 Debug.Log("[Art] clips: " + string.Join(",", clips.Keys));
             }
-            clips.TryGetValue(name, out var clip);
+            if (!clips.TryGetValue(name, out var clip) && name != null && name.StartsWith("MX_"))
+            {
+                // Mixamo clips load on first use (one clip per file, named after the file)
+                clip = Resources.Load<AnimationClip>("Art/Mixamo/Anims/" + name);
+                clips[name] = clip;
+                if (!clip) Debug.LogWarning("[Art] missing Mixamo clip " + name);
+            }
             return clip;
         }
 
@@ -347,8 +353,8 @@ namespace AshenCrown
 
         public static bool HasClip(string name)
         {
-            Clip("Idle_Loop");
-            return clips.ContainsKey(name);
+            if (string.IsNullOrEmpty(name)) return false;
+            return Clip(name) != null;
         }
     }
 }

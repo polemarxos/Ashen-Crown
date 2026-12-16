@@ -1,0 +1,227 @@
+"""Mixamo clip choices: short clip names -> pack file, and per-style maps from the game's clip keys.
+Writes the selected FBX into the project and generates Scripts/Actors/MixamoStyles.cs.
+Usage: python -I mx_map.py <packs_dir> <project_root> <anims.json>"""
+import sys, os, shutil, json
+
+packs, proj, anims_json = sys.argv[1], sys.argv[2], sys.argv[3]
+meas = json.load(open(anims_json))
+P = {'SS': 'Pro Sword and Shield Pack', 'GS': 'Great Sword Pack', 'AX': 'Pro Melee Axe Pack', 'MG': 'Pro Magic Pack',
+     'BW': 'Pro Longbow Pack', 'ZS': 'Scary Zombie Pack', 'ZN': 'Not So Scary Zombie Pack', 'CR': 'Creature Pack',
+     'IN': 'Male Injured Pack'}
+
+# short name -> (pack, file stem, loop)
+C = {
+    # shared human reactions / moves
+    'MX_ReactFront': ('MG', 'Standing React Small From Front', 0),
+    'MX_ReactLeft': ('MG', 'Standing React Small From Left', 0),
+    'MX_ReactHead': ('BW', 'standing react small from headshot', 0),
+    'MX_ReactLarge': ('MG', 'Standing React Large From Front', 0),
+    'MX_DeathBack': ('MG', 'Standing React Death Backward', 0),
+    'MX_DiveRoll': ('BW', 'standing dive forward', 0),
+    'MX_DodgeBack': ('BW', 'standing dodge backward', 0),
+    'MX_CrouchIdle': ('MG', 'Crouch Idle', 1),
+    'MX_CrouchWalk': ('MG', 'Crouch Walk Forward', 1),
+    # sword and shield
+    'MX_SS_Idle': ('SS', 'sword and shield idle', 1),
+    'MX_SS_IdleCalm': ('SS', 'sword and shield idle (4)', 1),
+    'MX_SS_BlockIdle': ('SS', 'sword and shield block idle', 1),
+    'MX_SS_Walk': ('SS', 'sword and shield walk', 1),
+    'MX_SS_WalkBack': ('SS', 'sword and shield walk (2)', 1),
+    'MX_SS_StrafeL': ('SS', 'sword and shield strafe (2)', 1),
+    'MX_SS_StrafeR': ('SS', 'sword and shield strafe', 1),
+    'MX_SS_RunL': ('SS', 'sword and shield strafe (3)', 1),
+    'MX_SS_RunR': ('SS', 'sword and shield strafe (4)', 1),
+    'MX_SS_Run': ('SS', 'sword and shield run', 1),
+    'MX_SS_RunBack': ('SS', 'sword and shield run (2)', 1),
+    'MX_SS_Slash': ('SS', 'sword and shield slash', 0),
+    'MX_SS_Slash3': ('SS', 'sword and shield slash (3)', 0),
+    'MX_SS_Slash5': ('SS', 'sword and shield slash (5)', 0),
+    'MX_SS_Attack4': ('SS', 'sword and shield attack (4)', 0),
+    'MX_SS_Leap': ('SS', 'sword and shield slash (2)', 0),
+    'MX_SS_Block': ('SS', 'sword and shield block', 0),
+    'MX_SS_Kick': ('SS', 'sword and shield kick', 0),
+    'MX_SS_PowerUp': ('SS', 'sword and shield power up', 0),
+    'MX_SS_Impact': ('SS', 'sword and shield impact', 0),
+    'MX_SS_Impact2': ('SS', 'sword and shield impact (2)', 0),
+    'MX_SS_Impact3': ('SS', 'sword and shield impact (3)', 0),
+    'MX_SS_Death': ('SS', 'sword and shield death', 0),
+    'MX_SS_CrouchIdle': ('SS', 'sword and shield crouch idle', 1),
+    # magic
+    'MX_MG_Idle': ('MG', 'standing idle', 1),
+    'MX_MG_Idle2': ('MG', 'standing idle 02', 1),
+    'MX_MG_Walk': ('MG', 'Standing Walk Forward', 1),
+    'MX_MG_WalkBack': ('MG', 'Standing Walk Back', 1),
+    'MX_MG_WalkL': ('MG', 'Standing Walk Left', 1),
+    'MX_MG_WalkR': ('MG', 'Standing Walk Right', 1),
+    'MX_MG_Run': ('MG', 'Standing Run Forward', 1),
+    'MX_MG_RunBack': ('MG', 'Standing Run Back', 1),
+    'MX_MG_RunL': ('MG', 'Standing Run Left', 1),
+    'MX_MG_RunR': ('MG', 'Standing Run Right', 1),
+    'MX_MG_Sprint': ('MG', 'Standing Sprint Forward', 1),
+    'MX_MG_Cast1H': ('MG', 'Standing 1H Magic Attack 01', 0),
+    'MX_MG_Cast1H2': ('MG', 'standing 1H cast spell 01', 0),
+    'MX_MG_Cast2H': ('MG', 'Standing 2H Magic Attack 01', 0),
+    'MX_MG_Area': ('MG', 'Standing 2H Magic Area Attack 01', 0),
+    # axe
+    'MX_AX_Idle': ('AX', 'standing idle', 1),
+    'MX_AX_Walk': ('AX', 'standing walk forward', 1),
+    'MX_AX_WalkBack': ('AX', 'standing walk back', 1),
+    'MX_AX_WalkL': ('AX', 'standing walk left', 1),
+    'MX_AX_WalkR': ('AX', 'standing walk right', 1),
+    'MX_AX_Run': ('AX', 'standing run forward', 1),
+    'MX_AX_RunBack': ('AX', 'standing run back', 1),
+    'MX_AX_Horizontal': ('AX', 'standing melee attack horizontal', 0),
+    'MX_AX_Backhand': ('AX', 'standing melee attack backhand', 0),
+    'MX_AX_Downward': ('AX', 'standing melee attack downward', 0),
+    'MX_AX_Spin': ('AX', 'standing melee attack 360 high', 0),
+    'MX_AX_Combo': ('AX', 'standing melee combo attack ver. 3', 0),
+    'MX_AX_Gut': ('AX', 'standing react large gut', 0),
+    'MX_AX_ReactL': ('AX', 'standing react large from left', 0),
+    'MX_AX_ReactR': ('AX', 'standing react large from right', 0),
+    'MX_AX_Battlecry': ('AX', 'standing taunt battlecry', 0),
+    'MX_AX_CrouchIdle': ('AX', 'crouch idle', 1),
+    # bow
+    'MX_BW_Idle': ('BW', 'standing idle 01', 1),
+    'MX_BW_Aim': ('BW', 'standing aim overdraw', 1),
+    'MX_BW_Walk': ('BW', 'standing walk forward', 1),
+    'MX_BW_WalkBack': ('BW', 'standing walk back', 1),
+    'MX_BW_WalkL': ('BW', 'standing walk left', 1),
+    'MX_BW_WalkR': ('BW', 'standing walk right', 1),
+    'MX_BW_Run': ('BW', 'standing run forward', 1),
+    'MX_BW_RunBack': ('BW', 'standing run back', 1),
+    'MX_BW_RunL': ('BW', 'standing run left', 1),
+    'MX_BW_RunR': ('BW', 'standing run right', 1),
+    'MX_BW_Shoot': ('BW', 'standing aim recoil', 0),
+    'MX_BW_Death': ('BW', 'standing death backward 01', 0),
+    # zombies
+    'MX_ZB_Idle': ('ZS', 'zombie idle', 1),
+    'MX_ZB_Walk': ('ZN', 'walking', 1),
+    'MX_ZB_Run': ('ZS', 'zombie run', 1),
+    'MX_ZB_Attack': ('ZS', 'zombie attack', 0),
+    'MX_ZB_Punch': ('ZN', 'zombie punching', 0),
+    'MX_ZB_Hit': ('ZN', 'zombie reaction hit', 0),
+    'MX_ZB_Hit2': ('ZN', 'zombie reaction hit (2)', 0),
+    'MX_ZB_StandUp': ('ZN', 'zombie stand up', 0),
+    'MX_ZB_Death': ('ZS', 'zombie death', 0),
+    'MX_ZB_Scream': ('ZS', 'zombie scream', 0),
+    # creatures
+    'MX_CR_Idle': ('CR', 'mutant idle (2)', 1),
+    'MX_CR_Breath': ('CR', 'mutant breathing idle', 1),
+    'MX_CR_Walk': ('CR', 'mutant walking', 1),
+    'MX_CR_Run': ('CR', 'mutant run', 1),
+    'MX_CR_Swipe': ('CR', 'mutant swiping', 0),
+    'MX_CR_Punch': ('CR', 'mutant punch', 0),
+    'MX_CR_JumpAttack': ('CR', 'mutant jump attack', 0),
+    'MX_CR_Roar': ('CR', 'mutant roaring', 0),
+    'MX_CR_Death': ('CR', 'mutant dying', 0),
+}
+
+# reactions every humanoid style falls back to
+H = {
+    'Hit_Chest': 'MX_ReactFront', 'Hit_Head': 'MX_ReactHead', 'Hit_Knockback': 'MX_ReactLarge',
+    'Death01': 'MX_DeathBack', 'Roll': 'MX_DiveRoll', 'Crouch_Idle_Loop': 'MX_CrouchIdle', 'Crouch_Fwd_Loop': 'MX_CrouchWalk',
+}
+MG_LOCO = {
+    'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
+    'Run_Bwd_Loop': 'MX_MG_RunBack', 'Run_L_Loop': 'MX_MG_RunL', 'Run_R_Loop': 'MX_MG_RunR',
+    'Jog_Fwd_Loop': 'MX_MG_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_MG_Run', 'Walk_Formal_Loop': 'MX_MG_Walk',
+    'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+}
+S = {
+    'Shield': dict(H, **{
+        'Idle_Loop': 'MX_SS_Idle', 'Sword_Idle': 'MX_SS_Idle', 'Idle_Shield_Loop': 'MX_SS_IdleCalm', 'Guard_Loop': 'MX_SS_BlockIdle',
+        'Walk_Fwd_Loop': 'MX_SS_Walk', 'Walk_Bwd_Loop': 'MX_SS_WalkBack', 'Walk_L_Loop': 'MX_SS_StrafeL', 'Walk_R_Loop': 'MX_SS_StrafeR',
+        'Run_L_Loop': 'MX_SS_RunL', 'Run_R_Loop': 'MX_SS_RunR', 'Run_Bwd_Loop': 'MX_SS_RunBack',
+        'Jog_Fwd_Loop': 'MX_SS_Run', 'Sprint_Loop': 'MX_SS_Run', 'Sprint_Shield_Loop': 'MX_SS_Run', 'Walk_Formal_Loop': 'MX_SS_Walk',
+        'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+        'Sword_Heavy_A': 'MX_SS_Slash', 'Sword_Heavy_B': 'MX_SS_Slash3', 'Sword_Heavy_C': 'MX_SS_Slash5', 'Sword_Attack': 'MX_SS_Attack4',
+        'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Sword_Block': 'MX_SS_Block', 'Flourish_Knight': 'MX_SS_PowerUp',
+        'Hit_Chest': 'MX_SS_Impact', 'Hit_Head': 'MX_SS_Impact2', 'Hit_Knockback': 'MX_SS_Impact3', 'Death01': 'MX_SS_Death',
+        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle',
+    }),
+    'Magic': dict(H, **MG_LOCO, **{
+        'Idle_Loop': 'MX_MG_Idle', 'Sword_Idle': 'MX_MG_Idle', 'Spell_Simple_Idle_Loop': 'MX_MG_Idle2', 'Idle_Shield_Loop': 'MX_MG_Idle',
+        'Spell_Simple_Shoot': 'MX_MG_Cast1H', 'OverhandThrow': 'MX_MG_Cast2H', 'Flourish_Pyro': 'MX_MG_Area',
+        'Hit_Head': 'MX_ReactLeft',
+    }),
+    'Rogue': dict(H, **MG_LOCO, **{
+        'Idle_Loop': 'MX_BW_Idle', 'Hit_Head': 'MX_ReactLeft',
+    }),
+    'Axe': dict(H, **{
+        'Idle_Loop': 'MX_AX_Idle', 'Sword_Idle': 'MX_AX_Idle',
+        'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
+        'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
+        'Walk_Formal_Loop': 'MX_AX_Walk',
+        'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+        'Sword_Regular_A': 'MX_AX_Horizontal', 'Sword_Regular_B': 'MX_AX_Backhand', 'Sword_Regular_C': 'MX_AX_Downward',
+        'Sword_Heavy_D': 'MX_AX_Spin', 'Sword_Heavy_B': 'MX_AX_Combo', 'Sword_Attack': 'MX_AX_Horizontal', 'Idle_Rail_Call': 'MX_AX_Battlecry',
+        'Hit_Chest': 'MX_AX_Gut', 'Hit_Head': 'MX_AX_ReactL', 'Hit_Knockback': 'MX_AX_ReactR', 'Crouch_Idle_Loop': 'MX_AX_CrouchIdle',
+    }),
+    'Bow': dict(H, **{
+        'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
+        'Walk_Fwd_Loop': 'MX_BW_Walk', 'Walk_Bwd_Loop': 'MX_BW_WalkBack', 'Walk_L_Loop': 'MX_BW_WalkL', 'Walk_R_Loop': 'MX_BW_WalkR',
+        'Run_Bwd_Loop': 'MX_BW_RunBack', 'Run_L_Loop': 'MX_BW_RunL', 'Run_R_Loop': 'MX_BW_RunR',
+        'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_BW_Run', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
+        'Zombie_Walk_Fwd_Loop': 'MX_BW_Walk', 'Zombie_Run_Fwd_Loop': 'MX_BW_Run',
+        'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+        'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead',
+    }),
+    'Zombie': dict(H, **{
+        'Zombie_Idle_Loop': 'MX_ZB_Idle', 'Idle_Loop': 'MX_ZB_Idle', 'Sword_Idle': 'MX_ZB_Idle', 'Idle_Shield_Loop': 'MX_ZB_Idle',
+        'Spell_Simple_Idle_Loop': 'MX_ZB_Idle', 'Crouch_Idle_Loop': 'MX_ZB_Idle',
+        'Zombie_Walk_Fwd_Loop': 'MX_ZB_Walk', 'Walk_Fwd_Loop': 'MX_ZB_Walk', 'Walk_Formal_Loop': 'MX_ZB_Walk', 'Crouch_Fwd_Loop': 'MX_ZB_Walk',
+        'Zombie_Run_Fwd_Loop': 'MX_ZB_Run', 'Jog_Fwd_Loop': 'MX_ZB_Run', 'Sprint_Loop': 'MX_ZB_Run', 'Sprint_Shield_Loop': 'MX_ZB_Run',
+        'Zombie_Scratch': 'MX_ZB_Attack', 'Zombie_Bite': 'MX_ZB_Punch', 'Sword_Regular_A': 'MX_ZB_Attack', 'Sword_Regular_B': 'MX_ZB_Punch',
+        'Sword_Attack': 'MX_ZB_Attack', 'Zombie_Spawn': 'MX_ZB_StandUp', 'MonsterTransformation': 'MX_ZB_Scream',
+        'Hit_Chest': 'MX_ZB_Hit', 'Hit_Head': 'MX_ZB_Hit', 'Hit_Knockback': 'MX_ZB_Hit2', 'Death01': 'MX_ZB_Death', 'Roll': '',
+    }),
+    'Creature': dict(H, **{
+        'Idle_Loop': 'MX_CR_Idle', 'Sword_Idle': 'MX_CR_Breath', 'Idle_Shield_Loop': 'MX_CR_Breath', 'Zombie_Idle_Loop': 'MX_CR_Breath',
+        'Crouch_Idle_Loop': 'MX_CR_Breath',
+        'Walk_Fwd_Loop': 'MX_CR_Walk', 'Walk_Formal_Loop': 'MX_CR_Walk', 'Zombie_Walk_Fwd_Loop': 'MX_CR_Walk', 'Crouch_Fwd_Loop': 'MX_CR_Walk',
+        'Jog_Fwd_Loop': 'MX_CR_Run', 'Sprint_Loop': 'MX_CR_Run', 'Sprint_Shield_Loop': 'MX_CR_Run', 'Zombie_Run_Fwd_Loop': 'MX_CR_Run',
+        'Sword_Attack': 'MX_CR_Swipe', 'Sword_Regular_A': 'MX_CR_Swipe', 'Sword_Regular_B': 'MX_CR_Punch', 'Sword_Heavy_Combo': 'MX_CR_Punch',
+        'Sword_GroundPound': 'MX_CR_JumpAttack', 'MonsterTransformation': 'MX_CR_Roar', 'Death01': 'MX_CR_Death', 'Roll': '',
+    }),
+}
+
+dst = os.path.join(proj, 'Assets/AshenCrown/Resources/Art/Mixamo/Anims')
+os.makedirs(dst, exist_ok=True)
+for f in os.listdir(dst):
+    os.remove(os.path.join(dst, f))
+loops = []
+for name, (pk, stem, loop) in C.items():
+    src = os.path.join(packs, P[pk], stem + '.fbx')
+    assert os.path.exists(src), src
+    shutil.copyfile(src, os.path.join(dst, name + '.fbx'))
+    if loop: loops.append(name)
+used = {v for s in S.values() for v in s.values() if v}
+missing = used - set(C)
+assert not missing, missing
+unused = set(C) - used
+print('clips', len(C), 'unused', sorted(unused))
+
+
+def cs(s): return '"' + s.replace('"', '\\"') + '"'
+
+
+out = ['// Generated by Tools/Assets/mx_map.py: which Mixamo clip each style plays for the game\'s clip names.',
+       '// An empty string means "this style has no clip for that" (e.g. no diagonal walks: the rig blends the',
+       '// two neighbouring directions instead). Names not listed fall back to the UAL clip, retargeted.',
+       'using System.Collections.Generic;', '', 'namespace AshenCrown', '{', '    public static class MixamoStyles', '    {',
+       '        public static readonly HashSet<string> Loops = new HashSet<string> { ' + ', '.join(cs(x) for x in sorted(loops)) + ' };', '',
+       '        public static readonly Dictionary<string, Dictionary<string, string>> Map = new Dictionary<string, Dictionary<string, string>>', '        {']
+for sname, m in S.items():
+    out.append(f'            [{cs(sname)}] = new Dictionary<string, string>')
+    out.append('            {')
+    items = sorted(m.items())
+    for i in range(0, len(items), 3):
+        out.append('                ' + ' '.join(f'[{cs(k)}] = {cs(v)},' for k, v in items[i:i + 3]))
+    out.append('            },')
+out += ['        };', '    }', '}', '']
+open(os.path.join(proj, 'Assets/AshenCrown/Scripts/Actors/MixamoStyles.cs'), 'w').write('\n'.join(out))
+
+# measured facts for the notes
+for name, (pk, stem, loop) in C.items():
+    m = meas.get(P[pk] + '/' + stem + '.fbx', {})
+    print(f"{name:18} {m.get('dur')}s speed {m.get('speed')} dir {m.get('dir')} turn {m.get('turn')}")

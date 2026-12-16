@@ -326,7 +326,7 @@ namespace AshenCrown
 
         /// <summary>Per-class calm idle (menu) and victory flourish + held pose.</summary>
         public static string CalmIdle(HeroClass c) => c switch { HeroClass.Knight => "Idle_Shield_Loop", HeroClass.Pyromancer => "Spell_Simple_Idle_Loop", HeroClass.Rogue => "Idle_FoldArms_Loop", _ => "Idle_Lantern_Loop" };
-        public static string Flourish(HeroClass c) => c switch { HeroClass.Knight => "Shield_OneShot", HeroClass.Pyromancer => "Spell_Simple_Shoot", HeroClass.Rogue => "Sword_Light_Combo", _ => "Idle_Rail_Call" };
+        public static string Flourish(HeroClass c) => c switch { HeroClass.Knight => "Flourish_Knight", HeroClass.Pyromancer => "Flourish_Pyro", HeroClass.Rogue => "Sword_Light_Combo", _ => "Idle_Rail_Call" };
 
         public void Celebrate()
         {
@@ -522,7 +522,7 @@ namespace AshenCrown
             animVel = Vector3.Lerp(animVel, mv / dt, 1f - Mathf.Exp(-dt * 14f));
             if (moving) Footsteps(mv.magnitude);
             rig.moving = animVel.magnitude > 0.35f;
-            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Idle_Shield_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop";
+            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Guard_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop";
             var set = def.id == HeroClass.Knight && guardT > 0 ? CharacterRig.LocoSet.Shield : CharacterRig.LocoSet.Human;
             rig.Locomote(set, animVel, idle);
             rig.SetGhost(vanishT > 0);
@@ -576,7 +576,7 @@ namespace AshenCrown
             {
                 // wind the heavy blow back and hold it at the top until the button is let go
                 var hc = VariantClip(3) ?? "Sword_Attack";
-                if (ClipInfo.Get(hc).contact > 0) rig.PlayStrike(hc, 0.55f, false, 1f, 0.14f, true);
+                if (ClipInfo.Get(rig.Resolve(hc) ?? hc).contact > 0) rig.PlayStrike(hc, 0.55f, false, 1f, 0.14f, true);
                 else rig.Play(hc, 0.12f, 0.1f);
                 Sfx.Play("swing", Pos, 0.25f);
             }
@@ -744,14 +744,15 @@ namespace AshenCrown
             if (slot == 0 && variant >= 2 && VariantClip(variant) is string vc && Art.HasClip(vc)) clip = vc;
             if (slot == 0 && variant >= 2) BigSwingFx(pos, dir, ab, variant);
             if (clip == "Crouch_Idle_Loop") clip = "Interact";
-            var cl = Art.Clip(clip);
+            string real = rig.Resolve(clip) ?? clip;   // the clip this body actually plays (Mixamo style or UAL)
+            var cl = Art.Clip(real);
             float strikeIn = 0f;
             bool melee = slot == 0 && ab.fx == Eff.Cone && cl;
             if (melee)
             {
                 // the blow lands when the blade is moving fastest in the clip; quick weapons get there sooner,
                 // heavy finishers take their time, and the follow-through runs on until the next swing blends in
-                var ci = ClipInfo.Get(clip);
+                var ci = ClipInfo.Get(real);
                 float nat = ci.contact > 0 ? ci.contact : cl.length * 0.4f;
                 float hurry = variant >= 2 ? 1.0f : 1.25f;
                 float w = Mathf.Clamp(nat / hurry, 0.1f, Mathf.Max(0.16f, ab.cooldown * (variant >= 2 ? 0.75f : 0.55f)));
