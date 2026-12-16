@@ -221,7 +221,7 @@ namespace AshenCrown
             var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 1, 1, 0));
             var drag = ps.limitVelocityOverLifetime; drag.enabled = true; drag.drag = 3f;
             bool fiery = col.r > 0.8f && col.g > 0.25f && col.g < 0.75f && col.b < 0.35f;
-            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = fiery ? FlameMat(Color.white) : ParticleMat(Color.white);
+            go.GetComponent<ParticleSystemRenderer>().sharedMaterial = fiery ? FlameMat(new Color(1, 1, 1, 0.42f)) : ParticleMat(Color.white);
             if (fiery) { var rot = main; rot.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2); }
             ps.Play();
             Object.Destroy(go, life + 0.5f);
@@ -239,12 +239,12 @@ namespace AshenCrown
             main.duration = 0.3f; main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(radius * 0.5f, radius * 0.9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(radius * 0.3f, radius * 0.55f);
             main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-            main.startColor = new Color(0.09f, 0.08f, 0.075f, 0.5f);
+            main.startColor = new Color(0.22f, 0.2f, 0.19f, 0.28f);
             main.gravityModifier = -0.08f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0, (short)Mathf.Clamp(radius * 4, 4, 20)) });
+            var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0, (short)Mathf.Clamp(radius * 2, 3, 10)) });
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = radius * 0.4f;
             var c = ps.colorOverLifetime; c.enabled = true;
             var g = new Gradient();

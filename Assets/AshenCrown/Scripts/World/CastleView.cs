@@ -560,8 +560,16 @@ namespace AshenCrown
                             for (int row = 0; row < 2; row++)
                             {
                                 var np = p + Vector3.up * (0.9f + row * 1.15f);
-                                var niche = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(1.2f, 0.75f, 0.34f), dark);
-                                niche.position = np; niche.rotation = Quaternion.LookRotation(inward);
+                                var niche = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(1.2f, 0.75f, 0.06f), dark);
+                                niche.position = np - inward * 0.12f; niche.rotation = Quaternion.LookRotation(inward);
+                                // a carved stone frame, so it reads as a hollow in the wall
+                                var stone = Art.Mat(biome.wall);
+                                foreach (var (o, sz) in new[] { (new Vector3(0, 0.43f, 0), new Vector3(1.5f, 0.14f, 0.3f)), (new Vector3(0, -0.43f, 0), new Vector3(1.5f, 0.12f, 0.36f)),
+                                                               (new Vector3(-0.68f, 0, 0), new Vector3(0.14f, 0.75f, 0.3f)), (new Vector3(0.68f, 0, 0), new Vector3(0.14f, 0.75f, 0.3f)) })
+                                {
+                                    var f = Prim(PrimitiveType.Cube, root, Vector3.zero, sz, stone);
+                                    f.rotation = niche.rotation; f.position = np + niche.rotation * o;
+                                }
                                 Skull(root, np - Vector3.up * 0.3f + inward * 0.05f, 1.3f, Quaternion.LookRotation(inward).eulerAngles.y + rng.Next(-30, 30));
                                 if (rng.NextDouble() < 0.6) BonePile(root, np - Vector3.up * 0.36f + inward * 0.02f, rng, 0.5f);
                             }
@@ -625,12 +633,10 @@ namespace AshenCrown
             {
                 var p = new Vector3(r.rect.xMin + 1.5f + (float)rng.NextDouble() * (r.rect.width - 3), 0, r.rect.yMin + 1.5f + (float)rng.NextDouble() * (r.rect.height - 3));
                 float len = 1.2f + (float)rng.NextDouble() * 2.2f;
-                for (float y = 0; y < len; y += 0.16f)
-                {
-                    var link = Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.09f, 0.008f, 0.14f), iron);
-                    link.position = p + Vector3.up * (r.height - y);
-                    link.rotation = Quaternion.Euler(90, ((int)(y / 0.16f)) % 2 == 0 ? 0 : 90, 0);
-                }
+                // a hanging chain ending in a hook
+                Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.045f, len / 2, 0.045f), iron).position = p + Vector3.up * (r.height - len / 2);
+                var hook = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(0.05f, 0.3f, 0.05f), iron);
+                hook.position = p + Vector3.up * (r.height - len - 0.1f); hook.rotation = Quaternion.Euler(0, 0, 35);
             }
         }
 
@@ -676,9 +682,8 @@ namespace AshenCrown
                 if (Near(r, p, 2f)) continue;
                 Brazier(root, p, 0.55f);
             }
-            // an old blood-stained fighting ring on the ground
-            var ring = Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(half * 1.3f, 0.005f, half * 1.3f), Art.Color(new Color(0.18f, 0.05f, 0.03f, 1f), 0.1f));
-            ring.position = c + Vector3.up * 0.012f;
+            // the edge of an old fighting ring, scorched into the floor
+            Fx.Ring(c + Vector3.up * 0.01f, half * 0.7f, new Color(0.25f, 0.06f, 0.03f, 0.55f), 1e6f, false, root);
         }
 
         void Brazier(Transform root, Vector3 p, float size)

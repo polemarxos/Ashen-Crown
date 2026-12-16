@@ -81,7 +81,7 @@ namespace AshenCrown
                 float nh = (two ? 112 : 62) * k, ny = Screen.height * 0.2f;
                 // a soft dark band behind, and a drop shadow, so titles read on bright skies and dark caves alike
                 GUI.color = new Color(1, 1, 1, alpha);
-                Box(new Rect(Screen.width * 0.2f, ny - 6 * k, Screen.width * 0.6f, nh + 12 * k), new Color(0, 0, 0, 0.42f));
+                Box(new Rect(Screen.width * 0.3f, ny - 4 * k, Screen.width * 0.4f, nh + 8 * k), new Color(0, 0, 0, 0.3f));
                 var shadow = new GUIStyle(big) { normal = { textColor = new Color(0, 0, 0, 0.85f) } };
                 string plain = System.Text.RegularExpressions.Regex.Replace(g.notice, "<color=[^>]*>|</color>", "");
                 GUI.Label(new Rect(2 * k, ny + 2 * k, Screen.width, nh), plain, shadow);
