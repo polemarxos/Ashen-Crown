@@ -45,6 +45,8 @@ namespace AshenCrown
             if (c) info.length = Mathf.Max(0.05f, c.length);
             try { if (c) Measure(c, info); }
             catch (System.Exception e) { Debug.LogWarning("[ClipInfo] " + clip + ": " + e.Message); }
+            // sprints spend most of their cycle in the air: the planted-foot measure can't see them
+            if (clip.StartsWith("Sprint")) info.speed = clip.Contains("Shield") ? 5.0f : 5.6f;
             if (!info.measured || info.speed < 0.25f || info.speed > 9f)
             {
                 float f = FallbackSpeed(clip);

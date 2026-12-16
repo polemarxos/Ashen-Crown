@@ -156,6 +156,7 @@ namespace AshenCrown
             ankle = 0.1f * scale;
             lastYaw = transform.eulerAngles.y;
             Loop("Idle_Loop");
+            graph.Evaluate(0f);   // the first frame already in a pose (no T-pose flash on spawn)
 
             weaponRName = wR; weaponLName = wL;
             float ws = scale;
@@ -959,7 +960,7 @@ namespace AshenCrown
             if (!visInit || dt <= 0) { visYaw = py; visInit = true; }
             else
             {
-                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, 0.065f, 1800f, dt);
+                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, 0.035f, 1500f, dt);
                 float d = Mathf.DeltaAngle(visYaw, py);
                 if (Mathf.Abs(d) > 110f) visYaw = py - Mathf.Sign(d) * 110f;
             }

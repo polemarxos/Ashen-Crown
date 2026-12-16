@@ -323,7 +323,7 @@ namespace AshenCrown
                         rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, 0.12f);
                         Fx.Telegraph(aim, radius, windup, red);
                         WindupCues(windup);
-                        Pending(windup, () => { Fx.Slash(transform.position, transform.forward, def.range + 0.4f, 110, new Color(1f, 0.3f, 0.2f, 0.35f)); Sfx.Play("swing", transform.position, 0.6f); });
+                        Pending(Mathf.Max(0f, windup - 0.12f), () => Sfx.Play(def.scale > 1.3f ? "whoosh_heavy" : "whoosh_light", transform.position, 0.6f));
                         break;
                     }
                 case 1: // bolt

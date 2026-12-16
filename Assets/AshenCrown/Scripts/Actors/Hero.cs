@@ -380,8 +380,6 @@ namespace AshenCrown
         {
             if (ab.fx == Eff.Cone)
             {
-                var c = variant == 4 ? new Color(1f, 0.9f, 0.5f, 0.7f) : new Color(1f, 0.85f, 0.6f, 0.6f);
-                Fx.Slash(pos + Vector3.up * 0.1f, dir, ab.range, ab.radius, c);
                 if (variant == 3)
                 {
                     var at = pos + dir * Mathf.Min(1.6f, ab.range * 0.7f);
@@ -747,6 +745,7 @@ namespace AshenCrown
             if (slot == 0 && variant >= 2) BigSwingFx(pos, dir, ab, variant);
             if (clip == "Crouch_Idle_Loop") clip = "Interact";
             var cl = Art.Clip(clip);
+            float strikeIn = 0f;
             bool melee = slot == 0 && ab.fx == Eff.Cone && cl;
             if (melee)
             {
@@ -760,6 +759,7 @@ namespace AshenCrown
                 float startAt;
                 if (local && variant == 3 && rig.StrikeHeld) { rig.ReleaseStrike(rec); startAt = 0.02f; }
                 else startAt = rig.PlayStrike(clip, w, ab.fullBody, rec, comboFade(variant));
+                strikeIn = startAt;
                 if (local) sweepStartAt = startAt;
                 // a small step into the blow
                 if (local && variant != 3) { lungeT = 0.14f; lungeDir = dir; }
@@ -780,9 +780,13 @@ namespace AshenCrown
                         Game.I.cam.Shake(0.06f * big);
                         Game.I.cam.Kick(dir, 0.08f * big);
                     }
-                    Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
-                    Sfx.Play(def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing", pos, 0.7f);
-                    if (variant >= 2) Sfx.Voice("grunt", pos, 0.45f, 0.7f, 0.8f, 2.5f);
+                    {
+                        // no painted arc: the blade's own trail shows the swing. The whoosh comes with the blow, not the wind-up.
+                        if (!rig.HasWeapon) Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.35f));
+                        string wh = def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing";
+                        var hp = pos; bool grunt = variant >= 2;
+                        Game.I.After(Mathf.Max(0f, strikeIn), () => { Sfx.Play(wh, hp, 0.7f); if (grunt) Sfx.Voice("grunt", hp, 0.45f, 0.7f, 0.8f, 2.5f); });
+                    }
                     break;
                 case Eff.Bolt:
                     foreach (var d in SplitDirs(dir))
