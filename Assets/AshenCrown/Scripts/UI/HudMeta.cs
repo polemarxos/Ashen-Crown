@@ -153,7 +153,7 @@ namespace AshenCrown
                 bool helm = fi == 2 && me.cls == HeroClass.Knight;
                 GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, 170 * k, 30 * k), Custom.Fields[fi], label);
                 if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) { v = Step(fi, v, -1, opts.Length); changed = true; }
-                string name = opts[v] + (helm ? " (under the helm)" : "") + (fi == 4 && me.look.body == 1 ? " (not on this body)" : "");
+                string name = opts[v] + (helm ? " (under the helm)" : "") + (fi == 4 && me.look.body == 1 ? " (female)" : "");
                 GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), name, new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = Gold } });
                 if (Button(new Rect(r.x + 494 * k, y, 44 * k, 40 * k), ">")) { v = Step(fi, v, 1, opts.Length); changed = true; }
                 if (changed && v != me.look.Get(fi)) { me.look.Put(fi, (byte)v); }

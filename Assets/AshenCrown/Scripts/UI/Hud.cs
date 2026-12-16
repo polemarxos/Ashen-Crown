@@ -285,8 +285,8 @@ namespace AshenCrown
             if (save != null)
             {
                 var sb = Biome.Get((Area)save.area);
-                if (Button(new Rect(x, y - bh - 12 * k, bw, bh), $"Continue · {ClassDef.Get((HeroClass)save.cls).name} · {sb.name}")) g.ContinueRun();
-                GUI.Label(new Rect(x - 100 * k, y - bh - 40 * k, bw + 200 * k, 26 * k), $"Saved run: floor {save.floor + 1} of {Castle.FloorsPerAct}, {save.stamp} (you start that floor again)", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
+                if (Button(new Rect(x, y - bh - 12 * k, bw, bh), $"Continue ({ClassDef.Get((HeroClass)save.cls).name}, floor {save.floor + 1})")) g.ContinueRun();
+                GUI.Label(new Rect(x - 100 * k, y - bh - 40 * k, bw + 200 * k, 26 * k), $"Saved run: {sb.name}, floor {save.floor + 1} of {Castle.FloorsPerAct}, {save.stamp} (you start that floor again)", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter });
             }
             if (Button(new Rect(x, y, bw, bh), save != null ? "New solo run" : "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
