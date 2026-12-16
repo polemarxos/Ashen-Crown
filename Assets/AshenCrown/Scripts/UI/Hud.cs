@@ -44,6 +44,12 @@ namespace AshenCrown
             Box(new Rect(0, h - bar, w, bar), Color.black);
             if (!cr.introBoss) return;
             float a = Mathf.Clamp01((u - 0.3f) / 0.15f) * Mathf.Clamp01((1f - u) / 0.15f);
+            // a soft dark band so the name reads on snow and bright fire too
+            for (int i = 0; i < 6; i++)
+            {
+                float t = i / 5f, bh = 150 * k * (1f - t * 0.55f);
+                Box(new Rect(0, h * 0.68f + 62 * k - bh / 2, w, bh), new Color(0, 0, 0, 0.11f * a));
+            }
             var c = GUI.color; GUI.color = new Color(1, 1, 1, a);
             GUI.Label(new Rect(0, h * 0.68f, w, 90 * k), cr.introBoss.def.name.ToUpperInvariant(), new GUIStyle(title) { fontSize = Mathf.RoundToInt(64 * k) });
             GUI.Label(new Rect(0, h * 0.68f + 82 * k, w, 40 * k), "Lord of " + (g.castle.biome.name.StartsWith("The ") ? "the " + g.castle.biome.name.Substring(4) : g.castle.biome.name), new GUIStyle(big) { fontSize = Mathf.RoundToInt(24 * k), normal = { textColor = new Color(0.85f, 0.8f, 0.72f) } });

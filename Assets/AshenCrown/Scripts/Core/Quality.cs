@@ -8,7 +8,7 @@ namespace AshenCrown
     /// </summary>
     public static class Quality
     {
-        public static readonly string[] Names = { "Low", "Medium", "High", "Ultra" };
+        public static readonly string[] Names = { "Low", "Med", "High", "Ultra" };
         public static readonly int[] FpsCaps = { 30, 60, 120, 0 };   // 0 = no cap
         public static int preset = 2, fpsCap = 1;
         public static float scale = 1f;       // resolution scale 0.5 .. 1

@@ -16,7 +16,7 @@ Shader "Hidden/AshenCrown/Post"
     float4 _SunPos, _ShaftColor;
     float4x4 _CamToWorld;
     float4 _HFog;        // x density, y falloff per metre, z base height, w on
-    float4 _HFogColor, _HFogSunDir, _HFogSunColor;
+    float4 _HFogColor, _HFogSunDir, _HFogSunColor, _CamPos;   // _CamPos from C#: _WorldSpaceCameraPos is not reliable inside a blit
 
     float EyeDepth (float2 uv) { return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv)); }
     float3 ViewPos (float2 uv, float d)
@@ -115,7 +115,7 @@ Shader "Hidden/AshenCrown/Post"
             float d = min(LinearEyeDepth(raw), 90);
             float3 vp = ViewPos(i.uv, d);
             float3 wp = mul(_CamToWorld, float4(vp.xy, -vp.z, 1)).xyz;
-            float3 cp = _WorldSpaceCameraPos;
+            float3 cp = _CamPos.xyz;
             float3 ray = wp - cp; float dist = length(ray);
             float hA = cp.y - _HFog.z, hB = wp.y - _HFog.z, b = _HFog.y;
             float dh = hB - hA;

@@ -156,9 +156,10 @@ namespace AshenCrown
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 2.6f);
             main.startSize = new ParticleSystem.MinMaxCurve(2.5f * size, 4f * size);
             main.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-            main.startColor = new Color(0.08f, 0.07f, 0.065f, 0.55f);
+            main.startColor = new Color(0.12f, 0.105f, 0.095f, 0.5f);
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 120;
+            main.loop = true; main.prewarm = true;   // a full column from the first frame, not a lone dark ball
             var em = ps.emission; em.rateOverTime = 5f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 12; sh.radius = 0.6f * size; sh.rotation = new Vector3(-90, 0, 0);
             var vel = ps.velocityOverLifetime; vel.enabled = true; vel.x = new ParticleSystem.MinMaxCurve(1.2f); vel.y = new ParticleSystem.MinMaxCurve(0f); vel.z = new ParticleSystem.MinMaxCurve(0.4f);

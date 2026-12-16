@@ -255,6 +255,36 @@ namespace AshenCrown
                 Body("calf_" + side, 4 * m, 0.06f * sc, 1f, th, new Vector3(5, 80, 5));
             }
             foreach (var rb in bodies) rb.AddForce(impulse * (rb == pel || rb == sp ? 1f : 0.6f), ForceMode.VelocityChange);
+            // the hands let go: weapons and shields fall on their own and lie on the floor
+            DropWeapon(weaponR, impulse);
+            DropWeapon(weaponL, impulse);
+        }
+
+        void DropWeapon(Transform w, Vector3 impulse)
+        {
+            if (!w) return;
+            var rends = w.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            // collider from the mesh bounds, in the weapon's own space
+            var b = new Bounds(w.InverseTransformPoint(rends[0].bounds.center), Vector3.zero);
+            foreach (var r in rends)
+            {
+                var rb0 = r.bounds;
+                for (int i = 0; i < 8; i++)
+                    b.Encapsulate(w.InverseTransformPoint(rb0.center + Vector3.Scale(rb0.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2f - 1))));
+            }
+            if (b.size.sqrMagnitude < 1e-6f) return;
+            foreach (var t in w.GetComponentsInChildren<Transform>()) t.gameObject.layer = Layers.Ragdoll;
+            var box = w.gameObject.AddComponent<BoxCollider>();
+            box.center = b.center;
+            box.size = Vector3.Max(b.size, Vector3.one * 0.02f / Mathf.Max(0.001f, w.lossyScale.x));
+            var rb = w.gameObject.AddComponent<Rigidbody>();
+            rb.mass = 2f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            rb.AddForce(impulse * 0.7f + Random.insideUnitSphere, ForceMode.VelocityChange);
+            rb.AddTorque(Random.insideUnitSphere * 4f, ForceMode.VelocityChange);
+            bodies.Add(rb);
         }
 
         /// <summary>After the body settles: freeze it so it can sink away.</summary>

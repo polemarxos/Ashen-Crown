@@ -74,6 +74,7 @@ namespace AshenCrown
             if (hf)
             {
                 m.SetMatrix("_CamToWorld", cam.cameraToWorldMatrix);
+                m.SetVector("_CamPos", cam.transform.position);
                 m.SetVector("_HFog", new Vector4(bi.heightFog, 0.55f, 0f, 1f));
                 var fc = bi.outdoor ? Color.Lerp(bi.fog, bi.ambient, 0.35f) : Color.Lerp(bi.fog, bi.ambient, 0.6f) * 0.8f;
                 m.SetColor("_HFogColor", fc);

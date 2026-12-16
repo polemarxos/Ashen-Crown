@@ -49,7 +49,10 @@ namespace AshenCrown
             // a slow arc in front of the boss, low and looking up at it
             float ang = Mathf.Lerp(-35f, 20f, u);
             var front = Quaternion.Euler(0, ang, 0) * b.forward;
-            var shot = b.position + front * (3.2f + 2.2f * s) + Vector3.up * (0.9f + 0.4f * s);
+            var shot = b.position + front * (3.2f + 2.2f * s) + Vector3.up * (1.3f + 0.4f * s);
+            // never through a wall or pillar: stop in front of whatever is between the boss and the shot
+            var to = shot - face;
+            if (Physics.SphereCast(face, 0.3f, to.normalized, out var ih, to.magnitude, Layers.WorldMask)) shot = face + to.normalized * Mathf.Max(1.2f, ih.distance - 0.2f);
             float inT = Mathf.SmoothStep(0, 1, Mathf.Clamp01(u / 0.25f)), outT = Mathf.SmoothStep(0, 1, Mathf.Clamp01((u - 0.82f) / 0.18f));
             var pos = Vector3.Lerp(introFrom, shot, inT);
             var rot = Quaternion.Slerp(introFromRot, Quaternion.LookRotation(face - shot), inT);
