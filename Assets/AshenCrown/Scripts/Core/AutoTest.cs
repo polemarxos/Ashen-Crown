@@ -161,7 +161,8 @@ namespace AshenCrown
         {
             Camp.souls += 400;
             // world1: courtyard (with a real portal) and the outdoor areas; world2: the indoor areas and the throne
-            var tour = (scenario == "world2" ? new[] { Area.Catacombs, Area.Forge, Area.Castle }
+            var tour = (scenario == "world3" ? new[] { Area.Frostpeak, Area.Marsh }
+                     : scenario == "world2" ? new[] { Area.Catacombs, Area.Forge, Area.Castle }
                      : scenario == "world1" ? new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak }
                      : new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle }).ToList();
             for (int ai = 0; ai < tour.Count; ai++)
