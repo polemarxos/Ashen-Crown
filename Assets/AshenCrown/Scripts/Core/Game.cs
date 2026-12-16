@@ -315,6 +315,7 @@ namespace AshenCrown
             enemies.Clear();
             foreach (var z in zones.Values) z.Destroy();
             zones.Clear();
+            Decals.Clear();
             foreach (var p in players) if (p.hero) { Destroy(p.hero.gameObject); p.hero = null; }
             if (view) Destroy(view.gameObject);
             view = null;

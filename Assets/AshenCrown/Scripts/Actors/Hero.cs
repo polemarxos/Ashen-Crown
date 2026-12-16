@@ -481,6 +481,7 @@ namespace AshenCrown
                 Fx.Light(sp, new Color(1f, 0.8f, 0.4f), 4, 3, 0.12f);
             }
             else rig.Flinch(from, dmg * 0.8f);
+            if (dmg >= 15 && Random.value < 0.4f) Decals.Add(DecalKind.Blood, Pos + Random.insideUnitSphere * 0.4f, 0.45f + dmg * 0.01f);
             Game.I.cam.Shake(Mathf.Clamp01(dmg / 40f) * 0.4f + 0.08f);
             if (dmg >= 20) Game.I.HitStop(0.06f);
             if (hp <= 0 && info.Has(R.PhoenixFeather) && !phoenixUsed)

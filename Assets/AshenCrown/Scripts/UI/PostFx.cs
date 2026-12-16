@@ -68,6 +68,23 @@ namespace AshenCrown
                 }
             }
             m.SetFloat("_ShaftsOn", sunOn > 0.01f ? 1f : 0f);
+            // low height fog, by area
+            var bi = Sky.current;
+            bool hf = enabledByUser && Quality.Volumetrics && bi != null && bi.heightFog > 0f;
+            if (hf)
+            {
+                m.SetMatrix("_CamToWorld", cam.cameraToWorldMatrix);
+                m.SetVector("_HFog", new Vector4(bi.heightFog, 0.55f, 0f, 1f));
+                var fc = bi.outdoor ? Color.Lerp(bi.fog, bi.ambient, 0.35f) : Color.Lerp(bi.fog, bi.ambient, 0.6f) * 0.8f;
+                m.SetColor("_HFogColor", fc);
+                if (sun && sun.isActiveAndEnabled)
+                {
+                    m.SetVector("_HFogSunDir", sun.transform.forward);
+                    m.SetColor("_HFogSunColor", sun.color * (0.25f * sun.intensity));
+                }
+                else m.SetColor("_HFogSunColor", Color.black);
+            }
+            m.SetVector("_HFog", hf ? new Vector4(bi.heightFog, 0.55f, 0f, 1f) : Vector4.zero);
             if (!enabledByUser)
             {
                 m.SetFloat("_Intensity", 0f); m.SetFloat("_Exposure", 1f); m.SetFloat("_Saturation", 1f); m.SetFloat("_Contrast", 1f);

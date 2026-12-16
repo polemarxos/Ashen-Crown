@@ -30,6 +30,7 @@ namespace AshenCrown
                         {
                             Fx.Burst(pos + Vector3.up * 0.3f, new Color(0.5f, 0.42f, 0.35f), rad * 0.7f, 70, 0.9f);
                             Fx.Ring(pos, rad, new Color(1f, 0.6f, 0.3f, 0.6f), 0.5f, true);
+                            Decals.Add(DecalKind.Crack, pos, rad * 1.3f); Decals.Add(DecalKind.Scorch, pos, rad * 1.1f);
                             Fx.Light(pos + Vector3.up, new Color(1f, 0.6f, 0.3f), 10, 3, 0.3f);
                             Sfx.Play("boom", pos, 1f);
                             var me = Game.I.me?.hero;

@@ -15,6 +15,9 @@ namespace AshenCrown
         public static void Apply(Biome b, Transform parent)
         {
             current = b;
+            // rain and marsh damp: wet armour (Character.shader), rain rings on water (Water.shader)
+            Shader.SetGlobalFloat("_GlobalWet", b.weather == Weather.Rain ? 0.75f : b.wet * 0.5f);
+            Shader.SetGlobalFloat("_GlobalRain", b.weather == Weather.Rain ? 1f : 0f);
             var cam = Game.I.cam.cam;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;

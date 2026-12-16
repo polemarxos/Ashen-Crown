@@ -834,6 +834,7 @@ namespace AshenCrown
             if (parent == transform || parent.parent == transform) l.transform.position = pos;
             l.type = LightType.Point; l.color = col; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
             roomLights.Add(l);
+            if (Quality.Volumetrics && intensity > 0.3f) LightHalo.Attach(l);
             return l;
         }
 
@@ -920,6 +921,49 @@ namespace AshenCrown
             float target = closed ? 0f : openY;
             y = Mathf.MoveTowards(y, target, Time.deltaTime * (closed ? 14f : 3f));
             transform.position = basePos + Vector3.up * y;
+        }
+    }
+
+    /// <summary>
+    /// A soft glow of lit haze around a torch, brazier or lantern, facing the camera. It fades when the camera
+    /// is very close (so it never fills the screen) and follows its light's flicker and on/off state.
+    /// </summary>
+    public class LightHalo : MonoBehaviour
+    {
+        static Material shared;
+        static readonly int TintId = Shader.PropertyToID("_TintColor");
+        Light l; Renderer r; MaterialPropertyBlock mpb; float baseI; Color col; float size;
+
+        public static void Attach(Light light)
+        {
+            if (!shared) { shared = Art.Additive(Color.white); shared.mainTexture = Fx.Soft; }
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(q.GetComponent<Collider>());
+            q.name = "Halo";
+            q.transform.SetParent(light.transform, false);
+            var h = q.AddComponent<LightHalo>();
+            h.l = light; h.r = q.GetComponent<Renderer>(); h.baseI = Mathf.Max(0.01f, light.intensity);
+            h.col = light.color; h.size = Mathf.Clamp(light.range * 0.42f, 1.2f, 4.5f);
+            h.r.sharedMaterial = shared;
+            h.r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            h.r.receiveShadows = false;
+            h.mpb = new MaterialPropertyBlock();
+            q.transform.localScale = Vector3.one * h.size;
+        }
+
+        void LateUpdate()
+        {
+            if (!l) { Destroy(gameObject); return; }
+            var cam = Game.I && Game.I.cam ? Game.I.cam.cam : null;
+            bool on = l.isActiveAndEnabled && cam;
+            if (r.enabled != on) r.enabled = on;
+            if (!on) return;
+            var ct = cam.transform;
+            transform.rotation = ct.rotation;
+            float d = Vector3.Distance(ct.position, transform.position);
+            float a = Mathf.Clamp01((d - 1.5f) / 4f) * Mathf.Clamp01((45f - d) / 15f);
+            mpb.SetColor(TintId, col * (0.11f * a * Mathf.Clamp(l.intensity / baseI, 0.4f, 1.5f)));
+            r.SetPropertyBlock(mpb);
         }
     }
 

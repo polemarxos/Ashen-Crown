@@ -14,6 +14,9 @@ Shader "Hidden/AshenCrown/Post"
     sampler2D _AO, _Shafts;
     float _AORadius, _AOStrength, _AOOn, _ShaftsOn;
     float4 _SunPos, _ShaftColor;
+    float4x4 _CamToWorld;
+    float4 _HFog;        // x density, y falloff per metre, z base height, w on
+    float4 _HFogColor, _HFogSunDir, _HFogSunColor;
 
     float EyeDepth (float2 uv) { return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv)); }
     float3 ViewPos (float2 uv, float d)
@@ -103,7 +106,27 @@ Shader "Hidden/AshenCrown/Post"
     {
         half4 c = tex2D(_MainTex, i.uv);
         half ao = lerp(1, tex2D(_AO, i.uv).r, _AOOn);
-        half3 col = c.rgb * ao * _Exposure + tex2D(_Bloom, i.uv).rgb * _Intensity;
+
+        half3 col = c.rgb * ao;
+        // height fog: thick near the ground, thinning with height; lit toward the sun
+        if (_HFog.w > 0.5)
+        {
+            float raw = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv);
+            float d = min(LinearEyeDepth(raw), 90);
+            float3 vp = ViewPos(i.uv, d);
+            float3 wp = mul(_CamToWorld, float4(vp.xy, -vp.z, 1)).xyz;
+            float3 cp = _WorldSpaceCameraPos;
+            float3 ray = wp - cp; float dist = length(ray);
+            float hA = cp.y - _HFog.z, hB = wp.y - _HFog.z, b = _HFog.y;
+            float dh = hB - hA;
+            // integral of exp(-b*h) along the ray, divided by its length
+            float avg = abs(dh) > 0.01 ? (exp(-b * max(hA, -2)) - exp(-b * max(hB, -2))) / (b * dh) : exp(-b * max(hA, -2));
+            float f = 1 - exp(-_HFog.x * dist * avg);
+            float sunAmt = pow(saturate(dot(ray / max(dist, 1e-3), -_HFogSunDir.xyz)), 6);
+            half3 fc = _HFogColor.rgb + _HFogSunColor.rgb * sunAmt;
+            col = lerp(col, fc, saturate(f) * 0.85);
+        }
+        col = col * _Exposure + tex2D(_Bloom, i.uv).rgb * _Intensity;
         col += tex2D(_Shafts, i.uv).rgb * _ShaftColor.rgb * _ShaftsOn;
         half l = dot(col, half3(0.2126, 0.7152, 0.0722));
         col = lerp(l.xxx, col, _Saturation);
@@ -132,6 +155,7 @@ Shader "Hidden/AshenCrown/Post"
         Pass { CGPROGRAM
                #pragma vertex vert
                #pragma fragment fragFinal
+               #pragma target 3.0
                ENDCG }
         Pass { CGPROGRAM
                #pragma vertex vert

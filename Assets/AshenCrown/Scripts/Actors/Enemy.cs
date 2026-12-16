@@ -95,6 +95,7 @@ namespace AshenCrown
         }
 
         public bool Alive => state != 5 && hp > 0;
+        Color BloodColor => def.undead ? new Color(0.09f, 0.08f, 0.04f, 0.9f) : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? new Color(0.05f, 0.04f, 0.035f, 0.85f) : new Color(0.32f, 0.02f, 0.02f, 0.92f);
         public bool Burning => Game.I.IsHost ? burnT > 0 : burnShowT > 0;
         public bool Slowed => Game.I.IsHost && slowT > 0;
         public bool Stunned => state == 4;
@@ -236,6 +237,7 @@ namespace AshenCrown
                         Pending(windup, () =>
                         {
                             Fx.Burst(aim + Vector3.up * 0.2f, new Color(0.55f, 0.45f, 0.35f), radius * 0.5f, 60, 0.8f);
+                            Decals.Add(DecalKind.Crack, aim, radius * 1.1f);
                             Fx.Ring(aim, radius, new Color(1f, 0.6f, 0.3f, 0.6f), 0.5f, true);
                             Sfx.Play("boom", aim, 0.9f);
                             var me = Game.I.me?.hero;
@@ -352,6 +354,7 @@ namespace AshenCrown
             var at = transform.position + Vector3.up * rig.height * 0.6f;
             Fx.Burst(at, (flags & 2) != 0 ? new Color(1f, 0.55f, 0.2f) : new Color(1f, 0.85f, 0.6f), 0.5f + amount * 0.01f, 10 + Mathf.Min(20, amount / 2), 0.3f);
             rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
+            if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, 0.5f + amount * 0.012f, BloodColor);
             if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
                 rig.Play(amount >= 35 ? "Hit_Knockback" : Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.5f, 0.04f, amount >= 35);
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
@@ -372,6 +375,7 @@ namespace AshenCrown
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
             Sfx.Play("death", transform.position, 0.7f);
+            Decals.Add(DecalKind.Blood, transform.position, 1.3f * def.scale, BloodColor);
             Fx.Burst(transform.position + Vector3.up, new Color(0.3f, 0.27f, 0.25f), 1.4f * def.scale, 40, 1.2f, 0.3f);
             Fx.Embers(transform, Vector3.up * 0.2f, 0.6f * def.scale);
             if (handGlow) handGlow.Stop();

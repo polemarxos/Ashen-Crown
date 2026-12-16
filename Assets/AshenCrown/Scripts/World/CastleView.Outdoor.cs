@@ -201,7 +201,8 @@ namespace AshenCrown
 
         void Water()
         {
-            var w = Prim(PrimitiveType.Plane, transform, Vector3.zero, Vector3.one * 60f, Art.Color(new Color(0.015f, 0.03f, 0.03f), 0.94f, 0f));
+            var wm = WaterMat(new Color(0.012f, 0.025f, 0.024f, 0.93f), 0f);
+            var w = Prim(PrimitiveType.Plane, transform, Vector3.zero, Vector3.one * 60f, wm ? wm : Art.Color(new Color(0.015f, 0.03f, 0.03f), 0.94f, 0f));
             var c = castle.rooms[0].Center;
             float cx = 0, cz = 0;
             foreach (var r in castle.rooms) { cx += r.rect.center.x; cz += r.rect.center.y; }
@@ -320,8 +321,44 @@ namespace AshenCrown
             if (name == "stone_fire_pit") { Fx.Flame(go.transform, new Vector3(0, 0.4f, 0), 0.9f); PointLight(go.transform, new Vector3(0, 1.2f, 0), new Color(1f, 0.5f, 0.2f), 9, 1.6f).gameObject.AddComponent<Flicker>(); }
         }
 
+        /// <summary>Rippling water material (Shaders/Water.shader), or null when the GPU can't run it.</summary>
+        static Material WaterMat(Color c, float puddle)
+        {
+            var src = Art.Mat("Base_Water");
+            if (!src || !src.shader || !src.shader.isSupported || src.shader.name != "AshenCrown/Water") return null;
+            var m = new Material(src);
+            m.SetColor("_Color", c);
+            m.SetFloat("_Puddle", puddle);
+            m.SetFloat("_Ripple", puddle > 0 ? 0.25f : 0.4f);
+            return m;
+        }
+
+        /// <summary>Rain puddles: soft-edged discs of still water lying in the low parts of a clearing.</summary>
+        void Puddles(Room r, Transform root, System.Random rng)
+        {
+            var m = WaterMat(new Color(0.03f, 0.035f, 0.035f, 0.82f), 1f);
+            if (!m) return;
+            int n = 2 + rng.Next(3);
+            for (int i = 0; i < n; i++)
+            {
+                var p = r.Center + new Vector3(((float)rng.NextDouble() - 0.5f) * (r.rect.width - 5), 0, ((float)rng.NextDouble() - 0.5f) * (r.rect.height - 5));
+                float s = 1.6f + (float)rng.NextDouble() * 2.4f;
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(q.GetComponent<Collider>());
+                q.name = "Puddle";
+                q.transform.SetParent(root, false);
+                q.transform.position = new Vector3(p.x, 0.02f, p.z);
+                q.transform.rotation = Quaternion.Euler(90, rng.Next(360), 0);
+                q.transform.localScale = new Vector3(s, s * (0.6f + (float)rng.NextDouble() * 0.4f), 1);
+                var rr = q.GetComponent<Renderer>();
+                rr.sharedMaterial = m;
+                rr.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
         void OutdoorRoom(Room r, Transform root, System.Random rng)
         {
+            if (biome.weather == Weather.Rain && r.type != RoomType.Start) Puddles(r, root, rng);
             if (!biome.torches) return;
             if (r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Ambush && r.type != RoomType.Treasure && r.type != RoomType.Shrine) return;
             // two light posts on opposite corners

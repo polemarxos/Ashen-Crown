@@ -226,6 +226,7 @@ namespace AshenCrown
             ps.Play();
             Object.Destroy(go, life + 0.5f);
             if (fiery && radius > 1f) SmokePuff(pos, radius);
+            if (fiery && radius > 0.9f && pos.y < 2f) Decals.Add(DecalKind.Scorch, pos, radius * 1.6f);
         }
 
         /// <summary>Dark smoke rising after an explosion.</summary>

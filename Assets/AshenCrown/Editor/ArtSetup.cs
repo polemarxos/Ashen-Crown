@@ -31,6 +31,11 @@ namespace AshenCrown.EditorTools
             if (post) Save(Load("Post", post), "Post"); else Debug.LogError("[AshenCrown] post shader not found");
             var ground = Shader.Find("AshenCrown/Ground");
             if (ground) Save(Load("Base_Ground", ground), "Base_Ground"); else Debug.LogError("[AshenCrown] ground shader not found");
+            foreach (var (mat, sh) in new[] { ("Base_Water", "AshenCrown/Water"), ("Base_Decal", "AshenCrown/Decal") })
+            {
+                var shader = Shader.Find(sh);
+                if (shader) Save(Load(mat, shader), mat); else Debug.LogError("[AshenCrown] shader not found: " + sh);
+            }
             var unlit = Load("Base_Unlit", Shader.Find("Unlit/Color"));
             Save(unlit, "Base_Unlit");
 
@@ -62,7 +67,17 @@ namespace AshenCrown.EditorTools
             // Characters (UAL mannequin): class armour and enemies.
             string tx(string n, string k) => T(Art + "/Textures/" + n, n, k);
             void Char(string name, string texName, Color tint, float metal, float roughMul)
-                => Pbr(name, tx(texName, "diff"), tx(texName, "nor"), tx(texName, "rough"), null, tint, roughMul, metal);
+            {
+                Pbr(name, tx(texName, "diff"), tx(texName, "nor"), tx(texName, "rough"), null, tint, roughMul, metal);
+                // characters and armour: rim light + rain wetness (Shaders/Character.shader)
+                var cs = Shader.Find("AshenCrown/Character");
+                if (!cs) { Debug.LogError("[AshenCrown] character shader not found"); return; }
+                var m = AssetDatabase.LoadAssetAtPath<Material>($"{Out}/{name}.mat");
+                m.shader = cs;
+                m.SetFloat("_HasMS", m.GetTexture("_MetallicGlossMap") ? 1f : 0f);
+                m.SetFloat("_Rim", 0.35f);
+                Save(m, name);
+            }
             Char("C_Knight", "metal_plate", new Color(0.85f, 0.86f, 0.9f), 0.7f, 0.85f);
             Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
             Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);
