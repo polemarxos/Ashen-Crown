@@ -150,6 +150,7 @@ namespace AshenCrown
             rig.aimTarget = castLock > 0 && lastAim.HasValue ? lastAim : null;
             rig.fatigue = Mathf.Lerp(rig.fatigue, local ? Mathf.Clamp01(1f - stamina / Mathf.Max(1f, maxStamina)) * (sprinting || rollT > 0 ? 1f : 0.8f) : 0f, dt * 1.5f);
             rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+            rig.SetWound(Mathf.Clamp01((rig.hurt - 0.15f) * 1.3f));
         }
 
         void Update()
@@ -165,6 +166,7 @@ namespace AshenCrown
         void LocalUpdate(float dt)
         {
             var g = Game.I;
+            exhaustedT -= dt;
             rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
             Statuses(dt);
             if (spinT > 0) SpinTick(dt);
@@ -302,6 +304,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
+        public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;
         Vector3 lastAnimPos;
@@ -393,6 +396,75 @@ namespace AshenCrown
                 default:
                     if (sprinting || Random.value < 0.3f) Vfx.Impact(at + Vector3.up * 0.15f, Vector3.up, ImpactKind.Dust, 4);
                     break;
+            }
+        }
+
+        // ------------------------------------------------------------ swept melee: the blade's real path decides the hits
+
+        float sweepT, sweepEnd; AbilityDef sweepAb; Vector3 sweepDir;
+        Vector3 prevHand, prevTip; bool sweepHas;
+        readonly HashSet<int> sweptIds = new HashSet<int>();
+
+        void BeginSweep(AbilityDef ab, Vector3 dir)
+        {
+            sweepAb = ab; sweepDir = dir; sweepT = 0; sweepHas = false;
+            sweepEnd = Mathf.Clamp(ab.lockTime + 0.1f, 0.3f, 0.65f);
+            sweptIds.Clear();
+        }
+
+        void LateUpdate_Sweep()
+        {
+            if (sweepAb == null || !local) return;
+            sweepT += Time.deltaTime;
+            Vector3 hand = rig.HandPos, tip = rig.WeaponTip;
+            if (sweepT >= 0.05f)
+            {
+                if (!sweepHas) { prevHand = hand; prevTip = tip; sweepHas = true; }
+                // the blade between the hand and the tip, swept from last frame to this one
+                foreach (var e in Game.I.enemies.Values)
+                {
+                    if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
+                    float r = e.def.radius + 0.28f, top = e.rig.height + 0.2f;
+                    var c = e.transform.position;
+                    bool hit = false;
+                    for (int a = 0; a <= 3 && !hit; a++)
+                    {
+                        float ta = a / 3f;
+                        var h = Vector3.Lerp(prevHand, hand, ta); var t = Vector3.Lerp(prevTip, tip, ta);
+                        for (int b = 0; b <= 4 && !hit; b++)
+                        {
+                            var p = Vector3.Lerp(h, t, b / 4f);
+                            if (p.y > c.y - 0.1f && p.y < c.y + top && Flat(p - c).sqrMagnitude < r * r) hit = true;
+                        }
+                    }
+                    if (hit) SweepHit(e);
+                }
+                prevHand = hand; prevTip = tip;
+            }
+            if (sweepT >= sweepEnd)
+            {
+                // point-blank backup: an enemy pressed right in front still gets hit even if the clip's arc misses it
+                foreach (var e in Game.I.enemies.Values)
+                {
+                    if (!e || !e.Alive || sweptIds.Contains(e.id)) continue;
+                    var to = Flat(e.transform.position - Pos);
+                    if (to.magnitude < sweepAb.range * 0.6f + e.def.radius && Vector3.Angle(sweepDir, to) < 35f) SweepHit(e);
+                }
+                sweepAb = null;
+            }
+        }
+
+        void SweepHit(Enemy e)
+        {
+            bool first = sweptIds.Count == 0;
+            sweptIds.Add(e.id);
+            Game.I.SendSwingHit(e.id);
+            if (first)
+            {
+                float big = sweepAb != null && sweepAb.damage > Ability(0).damage * 1.5f ? 2f : 1f;
+                Game.I.HitStop(0.045f * big);
+                Game.I.cam.Shake(0.06f * big);
+                Game.I.cam.Kick(sweepDir, 0.08f * big);
             }
         }
 
@@ -506,9 +578,15 @@ namespace AshenCrown
             dir.Normalize();
             int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
             float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
-            cd[slot] = ab.cooldown * mul * (variant == 2 ? 1.35f : variant == 3 ? 1.5f : 1f);
+            // swings and spells cost stamina; with too little you still swing, but slow and open
+            float cost = slot == 0 ? variant switch { 2 => 10f, 3 => 18f, 4 => 0f, _ => 6f } : slot == 4 ? 0f : 8f;
+            bool tired = stamina < cost;
+            stamina = Mathf.Max(0f, stamina - cost);
+            if (cost > 0) staminaWait = Mathf.Max(staminaWait, 0.6f);
+            if (tired) { exhaustedT = 1.5f; Fx.Num(Pos + Vector3.up * 2.2f, "exhausted", new Color(0.8f, 0.75f, 0.55f), 0.7f); }
+            cd[slot] = ab.cooldown * mul * (variant == 2 ? 1.35f : variant == 3 ? 1.5f : 1f) * (tired ? 1.3f : 1f);
             cdMax[slot] = cd[slot];
-            castLock = ab.lockTime * (variant == 2 || variant == 3 ? 1.4f : 1f);
+            castLock = ab.lockTime * (variant == 2 || variant == 3 ? 1.4f : 1f) * (tired ? 1.4f : 1f);
             yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
             transform.rotation = Quaternion.Euler(0, yaw, 0);
 
@@ -533,7 +611,9 @@ namespace AshenCrown
                 case Eff.Spin: spinT = ab.duration; spinTick = 0; break;
             }
             lastAim = aim + Vector3.up * 1.2f;
-            g.SendCast(slot | (variant << 4), pos, dir, aim, target);
+            bool swept = slot == 0 && ab.fx == Eff.Cone && rig.HasWeapon;
+            if (swept) BeginSweep(ab, dir);
+            g.SendCast(slot | (variant << 4) | (swept ? 128 : 0), pos, dir, aim, target);
             CastVisual(slot | (variant << 4), pos, dir, aim, target);
             if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)
         }
@@ -595,7 +675,8 @@ namespace AshenCrown
 
         public void CastVisual(int packed, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {
-            int slot = packed & 15, variant = packed >> 4;
+            int slot = packed & 15, variant = (packed >> 4) & 7;
+            bool sweptCast = (packed & 128) != 0;
             var ab = slot == 0 ? Vary(Ability(0), variant) : Ability(slot);
             float spd = slot == 0 ? Mathf.Clamp(1.1f / Mathf.Max(0.2f, ab.cooldown), 1f, 2.4f) : 1.2f;
             if (!local) { yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg; transform.rotation = Quaternion.Euler(0, yaw, 0); }
@@ -612,7 +693,7 @@ namespace AshenCrown
             switch (ab.fx)
             {
                 case Eff.Cone:
-                    if (local && ConeHits(pos, dir, ab))
+                    if (local && !sweptCast && ConeHits(pos, dir, ab))
                     {
                         float big = variant >= 2 ? 2f : 1f;
                         Game.I.HitStop(0.045f * big);
@@ -698,6 +779,7 @@ namespace AshenCrown
 
         void LateUpdate()
         {
+            LateUpdate_Sweep();
             if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Light_C" : "Sword_Light_D", 2.2f, 0.05f); } }
         }
 
@@ -767,7 +849,13 @@ namespace AshenCrown
             if (fx != HitFx.None) ApplyStatus(fx);
             if (amount <= 0) return;
             float mul = 1f;
-            if (guardT > 0) mul *= 0.3f;
+            if (guardT > 0)
+            {
+                // holding a guard costs stamina per blow; with none left the guard breaks
+                if (stamina >= 10f) { mul *= 0.3f; stamina -= 10f; staminaWait = 0.6f; }
+                else { guardT = 0; mul *= 0.8f; rig.Play("Hit_Knockback", 1.6f, 0.04f, true); castLock = Mathf.Max(castLock, 0.5f); Fx.Num(Pos + Vector3.up * 2.2f, "guard broken", new Color(1f, 0.6f, 0.4f), 0.8f); }
+            }
+            if (exhaustedT > 0) mul *= 1.15f;
             if (info.Has(R.StoneSkin)) mul *= 0.88f;
             if (info.gear[1].valid) mul *= info.gear[1].DamageTaken;
             foreach (var o in Game.I.players)

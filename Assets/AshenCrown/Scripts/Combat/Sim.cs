@@ -970,8 +970,18 @@ namespace AshenCrown
         {
             var hero = p.hero;
             if (!hero || hero.down) return;
-            int slot = packed & 15, variant = slot == 0 ? Mathf.Clamp(packed >> 4, 0, 4) : 0;
+            int slot = packed & 15, variant = slot == 0 ? Mathf.Clamp((packed >> 4) & 7, 0, 4) : 0;
+            bool swept = (packed & 128) != 0;
             var ab = slot == 0 ? Hero.Vary(hero.Ability(0), variant) : hero.Ability(slot);
+            if (swept && slot == 0 && ab.fx == Eff.Cone)
+            {
+                // the owner traces the blade and reports what it passes through (SwingHit); props still break by cone
+                swings[p.pid] = new Swing { ab = ab, variant = variant, until = Time.time + 1.2f, from = pos };
+                swings[p.pid].hit.Clear();
+                var d0 = Hero.Flat(dir).normalized;
+                BreakProps(Breakables.HitCone(new Vector3(pos.x, 0, pos.z), d0, ab.range, ab.radius), pos);
+                return;
+            }
             pos.y = 0; aim.y = 0;
             dir = Hero.Flat(dir); if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward; dir.Normalize();
             float aimDist = Mathf.Min(Hero.Flat(aim - pos).magnitude, Mathf.Max(ab.range, 1f));
@@ -983,6 +993,23 @@ namespace AshenCrown
             curKnock = ab.fx == Eff.Cone ? 0.6f : ab.fx == Eff.Dash ? 1.2f : 0f;
             if (slot == 0) curKnock = variant switch { 2 => 1.6f, 3 => 2.4f, 4 => 1.8f, _ => curKnock };
             try { Resolve(p, hero, ab, slot, pos, dir, aim, aimDist, big, target); } finally { curSlot = -1; curKnock = 0; }
+        }
+
+        class Swing { public AbilityDef ab; public int variant; public float until; public Vector3 from; public readonly HashSet<int> hit = new HashSet<int>(); }
+        readonly Dictionary<int, Swing> swings = new Dictionary<int, Swing>();
+
+        /// <summary>The hero's blade passed through this enemy during their current swing (reported by the owner).</summary>
+        public void SwingHit(PlayerInfo p, int enemyId)
+        {
+            if (!swings.TryGetValue(p.pid, out var s) || Time.time > s.until || !p.hero) return;
+            if (!g.enemies.TryGetValue((ushort)enemyId, out var e) || !e || !e.Alive) return;
+            if (s.hit.Contains(enemyId)) return;
+            // sanity: it has to be within reach of the hero
+            if (Hero.Flat(e.transform.position - p.hero.Pos).magnitude > s.ab.range + e.def.radius + 1.8f) return;
+            s.hit.Add(enemyId);
+            curSlot = 0; curFrom = p.hero.Pos;
+            curKnock = s.variant switch { 2 => 1.6f, 3 => 2.4f, 4 => 1.8f, _ => 0.6f };
+            try { HitEnemy(e, s.ab.damage, p, false, 0); } finally { curSlot = -1; curKnock = 0; }
         }
 
         void Resolve(PlayerInfo p, Hero hero, AbilityDef ab, int slot, Vector3 pos, Vector3 dir, Vector3 aim, float aimDist, float big, int target)
@@ -1249,6 +1276,11 @@ namespace AshenCrown
                 crit = Random.value < critChance;
                 if (crit) d *= 1.5f;
             }
+            // damage type against what it's made of
+            float typeMul = 1f;
+            if (src != null && src.hero) typeMul = DamageTypes.Factor(DamageTypes.Of(src.hero.def.id, fire), DamageTypes.Of(e.def.id));
+            else if (fire) typeMul = DamageTypes.Factor(DmgType.Fire, DamageTypes.Of(e.def.id));
+            d *= typeMul;
             // where the blow came from (flinch direction, shield blocks, ragdoll push)
             var from = curFrom != Vector3.zero ? curFrom : src?.hero ? src.hero.Pos : e.transform.position - e.transform.forward;
             // shield bearers turn some frontal blows aside
@@ -1262,7 +1294,7 @@ namespace AshenCrown
             e.hp -= amount;
             // big blows (and slams) knock ordinary, man-sized enemies off their feet
             bool knock = !blocked && !e.def.boss && e.def.scale < 1.4f && e.hp > 0 && (amount >= Mathf.Max(45f, e.maxHp * 0.55f) || (curKnock >= 2f && amount >= 12));
-            int flags = (crit ? 1 : 0) | (fire ? 2 : 0) | (blocked ? 4 : 0) | (knock ? 8 : 0);
+            int flags = (crit ? 1 : 0) | (fire ? 2 : 0) | (blocked ? 4 : 0) | (knock ? 8 : 0) | (typeMul >= 1.15f ? 16 : 0) | (typeMul <= 0.8f ? 32 : 0);
             e.ShowDamage(amount, flags, from);
             w.Reset(Msg.Damage).U16(e.id).U16(amount).U8(flags).V2(from);
             g.Broadcast(w, true);

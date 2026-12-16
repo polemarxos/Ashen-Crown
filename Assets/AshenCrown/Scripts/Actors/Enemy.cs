@@ -156,7 +156,7 @@ namespace AshenCrown
         Vector3 lastPos;
         Vector3 lastStrafePos;
 
-        float lookScanT; bool legsWet;
+        float lookScanT; bool legsWet, typeShown;
 
         void Animate()
         {
@@ -174,6 +174,7 @@ namespace AshenCrown
                 }
                 rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
                 rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+                rig.SetWound(Mathf.Clamp01((rig.hurt - 0.1f) * 1.3f));
                 if (def.undead && state == 1 && Random.value < 0.03f) Sfx.Play("growl", transform.position, 0.3f);
                 bool wet = WorldLife.shallows.Count > 0 && WorldLife.InShallows(transform.position);
                 if (wet != legsWet) { legsWet = wet; rig.SetLegWet(wet ? 1f : 0.5f); }
@@ -421,7 +422,10 @@ namespace AshenCrown
                 return;
             }
             bool crit = (flags & 1) != 0;
-            var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : Color.white;
+            bool weak = (flags & 16) != 0, resist = (flags & 32) != 0;
+            var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : weak ? new Color(1f, 0.8f, 0.45f) : resist ? new Color(0.62f, 0.62f, 0.62f) : Color.white;
+            // the first time a weapon type works well (or badly) on this enemy, say so
+            if ((weak || resist) && !typeShown) { typeShown = true; Fx.Num(transform.position + Vector3.up * (rig.height + 0.9f), weak ? "WEAK SPOT" : "RESISTS", weak ? new Color(1f, 0.8f, 0.45f) : new Color(0.7f, 0.7f, 0.7f), 0.75f); }
             Fx.NumStack(transform, rig.height + 0.3f, amount, col, crit ? 1.3f : 1f, id + ((flags & 2) != 0 ? 100000 : 0));
             if ((flags & 2) != 0) burnShowT = 3f;
             rig.Flash();

@@ -44,11 +44,12 @@ namespace AshenCrown
         Hazard,           // S->C area hazard kind, pos (siege strike, icicle, spikes)
         Break,            // S->C breakable prop index, from (barrel, crate, urn)
         Parry,            // C->S enemy id, parry flag (a hero parried / perfectly dodged it)
+        SwingHit,         // C->S enemy id the owner's blade passed through (swept melee)
     }
 
     public static class Proto
     {
-        public const int Version = 8;
+        public const int Version = 9;
     }
 
     public class Writer

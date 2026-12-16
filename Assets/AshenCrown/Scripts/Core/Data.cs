@@ -26,6 +26,35 @@ namespace AshenCrown
         Slam,         // big ground slam around caster
     }
 
+    public enum DmgType : byte { Slash, Blunt, Pierce, Fire }
+    public enum ArmorType : byte { Flesh, Armored, Bone, Stone }
+
+    /// <summary>Damage types against what an enemy is made of: maces crush armour and bone, blades cut flesh, daggers find gaps, fire burns the dead.</summary>
+    public static class DamageTypes
+    {
+        public static DmgType Of(HeroClass c, bool fire) => fire ? DmgType.Fire : c switch
+        {
+            HeroClass.Knight => DmgType.Blunt, HeroClass.Rogue => DmgType.Pierce, HeroClass.Warden => DmgType.Slash, _ => DmgType.Fire,
+        };
+
+        public static ArmorType Of(EnemyType t) => t switch
+        {
+            EnemyType.Soldier or EnemyType.SiegeCaptain or EnemyType.AshenKing or EnemyType.Brute or EnemyType.RimeWarden => ArmorType.Armored,
+            EnemyType.Hollow or EnemyType.SkeletonArcher or EnemyType.BoneAbbot or EnemyType.Wraith => ArmorType.Bone,
+            EnemyType.Golem or EnemyType.Forgemaster => ArmorType.Stone,
+            _ => ArmorType.Flesh,
+        };
+
+        static readonly float[,] Mul =
+        {   //           Flesh  Armored Bone  Stone
+            /* Slash  */ { 1.2f, 0.75f, 0.9f, 0.6f },
+            /* Blunt  */ { 0.95f, 1.25f, 1.35f, 1.15f },
+            /* Pierce */ { 1.15f, 0.9f, 0.75f, 0.6f },
+            /* Fire   */ { 1.0f, 0.9f, 1.3f, 0.6f },
+        };
+        public static float Factor(DmgType d, ArmorType a) => Mul[(int)d, (int)a];
+    }
+
     public class AbilityDef
     {
         public string name, desc;

@@ -239,6 +239,9 @@ namespace AshenCrown
             if (spine01) spine01.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.4f) * spine01.rotation;
         }
 
+        public bool HasWeapon => weaponR != null;
+        public Vector3 HandPos => handR ? handR.position : transform.position + Vector3.up * height * 0.55f;
+
         /// <summary>Tip of the right-hand weapon (or the hand).</summary>
         public Vector3 WeaponTip => weaponR ? weaponR.position + weaponR.up * weaponLen * 0.9f : handR ? handR.position : transform.position + Vector3.up * height * 0.6f;
 
@@ -848,6 +851,16 @@ namespace AshenCrown
             if (legWet > 0.01f || legWetShown) { legWetShown = legWet > 0.01f; if (flashT <= 0 && warnT <= 0 && !ghost) Tint(null, 0); }
         }
 
+        float wound;
+        /// <summary>How hurt the body looks (blood on cloth and skin, scratches on armour). Only ever grows until healed.</summary>
+        public void SetWound(float w)
+        {
+            w = Mathf.Clamp01(w);
+            if (Mathf.Abs(w - wound) < 0.06f && !(w == 0 && wound > 0)) return;
+            wound = w;
+            if (flashT <= 0 && warnT <= 0 && !ghost) Tint(null, 0);
+        }
+
         /// <summary>Blend every material's colour toward c (null = back to normal) with property blocks.</summary>
         void Tint(Color? c, float k)
         {
@@ -859,11 +872,12 @@ namespace AshenCrown
                 for (int i = 0; i < ms.Length; i++)
                 {
                     if (ms[i] && !ms[i].HasProperty("_Color")) continue;   // particles, additive glows
-                    if (c == null && legWet <= 0.01f) { r.SetPropertyBlock(null, i); continue; }
+                    if (c == null && legWet <= 0.01f && wound <= 0.01f) { r.SetPropertyBlock(null, i); continue; }
                     mpb.Clear();
                     var b = ms[i] ? ms[i].color : Color.white;
                     if (c != null) mpb.SetColor("_Color", Color.Lerp(b, c.Value, k));
                     if (legWet > 0.01f) mpb.SetFloat("_LegWet", legWet);
+                    if (wound > 0.01f) mpb.SetFloat("_Wound", wound);
                     r.SetPropertyBlock(mpb, i);
                 }
             }

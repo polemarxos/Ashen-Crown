@@ -134,6 +134,12 @@ namespace AshenCrown
                         if (!p.local && p.hero) p.hero.CastVisual(slot, pos, dir, aim, target);
                         break;
                     }
+                case Msg.SwingHit:
+                    {
+                        int eid = r.U16();
+                        if (state == GameState.Play && p.hero) sim?.SwingHit(p, eid);
+                        break;
+                    }
                 case Msg.Parry:
                     {
                         int eid = r.U16(); bool par = r.Bool();
@@ -555,6 +561,14 @@ namespace AshenCrown
         }
 
         public void SendInteract(int room, int option = 0) => Send(w.Reset(Msg.Interact).U8(room).U8(option), true);
+
+        public void SendSwingHit(int enemyId)
+        {
+            if (IsHost) { sim?.SwingHit(me, enemyId); return; }
+            var cw = new Writer();
+            cw.Reset(Msg.SwingHit).U16(enemyId);
+            Send(cw, true);
+        }
 
         public void SendParry(int enemyId, bool parry)
         {
