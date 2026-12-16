@@ -262,7 +262,10 @@ namespace AshenCrown
                         : name.Contains("root") ? 3f + R() * 2.5f
                         : name.Contains("stump") ? 1.3f + R() * 0.8f
                         : 2f + R() * 2.5f + (d > 10 ? R() * 3f : 0);
-                    var pos = new Vector3(px, Height(b, px, pz, d) - 0.15f, pz);
+                    // rocks sit in the ground, not on it (deeper in snow)
+                    bool rock = name.Contains("rock") || name.Contains("boulder") || name.Contains("stone");
+                    float sink = rock ? size * (b.id == Area.Frostpeak ? 0.22f : 0.14f) : 0.15f;
+                    var pos = new Vector3(px, Height(b, px, pz, d) - sink, pz);
                     inst.Add(name, pos, R() * 360f, size, tree ? (R() - 0.5f) * 10f : (R() - 0.5f) * 25f);
                     bigCount++;
                 }
@@ -315,9 +318,12 @@ namespace AshenCrown
             float size = name switch
             {
                 "wine_barrel_01" => 1.1f, "wooden_crate_01" => 0.62f, "stone_fire_pit" => 0.55f, "tree_stump_01" => 0.9f,
-                "shrub_01" => 1.4f, "rock_07" => 0.9f, "moss_01" => 0.5f, _ => 1f,
+                "shrub_01" => 1.4f, "rock_07" => 0.9f, "rock_09" => 1.1f, "stone_01" => 1f, "moss_01" => 0.5f, _ => 1f,
             };
-            var go = Art.Prop(name, size, root, p, rng.Next(360));
+            bool stoneProp = name.StartsWith("rock") || name.StartsWith("stone_0");
+            if (stoneProp) p.y -= size * (biome.id == Area.Frostpeak ? 0.25f : 0.15f);
+            var go = Art.Prop(name, size, root, p, rng.Next(360), !stoneProp);
+            if (stoneProp) go.transform.rotation = Quaternion.Euler((float)rng.NextDouble() * 16f - 8f, rng.Next(360), (float)rng.NextDouble() * 16f - 8f);
             if (name == "wine_barrel_01" || name == "wooden_crate_01") Breakables.Mark(go, size * 0.45f, 1, new Color(0.45f, 0.36f, 0.26f, 0.7f));
             if (name == "stone_fire_pit") { Fx.Flame(go.transform, new Vector3(0, 0.4f, 0), 0.9f); PointLight(go.transform, new Vector3(0, 1.2f, 0), new Color(1f, 0.5f, 0.2f), 9, 1.6f).gameObject.AddComponent<Flicker>(); }
         }

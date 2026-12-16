@@ -23,7 +23,8 @@ Shader "AshenCrown/Foliage"
         sampler2D _MainTex, _AlphaTex, _BumpMap;
         fixed4 _Color;
         float _Wind, _Wet;
-        struct Input { float2 uv_MainTex; float facing : VFACE; };
+        #include "Occlude.cginc"
+        struct Input { float2 uv_MainTex; float facing : VFACE; float3 worldPos; float4 screenPos; };
 
         void vert (inout appdata_full v)
         {
@@ -38,6 +39,7 @@ Shader "AshenCrown/Foliage"
 
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
+            clip(OccludeKeep(IN.worldPos, IN.screenPos));
             fixed4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color;
             o.Albedo = c.rgb * (1 - _Wet * 0.25);
             float3 n = UnpackNormal(tex2D(_BumpMap, IN.uv_MainTex));

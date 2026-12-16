@@ -486,6 +486,14 @@ namespace AshenCrown
         void Urn(Transform root, Vector3 p, System.Random rng)
         {
             float s = 0.75f + (float)rng.NextDouble() * 0.4f;
+            // real clay vases when they're in the build, else a simple turned shape
+            string[] vases = { "ceramic_vase_02", "ceramic_vase_03", "antique_ceramic_vase_01", "planter_pot_clay" };
+            string vn = vases[rng.Next(vases.Length)];
+            if (Art.HasModel(vn))
+            {
+                Breakables.Mark(Art.Prop(vn, 0.7f * s, root, p, rng.Next(360)), 0.3f * s, 1, ClayDust);
+                return;
+            }
             var clay = Art.Color(new Color(0.42f, 0.3f, 0.22f) * (0.8f + (float)rng.NextDouble() * 0.3f), 0.18f, 0f);
             var u = new GameObject("Urn").transform;
             u.SetParent(root, false); u.position = p;

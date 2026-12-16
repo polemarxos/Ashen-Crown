@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -157,9 +158,77 @@ namespace AshenCrown
             if (g.state != GameState.Play) MenuOpen = false;
         }
 
+        // ------------------------------------------------------------ loading screen
+
+        Biome loading; float loadHold, loadFade; bool loadReady; string loadTip;
+        static readonly string[] Tips =
+        {
+            "Fire ignites oil: throw a flask, then burn it for a blast.",
+            "Stunned enemies take extra damage from fire (Melt).",
+            "Dodging gives a moment of invulnerability — roll through big attacks.",
+            "Fallen allies get back up when the room is cleared.",
+            "Cursed altars give two relics, but enemies hit harder for the rest of the floor.",
+            "Cracked walls hide secret rooms.",
+            "Break barrels, crates and urns for a few souls.",
+            "Lock on (middle mouse / LB) to keep the camera on one enemy.",
+            "Bosses get angry at half health — and learn a new move.",
+            "Spend souls at the Camp and skill points in Skills between runs.",
+            "Shield bearers block attacks from the front: hit them from the side.",
+            "Photo mode: P (or Back on a gamepad).",
+        };
+
+        /// <summary>Show the loading screen for this area (before the floor is built when we can).</summary>
+        public void BeginLoading(Biome b)
+        {
+            loading = b; loadReady = false; loadFade = 1f;
+            loadHold = AutoTest.Running ? 0.05f : 0.7f;
+            loadTip = Tips[Random.Range(0, Tips.Length)];
+        }
+        public void FloorReady() => loadReady = true;
+        public bool Loading => loading != null && !loadReady;
+
+        void LoadingOverlay()
+        {
+            if (loading == null) return;
+            if (Event.current.type == EventType.Repaint && loadReady)
+            {
+                if (loadHold > 0) loadHold -= Time.unscaledDeltaTime;
+                else loadFade -= Time.unscaledDeltaTime * (AutoTest.Running ? 4f : 1.6f);
+                if (loadFade <= 0) { loading = null; return; }
+            }
+            float w = Screen.width, h = Screen.height, a = Mathf.Clamp01(loadFade);
+            var tint = Color.Lerp(loading.fog, loading.sun, 0.35f);
+            Box(new Rect(0, 0, w, h), new Color(0.015f, 0.013f, 0.012f, a));
+            // a soft glow of the area's light along the bottom
+            for (int i = 0; i < 8; i++)
+            {
+                float t = i / 8f;
+                Box(new Rect(0, h * (0.55f + t * 0.45f), w, h * 0.45f / 8f + 1), new Color(tint.r, tint.g, tint.b, a * 0.03f * (i + 1)));
+            }
+            var c = GUI.color; GUI.color = new Color(1, 1, 1, a);
+            GUI.Label(new Rect(0, h * 0.36f, w, 90 * k), loading.name.ToUpperInvariant(), new GUIStyle(title) { fontSize = Mathf.RoundToInt(60 * k) });
+            GUI.Label(new Rect(0, h * 0.36f + 84 * k, w, 34 * k), loading.subtitle, new GUIStyle(big) { fontSize = Mathf.RoundToInt(24 * k), normal = { textColor = new Color(0.85f, 0.8f, 0.72f) } });
+            // progress line
+            float lw = 320 * k, lx = (w - lw) / 2, ly = h * 0.36f + 140 * k;
+            Box(new Rect(lx, ly, lw, 3 * k), new Color(1, 1, 1, 0.12f * a));
+            float p = loadReady ? 1f : Mathf.Repeat(Time.realtimeSinceStartup * 0.7f, 1f);
+            Box(new Rect(lx, ly, lw * (loadReady ? 1f : 0.35f), 3 * k), new Color(Gold.r, Gold.g, Gold.b, 0.8f * a));
+            if (!loadReady) Box(new Rect(lx + lw * 0.65f * p, ly, lw * 0.35f, 3 * k), new Color(Gold.r, Gold.g, Gold.b, 0.5f * a));
+            GUI.Label(new Rect(w * 0.15f, h * 0.84f, w * 0.7f, 30 * k), "Tip: " + loadTip, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, wordWrap = true, fontSize = Mathf.RoundToInt(18 * k), normal = { textColor = new Color(0.8f, 0.76f, 0.7f) } });
+            GUI.color = c;
+        }
+
         void OnGUI()
         {
+            HudGUI();
+            GUI.depth = -10;
+            LoadingOverlay();
+        }
+
+        void HudGUI()
+        {
             Styles();
+            if (Loading) return;
             var g = Game.I;
             GUI.depth = 0;
             if (photo) { PhotoHud(); return; }
@@ -504,13 +573,38 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ play HUD
 
+        struct WorldLabel { public Rect rect; public float depth; public int priority; public System.Action<Rect> draw; }
+        readonly List<WorldLabel> labels = new List<WorldLabel>();
+
+        /// <summary>Keep the most important / nearest labels in place and lift the others above them.</summary>
+        void LayoutLabels()
+        {
+            labels.Sort((a, b) => a.priority != b.priority ? b.priority.CompareTo(a.priority) : a.depth.CompareTo(b.depth));
+            for (int i = 1; i < labels.Count; i++)
+            {
+                var r = labels[i].rect;
+                for (int pass = 0; pass < 8; pass++)
+                {
+                    bool moved = false;
+                    for (int j = 0; j < i; j++)
+                    {
+                        var o = labels[j].rect;
+                        if (r.Overlaps(o)) { r.y = o.y - r.height - 2 * k; moved = true; }
+                    }
+                    if (!moved) break;
+                }
+                var l = labels[i]; l.rect = r; labels[i] = l;
+            }
+        }
+
         void Play(Game g)
         {
             var hero = g.me?.hero;
             float w = Screen.width, h = Screen.height;
             var cam = g.cam.cam;
 
-            // enemy bars
+            // world labels: enemy bars and ally names are laid out together so none overlap
+            labels.Clear();
             bool fight = false;
             foreach (var st in g.roomState) if (st == 1) fight = true;
             foreach (var e in g.enemies.Values)
@@ -523,39 +617,58 @@ namespace AshenCrown
                 var sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * (e.rig.height + 0.35f));
                 if (sp.z < 0 || sp.z > 30) continue;
                 float bw = (heavy ? 110 : 72) * k, bh = (heavy ? 11 : 8) * k;
-                var br = new Rect(sp.x - bw / 2, h - sp.y, bw, bh);
-                Box(br, new Color(0, 0, 0, 0.7f));
-                Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(e.hpLag), br.height - 4), new Color(1f, 0.92f, 0.75f, 0.85f));
-                Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(e.hp / e.maxHp), br.height - 4), new Color(0.75f, 0.12f, 0.1f));
-                if (heavy || e == g.cam.Locked)
-                    GUI.Label(new Rect(sp.x - 120 * k, h - sp.y - 22 * k, 240 * k, 22 * k), e.def.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
-                // status tags under the bar
-                float tx = br.x;
-                void Tag(string t, Color c)
+                bool named = heavy || e == g.cam.Locked;
+                bool tags = e.Burning || e.Stunned || e.Slowed;
+                float top = named ? 22 * k : 0, bottom = tags ? 20 * k : 0;
+                var en = e;
+                labels.Add(new WorldLabel
                 {
-                    var r = new Rect(tx, br.yMax + 2 * k, 54 * k, 16 * k);
-                    Box(r, new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.85f));
-                    GUI.Label(r, t, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(12 * k), normal = { textColor = c } });
-                    tx += 57 * k;
-                }
-                if (e.Burning) Tag("BURN", new Color(1f, 0.55f, 0.2f));
-                if (e.Stunned) Tag("STUN", new Color(1f, 0.9f, 0.4f));
-                if (e.Slowed) Tag("SLOW", new Color(0.6f, 0.85f, 1f));
+                    rect = new Rect(sp.x - Mathf.Max(bw, named ? 120 * k : 0) / 2, h - sp.y - top, Mathf.Max(bw, named ? 120 * k : 0), top + bh + bottom),
+                    depth = sp.z, priority = e == g.cam.Locked ? 2 : 0,
+                    draw = r =>
+                    {
+                        var br = new Rect(r.center.x - bw / 2, r.y + top, bw, bh);
+                        Box(br, new Color(0, 0, 0, 0.7f));
+                        Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(en.hpLag), br.height - 4), new Color(1f, 0.92f, 0.75f, 0.85f));
+                        Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(en.hp / en.maxHp), br.height - 4), new Color(0.75f, 0.12f, 0.1f));
+                        if (named) GUI.Label(new Rect(r.center.x - 120 * k, r.y, 240 * k, 22 * k), en.def.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
+                        float tx = br.x;
+                        void Tag(string t, Color c)
+                        {
+                            var tr = new Rect(tx, br.yMax + 2 * k, 54 * k, 16 * k);
+                            Box(tr, new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.85f));
+                            GUI.Label(tr, t, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(12 * k), normal = { textColor = c } });
+                            tx += 57 * k;
+                        }
+                        if (en.Burning) Tag("BURN", new Color(1f, 0.55f, 0.2f));
+                        if (en.Stunned) Tag("STUN", new Color(1f, 0.9f, 0.4f));
+                        if (en.Slowed) Tag("SLOW", new Color(0.6f, 0.85f, 1f));
+                    },
+                });
             }
-            // lock marker
-            if (g.cam.Locked)
-            {
-                var sp = cam.WorldToScreenPoint(g.cam.Locked.transform.position + Vector3.up * g.cam.Locked.rig.height * 0.55f);
-                if (sp.z > 0) { GUI.Label(new Rect(sp.x - 30 * k, h - sp.y - 30 * k, 60 * k, 60 * k), "◇", new GUIStyle(big) { fontSize = Mathf.RoundToInt(44 * k), normal = { textColor = new Color(1f, 0.85f, 0.4f) } }); }
-            }
-            // ally names
             foreach (var p in g.players)
             {
                 if (p.local || !p.hero) continue;
                 var sp = cam.WorldToScreenPoint(p.hero.Pos + Vector3.up * 2.2f);
                 if (sp.z < 0 || sp.z > 50) continue;
-                GUI.Label(new Rect(sp.x - 100 * k, h - sp.y - 24 * k, 200 * k, 24 * k), p.name + (p.hero.down ? " (fallen)" : ""), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = p.hero.def.color } });
-                Bar(new Rect(sp.x - 40 * k, h - sp.y, 80 * k, 7 * k), p.hero.hp / p.hero.maxHp, new Color(0.3f, 0.75f, 0.3f));
+                var pl = p;
+                labels.Add(new WorldLabel
+                {
+                    rect = new Rect(sp.x - 70 * k, h - sp.y - 24 * k, 140 * k, 31 * k), depth = sp.z, priority = 1,
+                    draw = r =>
+                    {
+                        GUI.Label(new Rect(r.center.x - 100 * k, r.y, 200 * k, 24 * k), pl.name + (pl.hero.down ? " (fallen)" : ""), new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = pl.hero.def.color } });
+                        Bar(new Rect(r.center.x - 40 * k, r.y + 24 * k, 80 * k, 7 * k), pl.hero.hp / pl.hero.maxHp, new Color(0.3f, 0.75f, 0.3f));
+                    },
+                });
+            }
+            LayoutLabels();
+            foreach (var l in labels) l.draw(l.rect);
+            // lock marker
+            if (g.cam.Locked)
+            {
+                var sp = cam.WorldToScreenPoint(g.cam.Locked.transform.position + Vector3.up * g.cam.Locked.rig.height * 0.55f);
+                if (sp.z > 0) { GUI.Label(new Rect(sp.x - 30 * k, h - sp.y - 30 * k, 60 * k, 60 * k), "◇", new GUIStyle(big) { fontSize = Mathf.RoundToInt(44 * k), normal = { textColor = new Color(1f, 0.85f, 0.4f) } }); }
             }
             // damage numbers
             for (int i = Fx.numbers.Count - 1; i >= 0; i--)
@@ -648,7 +761,7 @@ namespace AshenCrown
             if (g.FindInteract(hero.Pos, out var what) != null)
                 GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  " + what, new GUIStyle(center) { wordWrap = true });
             if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
-            if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid)
+            if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid && !MenuOpen && !settingsOpen)
             {
                 var off = g.me.offer[g.offerSlot];
                 var cur = g.me.gear[g.offerSlot];

@@ -107,6 +107,20 @@ namespace AshenCrown
                 Log($"decals placed in front of the camera, base material {(Art.Mat("Base_Decal") ? Art.Mat("Base_Decal").shader.name : "missing")}");
                 yield return new WaitForSeconds(0.3f);
                 yield return Shot("decals");
+                // the new effects, side by side in front of the camera
+                Vfx.Explosion(hp0 + cf * 5f - cr * 3f, 2.5f, Elem.Fire, 1.5f);
+                Vfx.Explosion(hp0 + cf * 5f - cr * 1f, 2.2f, Elem.Frost, 1f);
+                Vfx.Explosion(hp0 + cf * 5f + cr * 1f, 2.2f, Elem.Poison, 1f);
+                Vfx.Explosion(hp0 + cf * 5f + cr * 3f, 2.2f, Elem.Holy, 1f);
+                yield return new WaitForSeconds(0.12f);
+                yield return Shot("vfx_blast");
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot("vfx_after");
+                Vfx.Impact(hp0 + cf * 2f + Vector3.up, -cf, ImpactKind.Blood, 30);
+                Vfx.Impact(hp0 + cf * 2f + cr + Vector3.up, -cf, ImpactKind.Bone, 30);
+                Vfx.Impact(hp0 + cf * 2f - cr + Vector3.up, -cf, ImpactKind.Spark, 30);
+                yield return new WaitForSeconds(0.08f);
+                yield return Shot("vfx_impacts");
                 int bi = Breakables.Nearest(hp0, out var bat);
                 Log($"breakables on floor: {Breakables.Count}, nearest {bi} at {Hero.Flat(bat - hp0).magnitude:0.0} m");
                 if (bi >= 0)
@@ -195,7 +209,12 @@ namespace AshenCrown
             for (int ai = 0; ai < tour.Count; ai++)
             {
                 var area = tour[ai];
-                if (g.area != area) { g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai, 1, 3), area); yield return new WaitForSeconds(2f); }
+                if (g.area != area)
+                {
+                    g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai, 1, 3), area);
+                    if (ai <= 1) { yield return null; yield return Shot(area.ToString().ToLowerInvariant() + "_loading"); }
+                    yield return new WaitForSeconds(2f);
+                }
                 string tag = area.ToString().ToLowerInvariant();
                 Log($"world: {area} floor {g.floor}, {g.castle.rooms.Count} rooms ({string.Join(",", g.castle.rooms.Select(r => r.type))}), {g.castle.hazards.Count} hazards, next [{string.Join(",", g.nextAreas)}]");
                 yield return Shot(tag + "_start");

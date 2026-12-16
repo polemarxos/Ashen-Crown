@@ -284,6 +284,8 @@ namespace AshenCrown
 
         void BeginFloor(int s, int f, Area a)
         {
+            if (floorLoading) return;
+            floorLoading = true;
             if (f == 0) visited.Clear();
             visited.Add(a);
             // route choice: two unvisited areas, then the castle
@@ -302,6 +304,15 @@ namespace AshenCrown
             w.U8((byte)players.Count);
             foreach (var p in players) w.U8(p.pid).Str(p.name).U8((byte)p.cls);
             BroadcastW(true);
+            // host / solo: one frame of the loading screen first, then build
+            hud.BeginLoading(Biome.Get(a));
+            StartCoroutine(LoadNextFrame(s, f, a, opts));
+        }
+
+        System.Collections.IEnumerator LoadNextFrame(int s, int f, Area a, Area[] opts)
+        {
+            yield return null;
+            yield return new WaitForEndOfFrame();
             LoadFloor(s, f, a, opts);
         }
 
@@ -341,6 +352,7 @@ namespace AshenCrown
             }
             else Camp.Gain(10, me);
             Camp.Save();
+            if (!hud.Loading) hud.BeginLoading(Biome.Get(a));   // clients: the screen covers the pop-in after the build
             castle = Castle.Generate(s, f, a);
             view = CastleView.Build(castle);
             Sky.Apply(castle.biome, view.transform, castle.floor);
@@ -377,7 +389,11 @@ namespace AshenCrown
                 zones[zid] = new Zone(zid, hz.kind, hz.pos, hz.radius, 1e6f, 255);
             }
             Sfx.Ui("chime");
+            floorLoading = false;
+            hud.FloorReady();
         }
+
+        bool floorLoading;
 
         public void Notice(string text, float time = 3f)
         {
@@ -440,6 +456,7 @@ namespace AshenCrown
             SteamService.Tick();
             Controls.Tick();
             Poll();
+            if (floorLoading) return;   // one frame of loading screen before the floor is built
             RunLater();
             if (noticeT > 0) noticeT -= Time.deltaTime;
 

@@ -171,6 +171,17 @@ namespace AshenCrown
             transform.SetPositionAndRotation(pos, rot);
         }
 
+        /// <summary>See-through cylinder from the camera to the hero (Shaders/Occlude.cginc).</summary>
+        void OnPreCull() => SetOcclusion();
+
+        void SetOcclusion()
+        {
+            bool on = follow && !photo && introT <= 0 && !orbit && Game.I.state == GameState.Play;
+            var h = follow ? follow.transform.position + Vector3.up * 1.1f : Vector3.zero;
+            Shader.SetGlobalVector("_OccHero", new Vector4(h.x, h.y, h.z, on ? 1f : 0f));
+            Shader.SetGlobalVector("_OccCam", transform.position);
+        }
+
         void ToggleLock()
         {
             if (Locked) { Locked = null; return; }

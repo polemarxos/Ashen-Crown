@@ -19,7 +19,10 @@ MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wood
           # world areas
           "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "root_cluster_01", "fern_02", "shrub_01", "shrub_02",
           "grass_bermuda_01", "grass_medium_01", "rock_moss_set_01", "rock_moss_set_02", "boulder_01", "namaqualand_boulder_02",
-          "rock_07", "moss_01", "weed_plant_02", "nettle_plant"]
+          "rock_07", "moss_01", "weed_plant_02", "nettle_plant",
+          # rock and urn upgrade
+          "rock_09", "rock_face_01", "rock_face_02", "namaqualand_boulder_03", "namaqualand_boulder_04", "stone_01",
+          "ceramic_vase_02", "ceramic_vase_03", "antique_ceramic_vase_01", "planter_pot_clay"]
 HDRIS = ["belfast_sunset_puresky", "misty_pines", "moonless_golf", "horn-koppe_snow"]
 UA = {"User-Agent": "AshenCrown-fetch/1.0"}
 

@@ -222,6 +222,16 @@ namespace AshenCrown.EditorTools
                 m.SetFloat("_Metallic", metallic);
                 m.SetFloat("_Glossiness", 0.3f);
             }
+            // world surfaces: Standard lighting + see-through near the camera-to-hero line (Shaders/Lit.shader)
+            var lit = Shader.Find("AshenCrown/Lit");
+            if (lit)
+            {
+                bool hasMs = m.GetTexture("_MetallicGlossMap") != null;
+                m.shader = lit;
+                m.SetFloat("_HasMS", hasMs ? 1f : 0f);
+                m.enableInstancing = true;
+            }
+            else Debug.LogError("[AshenCrown] lit shader not found");
             Save(m, name);
         }
 

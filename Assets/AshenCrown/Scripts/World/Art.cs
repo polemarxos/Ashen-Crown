@@ -95,6 +95,13 @@ namespace AshenCrown
         public static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true, int variant = -1)
             => Prop(name, size, parent, pos, yaw, byHeight, variant, out _);
 
+        /// <summary>Is this model in the build?</summary>
+        public static bool HasModel(string name)
+        {
+            if (!models.TryGetValue(name, out var src)) { var all = Resources.LoadAll<GameObject>("Art/Models/" + name); src = all.Length > 0 ? all[0] : null; models[name] = src; }
+            return src != null;
+        }
+
         static GameObject Prop(string name, float size, Transform parent, Vector3 pos, float yaw, bool byHeight, int variant, out int variants, bool destroy = false)
         {
             if (!models.TryGetValue(name, out var src))
