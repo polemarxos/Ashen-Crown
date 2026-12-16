@@ -15,6 +15,7 @@ namespace AshenCrown
         public static void Apply(Biome b, Transform parent, int floor = 0)
         {
             current = b;
+            Sfx.SetSpace(b);
             // rain and marsh damp: wet armour (Character.shader), rain rings on water (Water.shader)
             Shader.SetGlobalFloat("_GlobalWet", b.weather == Weather.Rain ? 0.75f : b.wet * 0.5f);
             Shader.SetGlobalFloat("_GlobalRain", b.weather == Weather.Rain ? 1f : 0f);

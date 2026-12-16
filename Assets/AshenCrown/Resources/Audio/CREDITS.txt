@@ -7,14 +7,26 @@ boom_1.ogg | "bad explosion" by deleted_user_364925 | https://freesound.org/s/47
 boom_2.ogg | "Explosion" by qubodup | https://freesound.org/s/182429/ | CC0
 boom_3.ogg | "hit someting" by TROLlox_78 | https://freesound.org/s/274119/ | CC0
 boom_4.ogg | "Explosion.wav" by Nbs%20Dark | https://freesound.org/s/94185/ | CC0
+breath_1.ogg | "Heavy Breath - 1.wav" by SpaceJoe | https://freesound.org/s/485684/ | CC0
+breath_2.ogg | "It&#x27;s so fucking hot out here" by riippumattog | https://freesound.org/s/873175/ | CC0
 chime_1.ogg | "Small Bell #2" by steffcaffrey | https://freesound.org/s/452379/ | CC0
 chime_2.ogg | "Fantasy_ui_Button_5.wav" by ZenithInfinitiveStudios | https://freesound.org/s/376749/ | CC0
+clank_1.ogg | "Knight Right Footstep on Gravel 5 (With Chainmail)" by Ali_6868 | https://freesound.org/s/384890/ | CC0
+clank_2.ogg | "Knight Left Footstep Forest/Grass 4 (With Chainmail)" by Ali_6868 | https://freesound.org/s/384902/ | CC0
 click_1.ogg | "hint.wav" by dland | https://freesound.org/s/320181/ | CC0
 click_2.ogg | "SFX UI Button Click" by suntemple | https://freesound.org/s/253168/ | CC0
 death_1.ogg | "rip_tear FLESH!.wav" by aust_paul | https://freesound.org/s/30931/ | CC0
 death_2.ogg | "Slime Death" by qubodup | https://freesound.org/s/751340/ | CC0
 death_3.ogg | "monster_sound_medium_death.wav" by Leadstarson | https://freesound.org/s/559621/ | CC0
 death_4.ogg | "enemy death.mp3" by Loyalty_Freak_Music | https://freesound.org/s/407474/ | CC0
+enemy_death_1.ogg | "Wilhelm Scream" by qubodup | https://freesound.org/s/813308/ | CC0
+enemy_death_2.ogg | "Man screaming being murdered.wav" by EricSueiro | https://freesound.org/s/220819/ | CC0
+enemy_death_3.ogg | "Male_Death_04" by Artmasterrich | https://freesound.org/s/345456/ | CC0
+enemy_death_4.ogg | "Victim Screaming" by qubodup | https://freesound.org/s/813310/ | CC0
+enemy_shout_1.ogg | "Middle Ages War Cry 3.wav" by joelcarrsound | https://freesound.org/s/521831/ | CC0
+enemy_shout_2.ogg | "Middle Ages War Cry.wav" by joelcarrsound | https://freesound.org/s/521830/ | CC0
+enemy_shout_3.ogg | "Middle Ages War Cry 2.wav" by joelcarrsound | https://freesound.org/s/521832/ | CC0
+enemy_shout_4.ogg | "soldier shouts &quot;germans!&quot; high" by JD_Brick_Productions | https://freesound.org/s/620472/ | CC0
 fire_1.ogg | "Sliding Trailer Woosh" by qubodup | https://freesound.org/s/171255/ | CC0
 fire_2.ogg | "Fire.wav" by danielpodlovics | https://freesound.org/s/530355/ | CC0
 fire_3.ogg | "ESE - WHOOSH - CALM - Fire Flame.wav" by EpicSoundEffects | https://freesound.org/s/475879/ | CC0
@@ -24,6 +36,19 @@ gate_close_1.ogg | "Gates of Hell 2 (Gate Slam 2)" by magnuswaker | https://free
 gate_close_2.ogg | "swinging metal gate closed.mp3" by FartMuffin | https://freesound.org/s/571419/ | CC0
 gate_open_1.ogg | "Chains Rattling.wav" by mffm | https://freesound.org/s/235960/ | CC0
 gate_open_2.ogg | "Chains Rattling" by evantheblonde | https://freesound.org/s/368995/ | CC0
+growl_1.ogg | "ouch screem.wav" by samueleunimancer | https://freesound.org/s/386893/ | CC0
+growl_2.ogg | "Dinosaur 5.wav" by JarredGibb | https://freesound.org/s/233284/ | CC0
+growl_3.ogg | "Weird_Shark_Noise.wav" by Shaddius | https://freesound.org/s/450619/ | CC0
+growl_4.ogg | "Slow Zombie Death" by scorpion67890 | https://freesound.org/s/169058/ | CC0
+growl_5.ogg | "Defeated_Hellpig.wav" by TomRonaldmusic | https://freesound.org/s/607202/ | CC0
+grunt_1.ogg | "Grunt1 - Death Pain.wav" by tonsil5 | https://freesound.org/s/416839/ | CC0
+grunt_2.ogg | "Grunt1.wav" by whisperbandnumber1 | https://freesound.org/s/397276/ | CC0
+grunt_3.ogg | "gruntsound.wav" by snaginneb | https://freesound.org/s/90164/ | CC0
+grunt_4.ogg | "heavy grunt.wav" by Reitanna | https://freesound.org/s/344004/ | CC0
+grunt_5.ogg | "grunt.wav" by Reitanna | https://freesound.org/s/242623/ | CC0
+grunt_6.ogg | "grunt2.wav" by Reitanna | https://freesound.org/s/242622/ | CC0
+grunt_7.ogg | "Angry Grunt" by Rocotilos | https://freesound.org/s/341489/ | CC0
+grunt_8.ogg | "PlayerHurt2" by mrickey13 | https://freesound.org/s/515624/ | CC0
 heal_1.ogg | "Heal - Rpg" by colorsCrimsonTears | https://freesound.org/s/562292/ | CC0
 heal_2.ogg | "Healing Spell Chime (Fantasy RPG)" by Assetsmith | https://freesound.org/s/876169/ | CC0
 heal_3.ogg | "Strange Ability Echo" by qubodup | https://freesound.org/s/827665/ | CC0
@@ -33,6 +58,26 @@ hit_3.ogg | "Damage sound effect" by Raclure | https://freesound.org/s/458867/ |
 hit_4.ogg | "ANI Big Pipe Hit" by ani_music | https://freesound.org/s/244983/ | CC0
 hit_5.ogg | "Blocking Arm With Hand" by mmasonghi | https://freesound.org/s/321810/ | CC0
 hit_6.ogg | "Realistic Punch" by JewTwinz | https://freesound.org/s/244513/ | CC0
+hit_blunt_1.ogg | "Thud / Falling on wooden floor / Snapping, breaking neck" by Breviceps | https://freesound.org/s/447922/ | CC0
+hit_blunt_2.ogg | "Blocking Arm With Hand" by mmasonghi | https://freesound.org/s/321810/ | CC0
+hit_blunt_3.ogg | "body_hit.wav" by insanity54 | https://freesound.org/s/276600/ | CC0
+hit_blunt_4.ogg | "Huge Slap in the Face" by njjjjjjjjjjjjjjjjjjjjjjjj | https://freesound.org/s/564230/ | CC0
+hit_blunt_5.ogg | "Body Wall Impact.wav" by jawbutch | https://freesound.org/s/344402/ | CC0
+hit_bone_1.ogg | "Large Swede Stab with Whoosh.wav" by minituffy | https://freesound.org/s/385966/ | CC0
+hit_bone_2.ogg | "ice_cracking_01.flac" by wwstudioswastaken | https://freesound.org/s/624163/ | CC0
+hit_bone_3.ogg | "Knuckle.wav" by deleted_user_958643 | https://freesound.org/s/444376/ | CC0
+hit_flesh_1.ogg | "VERY LOUD Stab.wav" by deleted_user_3277771 | https://freesound.org/s/176550/ | CC0
+hit_flesh_2.ogg | "Slash1.ogg" by Wenpire | https://freesound.org/s/574821/ | CC0
+hit_flesh_3.ogg | "Sword Impact" by TheBuilder15 | https://freesound.org/s/434896/ | CC0
+hit_flesh_4.ogg | "Large Swede Stab with Whoosh.wav" by minituffy | https://freesound.org/s/385966/ | CC0
+hit_flesh_5.ogg | "Soft Balloon Pop.flac" by qubodup | https://freesound.org/s/182856/ | CC0
+hit_flesh_6.ogg | "Knife Stab Melon.wav" by jawbutch | https://freesound.org/s/344404/ | CC0
+hit_metal_1.ogg | "Sword Impact" by velcronator | https://freesound.org/s/733887/ | CC0
+hit_metal_2.ogg | "clank.wav" by Empiremonkey | https://freesound.org/s/616492/ | CC0
+hit_wood_1.ogg | "Thud / Falling on wooden floor / Snapping, breaking neck" by Breviceps | https://freesound.org/s/447922/ | CC0
+hit_wood_2.ogg | "Slash1.ogg" by Wenpire | https://freesound.org/s/574821/ | CC0
+hit_wood_3.ogg | "Tap on Shoulder" by njjjjjjjjjjjjjjjjjjjjjjjj | https://freesound.org/s/566685/ | CC0
+hit_wood_4.ogg | "body_hit.wav" by insanity54 | https://freesound.org/s/276600/ | CC0
 hurt_1.ogg | "Voice_AdultMale_PainGrunts_09.wav" by MrFossy | https://freesound.org/s/547209/ | CC0
 hurt_2.ogg | "GRUNT 2.wav" by vmgraw | https://freesound.org/s/257709/ | CC0
 hurt_3.ogg | "GRUNT 1.wav" by vmgraw | https://freesound.org/s/257710/ | CC0
@@ -48,6 +93,12 @@ metal_5.ogg | "44_Espada_Clavandose.wav (Sword Clash)" by Atrius1 | https://free
 music_ambient_1.ogg | "Soft Tonal Wind_01" by janbezouska | https://freesound.org/s/397091/ | CC0
 music_boss_1.ogg | "Epic_Battle_Music_1.MP3" by Airwolf89 | https://freesound.org/s/346455/ | CC0
 music_dungeon_1.ogg | "Dungeon Air" by Flamiffer | https://freesound.org/s/530161/ | CC0
+pain_1.ogg | "Grunt2 - Death Pain.wav" by tonsil5 | https://freesound.org/s/416838/ | CC0
+pain_2.ogg | "Grunt1 - Death Pain.wav" by tonsil5 | https://freesound.org/s/416839/ | CC0
+pain_3.ogg | "Major punch" by janbezouska | https://freesound.org/s/399183/ | CC0
+pain_4.ogg | "Wounded man scream" by joseppujol | https://freesound.org/s/221544/ | CC0
+pain_5.ogg | "gruntsound.wav" by snaginneb | https://freesound.org/s/90164/ | CC0
+pain_6.ogg | "Hurt  1 - (Male)" by Christopherderp | https://freesound.org/s/342229/ | CC0
 roar_1.ogg | "DRAGON_ROAR.wav" by JoelAudio | https://freesound.org/s/85568/ | CC0
 roar_2.ogg | "Didgeridoo Monster Roar" by Noxdl | https://freesound.org/s/204912/ | CC0
 roar_3.ogg | "Scary Monster Roar #2" by NicknameLarry | https://freesound.org/s/489901/ | CC0
@@ -62,12 +113,43 @@ step_3.ogg | "Foot_Stone1.wav" by mitchanary | https://freesound.org/s/505135/ |
 step_4.ogg | "Footsteps Stone (6).wav" by Wdomino | https://freesound.org/s/517137/ | CC0
 step_5.ogg | "Footsteps_Stone_4.wav" by KieranKeegan | https://freesound.org/s/422762/ | CC0
 step_6.ogg | "Ceramic Floor Socks Light Footstep 1_3" by Joao_Janz | https://freesound.org/s/483976/ | CC0
+step_grass_1.ogg | "Grassy Footstep 4" by OwlStorm | https://freesound.org/s/151235/ | CC0
+step_grass_2.ogg | "default_grass_footstep.3.ogg" by Badkitty67044 | https://freesound.org/s/274679/ | CC0
+step_grass_3.ogg | "Right Grass/Grassy Footstep 2" by Ali_6868 | https://freesound.org/s/384867/ | CC0
+step_grass_4.ogg | "FX_001_footstep_grass_l.wav" by d00121058 | https://freesound.org/s/390760/ | CC0
+step_grass_5.ogg | "Footsteps_Grass_Single_01.wav" by BenDrain | https://freesound.org/s/487858/ | CC0
+step_mud_1.ogg | "Step On Dirt" by LilMati | https://freesound.org/s/370367/ | CC0
+step_mud_2.ogg | "Footsteps_Mud_Single_03.wav" by BenDrain | https://freesound.org/s/488082/ | CC0
+step_mud_3.ogg | "Footsteps_Mud_Single_01.wav" by BenDrain | https://freesound.org/s/488077/ | CC0
+step_mud_4.ogg | "footsteps - ice 08.wav" by Anthousai | https://freesound.org/s/405635/ | CC0
+step_mud_5.ogg | "Foot_mud_sand_1.wav" by mitchanary | https://freesound.org/s/505160/ | CC0
+step_snow_1.ogg | "Crunch" by wubitog | https://freesound.org/s/234783/ | CC0
+step_snow_2.ogg | "Steps_Fine_Snow_Or_Sand_Strong_29" by BlondPanda | https://freesound.org/s/778568/ | CC0
+step_snow_3.ogg | "footsteps - ice 08.wav" by Anthousai | https://freesound.org/s/405635/ | CC0
+step_snow_4.ogg | "Snow Stepper Perc" by adh.dreaming | https://freesound.org/s/664997/ | CC0
+step_water_1.ogg | "Small Puddle Splash" by Robo9418 | https://freesound.org/s/841834/ | CC0
+step_water_2.ogg | "step_water" by coffeemakessounds | https://freesound.org/s/849638/ | CC0
+step_water_3.ogg | "peedrum long 1" by Logicogonist | https://freesound.org/s/807973/ | CC0
+step_wood_1.ogg | "Footstep on wood" by SoundsAreGr8 | https://freesound.org/s/340983/ | CC0
+step_wood_2.ogg | "Footstep_Wood_Toe_1.wav" by GiocoSound | https://freesound.org/s/421153/ | CC0
+step_wood_3.ogg | "Wood step Sample 4" by Notarget | https://freesound.org/s/434759/ | CC0
+step_wood_4.ogg | "Wood Creak Single V8" by Rudmer_Rotteveel | https://freesound.org/s/506663/ | CC0
+step_wood_5.ogg | "Creaking Floorboards 10" by qubodup | https://freesound.org/s/802582/ | CC0
 swing_1.ogg | "classic double swwosh .wav" by martian | https://freesound.org/s/19312/ | CC0
 swing_2.ogg | "Metallic Whoosh.wav" by MissCellany | https://freesound.org/s/240640/ | CC0
 swing_3.ogg | "Clean fast Swoosh.aiff" by Danjocross | https://freesound.org/s/507466/ | CC0
 swing_4.ogg | "swosh swinging sword 37.flac" by qubodup | https://freesound.org/s/60024/ | CC0
 swing_5.ogg | "MXL993_Yarstick_Swoosh_5.wav" by Wdfourtee | https://freesound.org/s/192055/ | CC0
 swing_6.ogg | "FX - Swoosh - Fried Fish" by bolkmar | https://freesound.org/s/475140/ | CC0
+whoosh_heavy_1.ogg | "Whoosh" by qubodup | https://freesound.org/s/60013/ | CC0
+whoosh_heavy_2.ogg | "fast simple chop 5.aif" by dave.des | https://freesound.org/s/127197/ | CC0
+whoosh_heavy_3.ogg | "Throwing / Whip Effect" by denao270 | https://freesound.org/s/346373/ | CC0
+whoosh_heavy_4.ogg | "woosh.wav" by freakinbehemoth | https://freesound.org/s/243400/ | CC0
+whoosh_heavy_5.ogg | "whip03.wav" by snowflakes | https://freesound.org/s/72191/ | CC0
+whoosh_light_1.ogg | "Metallic Whoosh.wav" by MissCellany | https://freesound.org/s/240640/ | CC0
+whoosh_light_2.ogg | "Knife Swish 2.wav" by jawbutch | https://freesound.org/s/344408/ | CC0
+whoosh_light_3.ogg | "Knife on Jeans.wav" by bassoonrckr | https://freesound.org/s/329358/ | CC0
+whoosh_light_4.ogg | "Knife Swish 3.wav" by potentjello | https://freesound.org/s/194115/ | CC0
 zap_1.ogg | "ELECTRIC_ZAP_001.wav" by JoelAudio | https://freesound.org/s/136542/ | CC0
 zap_2.ogg | "Electric zap.wav" by michael_grinnell | https://freesound.org/s/512471/ | CC0
 zap_3.ogg | "Spark" by elliott.klein | https://freesound.org/s/189630/ | CC0

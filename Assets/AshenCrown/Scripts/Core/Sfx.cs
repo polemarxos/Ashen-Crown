@@ -89,6 +89,7 @@ namespace AshenCrown
                     var s = new GameObject("src").AddComponent<AudioSource>();
                     s.transform.SetParent(root);
                     s.playOnAwake = false; s.rolloffMode = AudioRolloffMode.Linear; s.minDistance = 2; s.maxDistance = 40;
+                    var lp = s.gameObject.AddComponent<AudioLowPassFilter>(); lp.cutoffFrequency = 22000; lp.enabled = false;
                     pool.Add(s);
                 }
             }
@@ -98,10 +99,42 @@ namespace AshenCrown
             src.spatialBlend = spatial;
             src.clip = v[Random.Range(0, v.Length)];
             src.pitch = Random.Range(0.94f, 1.06f);
-            src.volume = vol * volume * Random.Range(0.86f, 1f);
+            float v2 = vol * volume * Random.Range(0.86f, 1f);
+            // behind a wall: muffled and quieter
+            var lpf = src.GetComponent<AudioLowPassFilter>();
+            bool behind = false;
+            var cam = Camera.main;
+            if (spatial > 0.5f && cam)
+            {
+                var from = cam.transform.position; var to = pos + Vector3.up * 0.8f;
+                var d = to - from;
+                if (d.magnitude > 1.5f && Physics.Raycast(from, d.normalized, out var hit, d.magnitude - 0.6f, Layers.WorldMask)) behind = true;
+            }
+            if (lpf) { lpf.enabled = behind; lpf.cutoffFrequency = behind ? 900f : 22000f; }
+            src.volume = behind ? v2 * 0.55f : v2;
             src.Play();
         }
 
         public static void Ui(string name) => Play(name, Vector3.zero, 0.6f, 0f);
+
+        public static bool Has(string name) => Variants(name).Length > 0 && Resources.Load<AudioClip>("Audio/" + name + "_1") != null;
+
+        static AudioReverbZone zone;
+        /// <summary>The space you're in: crypts echo, halls ring, outdoors is open. Follows the camera.</summary>
+        public static void SetSpace(Biome b)
+        {
+            var cam = Camera.main;
+            if (!cam) return;
+            if (!zone) { zone = cam.gameObject.AddComponent<AudioReverbZone>(); zone.minDistance = 500; zone.maxDistance = 1000; }
+            zone.reverbPreset = b == null ? AudioReverbPreset.Room : b.id switch
+            {
+                Area.Catacombs => AudioReverbPreset.Cave,
+                Area.Castle => AudioReverbPreset.StoneCorridor,
+                Area.Forge => AudioReverbPreset.Hangar,
+                Area.Frostpeak => AudioReverbPreset.Mountains,
+                Area.Courtyard => AudioReverbPreset.Alley,
+                _ => AudioReverbPreset.Forest,
+            };
+        }
     }
 }

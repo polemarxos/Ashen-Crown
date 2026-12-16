@@ -25,6 +25,28 @@ SOUNDS = {
     "click":   ("ui click", 2, 0.4),
     "ice":     ("ice crack", 2, 2.5),
     "spikes":  ("metal spikes trap", 2, 2),
+    # surfaces and armour
+    "step_snow":  ("footsteps snow", 6, 0.9),
+    "step_mud":   ("footsteps mud", 6, 0.9),
+    "step_water": ("water splash step", 6, 1.5),
+    "step_wood":  ("footstep wood", 5, 0.8),
+    "step_grass": ("footsteps grass", 5, 0.9),
+    "clank":      ("chainmail", 5, 1.5),
+    # weapons on targets
+    "hit_flesh":  ("stab", 6, 1.5),
+    "hit_bone":   ("bone crack hit", 4, 1.2),
+    "hit_metal":  ("sword hit armor metal", 5, 1.5),
+    "hit_wood":   ("wood hit impact", 4, 1.2),
+    "hit_blunt":  ("body hit", 5, 1.5),
+    "whoosh_heavy": ("whoosh", 5, 1.5),
+    "whoosh_light": ("knife swish", 4, 1.0),
+    # voices
+    "grunt":      ("grunt", 8, 1.5),
+    "pain":       ("pain", 6, 2),
+    "growl":      ("zombie growl", 5, 2.5),
+    "enemy_shout": ("war cry", 4, 3),
+    "enemy_death": ("man death scream", 4, 2),
+    "breath":     ("heavy breathing tired", 2, 4),
     # area ambience (long loops)
     "amb_rain":   ("rain", 1, 120),
     "amb_wind":   ("blizzard wind", 1, 120),

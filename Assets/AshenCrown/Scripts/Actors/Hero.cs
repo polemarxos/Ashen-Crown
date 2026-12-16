@@ -267,7 +267,8 @@ namespace AshenCrown
             anim = down ? (byte)3 : rollT > 0 ? (byte)2 : moving ? (byte)1 : (byte)0;
             BaseAnim(moving, vel.magnitude);
 
-            if (moving && rollT <= 0) { stepT -= dt * vel.magnitude; if (stepT <= 0) { stepT = 1.6f; Sfx.Play("step", Pos, 0.12f); } }
+            // tired: heavy breathing now and then
+            if (rig.fatigue > 0.7f && Time.time > breathAt) { breathAt = Time.time + 3.5f; Sfx.Play("breath", Pos, 0.22f); }
         }
 
         void PushOutOfEnemies()
@@ -356,6 +357,7 @@ namespace AshenCrown
         // ------------------------------------------------------------ footsteps: prints, dust, splashes
 
         float printDist; bool printLeft;
+        float breathAt;
         void Footsteps(float moved)
         {
             if (moved > 1f) return;   // teleport
@@ -365,6 +367,11 @@ namespace AshenCrown
             printDist = 0; printLeft = !printLeft;
             var b = Sky.current;
             if (b == null) return;
+            // the step you hear depends on the ground; armour clinks on the heavy classes
+            bool wet = wading || Decals.InPuddle(Pos);
+            string stepSnd = wet ? "step_water" : b.id switch { Area.Frostpeak => "step_snow", Area.Marsh => "step_mud", Area.Forest => "step_grass", _ => "step" };
+            Sfx.Play(stepSnd, Pos, (sprinting ? 0.2f : 0.13f) * (local ? 1f : 0.8f));
+            if ((def.id == HeroClass.Knight || def.id == HeroClass.Warden) && Random.value < 0.5f) Sfx.Play("clank", Pos, 0.08f);
             var f = Flat(transform.forward); var r = Vector3.Cross(Vector3.up, f);
             var at = Pos + r * (printLeft ? -0.12f : 0.12f);
             float fyaw = transform.eulerAngles.y;
@@ -613,7 +620,8 @@ namespace AshenCrown
                         Game.I.cam.Kick(dir, 0.08f * big);
                     }
                     Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.5f));
-                    Sfx.Play("swing", pos, 0.7f);
+                    Sfx.Play(def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing", pos, 0.7f);
+                    if (variant >= 2 || Random.value < 0.3f) Sfx.Play("grunt", pos, variant >= 2 ? 0.5f : 0.3f);
                     break;
                 case Eff.Bolt:
                     foreach (var d in SplitDirs(dir))
@@ -772,7 +780,8 @@ namespace AshenCrown
             rig.Flash();
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
             if (guardT <= 0) Vfx.Impact(Pos + Vector3.up * 1.2f, Flat(Pos - from), ImpactKind.Blood, dmg);
-            Sfx.Play(guardT > 0 ? "metal" : "hurt", Pos, 0.8f);
+            Sfx.Play(guardT > 0 ? "hit_metal" : "pain", Pos, guardT > 0 ? 0.8f : 0.6f);
+            if (guardT <= 0) Sfx.Play(def.id == HeroClass.Knight || def.id == HeroClass.Warden ? "hit_metal" : "hit_flesh", Pos, 0.45f);
             if (guardT > 0)
             {
                 // the blow lands on the raised shield

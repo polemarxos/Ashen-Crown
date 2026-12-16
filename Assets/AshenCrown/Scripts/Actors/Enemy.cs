@@ -174,6 +174,7 @@ namespace AshenCrown
                 }
                 rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
                 rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+                if (def.undead && state == 1 && Random.value < 0.03f) Sfx.Play("growl", transform.position, 0.3f);
                 bool wet = WorldLife.shallows.Count > 0 && WorldLife.InShallows(transform.position);
                 if (wet != legsWet) { legsWet = wet; rig.SetLegWet(wet ? 1f : 0.5f); }
             }
@@ -255,6 +256,7 @@ namespace AshenCrown
         /// <summary>Readable wind-up: a glint on the weapon as the swing starts, a red flash just before it lands.</summary>
         void WindupCues(float windup)
         {
+            if (Random.value < 0.45f) Sfx.Play(def.undead ? "growl" : def.id == EnemyType.Golem ? "hit_wood" : "enemy_shout", transform.position, 0.4f);
             var tip = rig.WeaponTip;
             Vfx.Sparks(tip, new Color(1f, 0.9f, 0.7f), 1.2f, 6, 0f);
             Fx.Light(tip, new Color(1f, 0.85f, 0.6f), 2.5f, 2.5f, 0.15f);
@@ -424,7 +426,18 @@ namespace AshenCrown
             if ((flags & 2) != 0) burnShowT = 3f;
             rig.Flash();
             hpShowT = 4f;
-            Sfx.Play((flags & 2) != 0 ? "fire" : "hit", transform.position, 0.55f);
+            // what the blow sounds like: the weapon that struck it on what it is made of
+            if ((flags & 2) != 0) Sfx.Play("fire", transform.position, 0.55f);
+            else
+            {
+                Hero by = null; float bd = 6f;
+                foreach (var p in Game.I.players) { if (!p.hero) continue; float d2 = Hero.Flat(p.hero.Pos - from).magnitude; if (d2 < bd) { bd = d2; by = p.hero; } }
+                string body = Impact switch { ImpactKind.Bone => "hit_bone", ImpactKind.Spark => "hit_metal", _ => "hit_flesh" };
+                if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
+                Sfx.Play(body, transform.position, 0.6f);
+                if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
+                if (amount >= 8 && Random.value < 0.4f) Sfx.Play(def.undead ? "growl" : "pain", transform.position, 0.35f);
+            }
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
             var hitDir = Hero.Flat(at - from); hitDir = hitDir.sqrMagnitude > 0.01f ? hitDir.normalized : transform.forward;
@@ -462,7 +475,7 @@ namespace AshenCrown
                 if (push.sqrMagnitude < 0.01f) push = -transform.forward;
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
-            Sfx.Play("death", transform.position, 0.7f);
+            Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
             // your blow killed it: a beat of weight
             var mh = Game.I.me?.hero;
             if (mh && !mh.down && mh.LastSwingAge < 0.6f && Hero.Flat(mh.Pos - transform.position).magnitude < 5f)
