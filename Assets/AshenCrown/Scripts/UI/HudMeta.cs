@@ -54,7 +54,7 @@ namespace AshenCrown
             if (loreT <= 0 || (loreT < 11.5f && (Input.GetKeyDown(KeyCode.Escape) || Controls.Interact))) { loreShown = -1; return; }
             var (title, text) = Lore.Pages[loreShown];
             float w = Screen.width, h = Screen.height;
-            var r = new Rect(w / 2 - 330 * k, h * 0.2f, 660 * k, 230 * k);
+            var r = new Rect(w / 2 - 330 * k, h * 0.31f, 660 * k, 230 * k);   // below the area/notice titles
             var c = GUI.color; GUI.color = new Color(1, 1, 1, Mathf.Clamp01(loreT * 2f));
             Box(r, new Color(0.11f, 0.09f, 0.07f, 0.92f));
             Box(new Rect(r.x, r.y, r.width, 3 * k), Gold * 0.8f);

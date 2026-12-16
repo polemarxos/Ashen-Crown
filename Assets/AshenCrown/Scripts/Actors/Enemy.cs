@@ -498,7 +498,7 @@ namespace AshenCrown
                 if (Impact != ImpactKind.Spark && (def.boss || def.weaponL != null && def.weaponL.Contains("shield"))) Vfx.Impact(at, hitDir, ImpactKind.Spark, amount * 0.5f);
             }
             rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
-            if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, 0.5f + amount * 0.012f, BloodColor);
+            if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, Mathf.Min(1.8f, 0.5f + amount * 0.012f), BloodColor);   // capped: a 9999 blow once painted the whole floor red
             if ((flags & 8) != 0) { rig.Knockdown(1.1f); Vfx.Impact(transform.position + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 14); }
             else if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
             {
