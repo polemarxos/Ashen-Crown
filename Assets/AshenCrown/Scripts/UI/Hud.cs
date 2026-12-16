@@ -318,6 +318,7 @@ namespace AshenCrown
             if (vs != Quality.vsync) { Quality.vsync = vs; Quality.Apply(); }
             y += 40 * k;
             PostFx.fxaa = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), PostFx.fxaa, " Smooth edges (FXAA)", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            PostFx.motionBlur = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), PostFx.motionBlur, " Motion blur", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             y += 44 * k;
             // graphics preset
             GUI.Label(new Rect(x, y + 6 * k, 140 * k, 30 * k), "Graphics", label);

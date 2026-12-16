@@ -136,6 +136,49 @@ Shader "Hidden/AshenCrown/Post"
         col *= saturate(1 - dot(d, d) * _Vignette);
         return half4(max(col, 0), c.a);
     }
+    // camera motion blur: where was this pixel last frame (from depth + last frame's view-projection)?
+    float4x4 _PrevVP, _CurVP;
+    float _MBStrength, _DofOn, _DofFocus, _DofRange, _DofMax;
+    float3 WorldAt (float2 uv)
+    {
+        float d = min(LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv)), 400);
+        float3 vp = ViewPos(uv, d);
+        return mul(_CamToWorld, float4(vp.xy, -vp.z, 1)).xyz;
+    }
+    half4 fragMotion (v2f i) : SV_Target
+    {
+        float3 wp = WorldAt(i.uv);
+        float4 pc = mul(_PrevVP, float4(wp, 1)); float4 cc = mul(_CurVP, float4(wp, 1));
+        float2 v = (cc.xy / cc.w - pc.xy / pc.w) * 0.5 * _MBStrength;
+        float len = length(v);
+        if (len < 0.0008) return tex2D(_MainTex, i.uv);
+        v *= min(1, 0.04 / len);                     // never smear more than 4% of the screen
+        half4 acc = 0;
+        for (int k = 0; k < 8; k++) acc += tex2D(_MainTex, i.uv - v * (k / 7.0 - 0.5));
+        return acc / 8;
+    }
+    // depth of field: blur grows with distance from the focus plane (boss intros, photo mode, menus)
+    half4 fragDof (v2f i) : SV_Target
+    {
+        half4 c = tex2D(_MainTex, i.uv);
+        float d = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv));
+        float coc = saturate(abs(d - _DofFocus) / _DofRange) * _DofOn;
+        if (coc < 0.02) return c;
+        float2 r = _MainTex_TexelSize.xy * _DofMax * coc;
+        half4 acc = c; float wsum = 1;
+        for (int k = 0; k < 12; k++)
+        {
+            float a = k * 2.39996; float rr = sqrt((k + 0.5) / 12.0);
+            float2 o = float2(cos(a), sin(a)) * rr * r;
+            float2 uv = i.uv + o;
+            float dd = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv));
+            // sharp foreground must not bleed into a blurred background
+            float w = dd < _DofFocus - _DofRange * 0.3 && d > dd ? 0.2 : 1;
+            acc += tex2D(_MainTex, uv) * w; wsum += w;
+        }
+        return acc / wsum;
+    }
+
     // FXAA (lite): blur only along detected edges
     half Luma (half3 c) { return dot(c, half3(0.299, 0.587, 0.114)); }
     half4 fragFXAA (v2f i) : SV_Target
@@ -203,6 +246,16 @@ Shader "Hidden/AshenCrown/Post"
         Pass { CGPROGRAM
                #pragma vertex vert
                #pragma fragment fragFXAA
+               #pragma target 3.0
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragMotion
+               #pragma target 3.0
+               ENDCG }
+        Pass { CGPROGRAM
+               #pragma vertex vert
+               #pragma fragment fragDof
                #pragma target 3.0
                ENDCG }
     }

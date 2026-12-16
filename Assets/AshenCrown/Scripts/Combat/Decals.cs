@@ -45,6 +45,57 @@ namespace AshenCrown
         {
             foreach (var g in live) if (g) Object.Destroy(g);
             live.Clear();
+            foreach (var g in prints) if (g) Object.Destroy(g);
+            prints.Clear();
+            Puddles.Clear();
+        }
+
+        /// <summary>Puddles on this floor (centre, radius) for splashes.</summary>
+        public static readonly List<(Vector3 p, float r)> Puddles = new List<(Vector3, float)>();
+        public static bool InPuddle(Vector3 p)
+        {
+            foreach (var (c, r) in Puddles) if ((new Vector2(p.x - c.x, p.z - c.z)).sqrMagnitude < r * r) return true;
+            return false;
+        }
+
+        // ------------------------------------------------------------ footprints
+        static readonly List<GameObject> prints = new List<GameObject>();
+        static Texture2D printTex;
+        static Material printBase;
+
+        /// <summary>A boot print pressed into snow or mud, facing the way the foot pointed.</summary>
+        public static void Footprint(Vector3 pos, float yaw, Color c, float life)
+        {
+            if (Quality.preset == 0) return;
+            if (!printBase) { printBase = Art.Mat("Base_Decal"); if (!printBase || !printBase.shader || !printBase.shader.isSupported) return; }
+            if (!printTex)
+            {
+                const int W = 32, H = 64;
+                printTex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                    {
+                        float u = (x + 0.5f) / W * 2 - 1, v = (y + 0.5f) / H;
+                        // sole: a rounded front and a separate heel
+                        float front = new Vector2(u / 0.9f, (v - 0.68f) / 0.3f).magnitude;
+                        float heel = new Vector2(u / 0.75f, (v - 0.18f) / 0.16f).magnitude;
+                        float a = Mathf.Max(Mathf.Clamp01((1f - front) * 6f), Mathf.Clamp01((1f - heel) * 6f));
+                        printTex.SetPixel(x, y, new Color(1, 1, 1, a));
+                    }
+                printTex.Apply(true);
+            }
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Object.Destroy(go.GetComponent<Collider>());
+            go.name = "Print";
+            go.transform.position = new Vector3(pos.x, 0.011f, pos.z);
+            go.transform.rotation = Quaternion.Euler(90, yaw, 0);
+            go.transform.localScale = new Vector3(0.13f, 0.28f, 1);
+            var m = new Material(printBase) { mainTexture = printTex };
+            m.SetColor("_Color", c); m.SetFloat("_Smooth", 0.3f);
+            var r = go.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            go.AddComponent<DecalLife>().Init(m, life);
+            prints.Add(go);
+            while (prints.Count > 90) { if (prints[0]) Object.Destroy(prints[0]); prints.RemoveAt(0); }
         }
 
         static float Noise(float x, float y, float s) => Mathf.PerlinNoise(x * s + 31.7f, y * s + 11.3f);

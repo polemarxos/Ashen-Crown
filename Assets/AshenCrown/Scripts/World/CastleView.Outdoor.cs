@@ -357,6 +357,7 @@ namespace AshenCrown
                 q.transform.position = new Vector3(p.x, 0.02f, p.z);
                 q.transform.rotation = Quaternion.Euler(90, rng.Next(360), 0);
                 q.transform.localScale = new Vector3(s, s * (0.6f + (float)rng.NextDouble() * 0.4f), 1);
+                Decals.Puddles.Add((q.transform.position, s * 0.4f));
                 var rr = q.GetComponent<Renderer>();
                 rr.sharedMaterial = m;
                 rr.shadowCastingMode = ShadowCastingMode.Off;

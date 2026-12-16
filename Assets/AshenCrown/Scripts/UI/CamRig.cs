@@ -184,6 +184,18 @@ namespace AshenCrown
         /// <summary>See-through cylinder from the camera to the hero (Shaders/Occlude.cginc).</summary>
         void OnPreCull() => SetOcclusion();
 
+        /// <summary>Focus distance for depth of field (0 = off): the boss in an intro, the hero in photo mode, the heroes in the menus.</summary>
+        public float DofFocus
+        {
+            get
+            {
+                if (introT > 0 && introBoss) return Vector3.Distance(transform.position, introBoss.transform.position + Vector3.up * introBoss.rig.height * 0.6f);
+                if (photo && follow) return Vector3.Distance(transform.position, follow.transform.position + Vector3.up);
+                if (orbit || Game.I.state == GameState.Menu || Game.I.state == GameState.Lobby) return Mathf.Max(2f, orbitDist);
+                return 0f;
+            }
+        }
+
         void SetOcclusion()
         {
             bool on = follow && !photo && introT <= 0 && !orbit && Game.I.state == GameState.Play;

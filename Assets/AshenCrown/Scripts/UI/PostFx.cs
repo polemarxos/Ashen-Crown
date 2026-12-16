@@ -14,6 +14,9 @@ namespace AshenCrown
         public static bool enabledByUser = true;
         public static bool aoByUser = true;
         public static bool fxaa = true;
+        public static bool motionBlur = true;
+        Matrix4x4 prevVP; bool havePrev; Vector3 prevCamPos;
+        float dofOn;
         Camera cam;
 
         void Start()
@@ -38,6 +41,43 @@ namespace AshenCrown
         void OnRenderImage(RenderTexture src, RenderTexture dst)
         {
             if (!m || (!enabledByUser && !aoByUser)) { Graphics.Blit(src, dst); return; }
+            RenderTexture mbTex = null, dofTex = null;
+            m.SetMatrix("_CamToWorld", cam.cameraToWorldMatrix);
+            var curVP = GL.GetGPUProjectionMatrix(cam.projectionMatrix, true) * cam.worldToCameraMatrix;
+            // camera motion blur (not on a cut: a jump of more than 3 m in one frame)
+            bool jump = (cam.transform.position - prevCamPos).magnitude > 3f;
+            if (enabledByUser && motionBlur && Quality.preset >= 1 && havePrev && !jump && Time.deltaTime > 0 && !Game.I.hud.photo)
+            {
+                m.SetMatrix("_PrevVP", prevVP); m.SetMatrix("_CurVP", curVP);
+                m.SetFloat("_MBStrength", Mathf.Clamp(0.0167f / Time.unscaledDeltaTime, 0.25f, 1f) * 0.6f);
+                mbTex = RenderTexture.GetTemporary(src.width, src.height, 0, src.format);
+                Graphics.Blit(src, mbTex, m, 9);
+                src = mbTex;
+            }
+            prevVP = curVP; havePrev = true; prevCamPos = cam.transform.position;
+            // depth of field in boss intros, photo mode and the menus
+            float focus = Game.I.cam.DofFocus;
+            dofOn = Mathf.MoveTowards(dofOn, enabledByUser && focus > 0 ? 1f : 0f, Time.unscaledDeltaTime * 2.5f);
+            if (dofOn > 0.01f)
+            {
+                if (focus > 0) lastFocus = focus;
+                m.SetFloat("_DofOn", dofOn); m.SetFloat("_DofFocus", lastFocus); m.SetFloat("_DofRange", Mathf.Max(1.5f, lastFocus * 0.45f));
+                m.SetFloat("_DofMax", 7f * src.height / 720f);
+                dofTex = RenderTexture.GetTemporary(src.width, src.height, 0, src.format);
+                Graphics.Blit(src, dofTex, m, 10);
+                src = dofTex;
+            }
+            try { Render(src, dst); }
+            finally
+            {
+                if (mbTex) RenderTexture.ReleaseTemporary(mbTex);
+                if (dofTex) RenderTexture.ReleaseTemporary(dofTex);
+            }
+        }
+        float lastFocus = 5f;
+
+        void Render(RenderTexture src, RenderTexture dst)
+        {
             RenderTexture ao = null, shafts = null;
             // ambient occlusion at half resolution, then a depth-aware blur
             m.SetFloat("_AOOn", aoByUser ? 1f : 0f);

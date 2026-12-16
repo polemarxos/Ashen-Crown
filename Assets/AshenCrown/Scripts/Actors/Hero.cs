@@ -296,6 +296,42 @@ namespace AshenCrown
             Sfx.Play(variant == 3 ? "boom" : "swing", pos, variant == 3 ? 0.5f : 0.9f);
         }
 
+        // ------------------------------------------------------------ footsteps: prints, dust, splashes
+
+        float printDist; bool printLeft;
+        void Footsteps(float moved)
+        {
+            if (moved > 1f) return;   // teleport
+            printDist += moved;
+            float stride = sprinting ? 0.95f : 0.75f;
+            if (printDist < stride) return;
+            printDist = 0; printLeft = !printLeft;
+            var b = Sky.current;
+            if (b == null) return;
+            var f = Flat(transform.forward); var r = Vector3.Cross(Vector3.up, f);
+            var at = Pos + r * (printLeft ? -0.12f : 0.12f);
+            float fyaw = transform.eulerAngles.y;
+            if (Decals.InPuddle(at) || (b.weather == Weather.Rain && Random.value < 0.15f))
+            {
+                // splash
+                Vfx.Sparks(at + Vector3.up * 0.05f, new Color(0.7f, 0.75f, 0.8f), 2f, 8, 1.6f, Vector3.up, 70);
+                return;
+            }
+            switch (b.id)
+            {
+                case Area.Frostpeak:
+                    Decals.Footprint(at, fyaw, new Color(0.42f, 0.47f, 0.55f, 0.75f), 30f);
+                    if (Random.value < 0.5f) Vfx.Impact(at + Vector3.up * 0.15f, Vector3.up, ImpactKind.Dust, 4);
+                    break;
+                case Area.Marsh: case Area.Forest:
+                    Decals.Footprint(at, fyaw, new Color(0.09f, 0.07f, 0.05f, 0.7f), 25f);
+                    break;
+                default:
+                    if (sprinting || Random.value < 0.3f) Vfx.Impact(at + Vector3.up * 0.15f, Vector3.up, ImpactKind.Dust, 4);
+                    break;
+            }
+        }
+
         void IFrameFx()
         {
             dodgeStartT = Time.time;
@@ -311,6 +347,7 @@ namespace AshenCrown
             rig.moving = moving;
             // moving sideways or backwards relative to where we face (lock-on, casting while moving): strafe clips
             var mv = Flat(transform.position - lastAnimPos); lastAnimPos = transform.position;
+            if (moving) Footsteps(mv.magnitude);
             if (moving && mv.sqrMagnitude > 1e-6f)
             {
                 var f = Flat(transform.forward);
