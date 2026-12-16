@@ -623,7 +623,7 @@ namespace AshenCrown
         /// <summary>Show equipped gear: a glowing, smoking weapon and a re-coloured (or spiked) armour set.</summary>
         static Material BladeGlow(Color c, Rarity r)
         {
-            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.16f + 0.05f * (int)r));
+            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.08f + 0.03f * (int)r));
             m.mainTexture = Fx.Soft;
             return m;
         }

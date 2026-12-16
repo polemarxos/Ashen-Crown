@@ -100,7 +100,8 @@ namespace AshenCrown
             else { sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.1f; }
             Burst(ps, n); Shrink(ps, 1f, 0.2f);
             var r = ps.GetComponent<ParticleSystemRenderer>();
-            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.06f; r.lengthScale = 1.5f;
+            r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.022f; r.lengthScale = 1f;
+            r.maxParticleSize = 0.04f;   // never a streak across the screen when it flies past the lens
             r.sharedMaterial = Fx.ParticleMat(Color.white);
             ps.Play();
         }
@@ -136,7 +137,8 @@ namespace AshenCrown
             m.startSpeed = new ParticleSystem.MinMaxCurve(radius * 1.6f, radius * 3.2f);
             m.startSize = new ParticleSystem.MinMaxCurve(radius * 0.25f, radius * 0.45f);
             m.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-            m.startColor = new Color(c.r, c.g, c.b, e == Elem.Fire ? 0.5f : 0.38f);
+            if (e == Elem.Poison) c = new Color(0.28f, 0.55f, 0.12f);
+            m.startColor = new Color(c.r, c.g, c.b, e == Elem.Fire ? 0.5f : e == Elem.Earth ? 0.45f : 0.22f);
             m.gravityModifier = e == Elem.Fire || e == Elem.Holy ? -0.35f : e == Elem.Poison ? -0.05f : 0.1f;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Hemisphere; sh.radius = 0.25f;
             var lim = ps.limitVelocityOverLifetime; lim.enabled = true; lim.drag = 6f;
@@ -172,10 +174,10 @@ namespace AshenCrown
                 case Elem.Frost:
                     Debris(pos + Vector3.up * 0.2f, new Color(0.7f, 0.9f, 1f), radius, Mathf.RoundToInt(14 * power * lowQ), true);
                     Sparks(pos + Vector3.up * 0.3f, new Color(0.85f, 0.95f, 1f), 5f + radius, Mathf.RoundToInt(20 * power), 0.4f);
-                    Mist(pos, new Color(0.8f, 0.9f, 1f, 0.25f), radius, 1.5f);
+                    Mist(pos, new Color(0.8f, 0.9f, 1f, 0.12f), radius, 1.2f);
                     break;
                 case Elem.Poison:
-                    Mist(pos, new Color(0.35f, 0.65f, 0.15f, 0.35f), radius, 2.2f);
+                    Mist(pos, new Color(0.22f, 0.4f, 0.1f, 0.2f), radius, 1.8f);
                     Sparks(pos + Vector3.up * 0.2f, new Color(0.6f, 1f, 0.3f), 4f, Mathf.RoundToInt(14 * power), 1.6f);
                     break;
                 case Elem.Holy:
@@ -191,7 +193,7 @@ namespace AshenCrown
                     break;
                 default:
                     Debris(pos, new Color(0.3f, 0.26f, 0.22f), radius, Mathf.RoundToInt(16 * power * lowQ));
-                    Mist(pos, new Color(0.5f, 0.45f, 0.38f, 0.35f), radius, 1.4f);
+                    Mist(pos, new Color(0.5f, 0.45f, 0.38f, 0.2f), radius, 1.2f);
                     if (pos.y < 2f) Decals.Add(DecalKind.Crack, pos, radius * 1.2f);
                     break;
             }
@@ -234,9 +236,9 @@ namespace AshenCrown
             var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             Object.Destroy(go.GetComponent<Collider>());
             go.name = "Beam";
-            go.transform.position = new Vector3(pos.x, 3.5f, pos.z);
-            go.transform.localScale = new Vector3(width, 4f, width);
-            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.45f)); m.mainTexture = Fx.Soft;
+            go.transform.position = new Vector3(pos.x, 1.7f, pos.z);
+            go.transform.localScale = new Vector3(width, 1.7f, width);
+            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.28f)); m.mainTexture = Fx.Soft;
             var r = go.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.AddComponent<Fade>().Init(life, m, 0);
         }
@@ -322,7 +324,7 @@ namespace AshenCrown
                     Sparks(pos, new Color(1f, 0.8f, 0.45f), 6f, Mathf.RoundToInt(n), 1.4f, dir, 110);
                     break;
                 default:
-                    Mist(pos - Vector3.up * 0.4f, new Color(0.5f, 0.45f, 0.38f, 0.3f), 0.8f, 0.9f);
+                    Mist(pos - Vector3.up * 0.4f, new Color(0.5f, 0.45f, 0.38f, 0.16f), 0.7f, 0.8f);
                     break;
             }
         }

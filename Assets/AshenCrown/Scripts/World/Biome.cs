@@ -91,7 +91,7 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Forge, gradeLo = new Color(1.02f, 0.92f, 0.9f), gradeHi = new Color(1.08f, 0.98f, 0.86f), gradeSat = 1.08f, heightFog = 0.01f, ambience = "amb_fire", name = "The Ember Forge", subtitle = "Where the king's armies were made", outdoor = false,
+                id = Area.Forge, gradeLo = new Color(0.96f, 0.95f, 1.02f), gradeHi = new Color(1.04f, 0.98f, 0.9f), gradeSat = 0.92f, heightFog = 0.01f, ambience = "amb_fire", name = "The Ember Forge", subtitle = "Where the king's armies were made", outdoor = false,
                 ambient = new Color(0.17f, 0.11f, 0.09f), fog = new Color(0.1f, 0.04f, 0.02f), fogDensity = 0.025f, weather = Weather.Embers,
                 floor = "T_cracked_red_ground", path = "T_burned_ground_01", wall = "T_rock_wall_15", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wine_barrel_01", "wooden_crate_01", "stone_fire_pit" },

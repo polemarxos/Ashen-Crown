@@ -200,10 +200,11 @@ namespace AshenCrown
             var tint = Color.Lerp(loading.fog, loading.sun, 0.35f);
             Box(new Rect(0, 0, w, h), new Color(0.015f, 0.013f, 0.012f, a));
             // a soft glow of the area's light along the bottom
-            for (int i = 0; i < 8; i++)
+            const int bands = 48;
+            for (int i = 0; i < bands; i++)
             {
-                float t = i / 8f;
-                Box(new Rect(0, h * (0.55f + t * 0.45f), w, h * 0.45f / 8f + 1), new Color(tint.r, tint.g, tint.b, a * 0.03f * (i + 1)));
+                float t = i / (float)bands;
+                Box(new Rect(0, h * (0.55f + t * 0.45f), w, h * 0.45f / bands + 1), new Color(tint.r, tint.g, tint.b, a * 0.16f * t * t));
             }
             var c = GUI.color; GUI.color = new Color(1, 1, 1, a);
             GUI.Label(new Rect(0, h * 0.36f, w, 90 * k), loading.name.ToUpperInvariant(), new GUIStyle(title) { fontSize = Mathf.RoundToInt(60 * k) });

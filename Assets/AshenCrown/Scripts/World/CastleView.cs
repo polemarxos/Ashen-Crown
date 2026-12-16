@@ -128,7 +128,7 @@ namespace AshenCrown
         {
             var fillCol = biome.id switch
             {
-                Area.Forge => new Color(1f, 0.45f, 0.22f),
+                Area.Forge => new Color(0.85f, 0.62f, 0.48f),
                 Area.Catacombs => new Color(0.75f, 0.68f, 0.55f),
                 _ => new Color(1f, 0.72f, 0.48f),
             };

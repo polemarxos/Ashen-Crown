@@ -352,7 +352,9 @@ namespace AshenCrown
                     Sfx.Play(def.id == HeroClass.Knight ? "metal" : "roll", pos, 0.7f);
                     break;
                 case Eff.Blink:
-                    Vfx.Explosion(pos + Vector3.up * 0.2f, ab.radius, Elem.Fire, 0.7f);
+                    Vfx.ElementBurst(pos + Vector3.up, Elem.Fire, ab.radius * 0.5f);
+                    Fx.Ring(pos, ab.radius, new Color(1f, 0.5f, 0.2f, 0.5f), 0.4f, true);
+                    Decals.Add(DecalKind.Scorch, pos, ab.radius);
                     Sfx.Play("fire", pos, 0.8f);
                     break;
                 case Eff.Taunt:
