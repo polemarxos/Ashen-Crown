@@ -83,7 +83,7 @@ namespace AshenCrown
         {
             var g = Game.I;
             int want = Quality.preset switch { 0 => 0, 1 => 1, 2 => 2, _ => 3 };
-            if (AutoTest.Running) want = Mathf.Min(want, 1);
+            if (AutoTest.Running) want = 0;   // the CPU renderer mis-draws shadowed point lights (blown-out glow)
             var hero = g.me?.hero;
             foreach (var l in shadowed) if (l) { l.shadows = LightShadows.None; l.renderMode = LightRenderMode.Auto; }
             shadowed.Clear();
