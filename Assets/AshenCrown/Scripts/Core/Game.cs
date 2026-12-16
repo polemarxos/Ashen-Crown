@@ -89,6 +89,7 @@ namespace AshenCrown
             var camGo = new GameObject("Camera");
             cam = camGo.AddComponent<CamRig>();
             hud = gameObject.AddComponent<Hud>();
+            gameObject.AddComponent<WorldLife>();
             gameObject.AddComponent<Music>();
             gameObject.AddComponent<AudioListener>().enabled = false;
             ShowMenuScene();
@@ -330,6 +331,7 @@ namespace AshenCrown
             zones.Clear();
             Decals.Clear();
             Breakables.Clear();
+            WorldLife.Clear();
             foreach (var p in players) if (p.hero) { Destroy(p.hero.gameObject); p.hero = null; }
             if (view) Destroy(view.gameObject);
             view = null;

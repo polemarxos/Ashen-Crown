@@ -156,7 +156,7 @@ namespace AshenCrown
         Vector3 lastPos;
         Vector3 lastStrafePos;
 
-        float lookScanT;
+        float lookScanT; bool legsWet;
 
         void Animate()
         {
@@ -174,6 +174,8 @@ namespace AshenCrown
                 }
                 rig.lookTarget = best ? best.Pos + Vector3.up * 1.5f : (Vector3?)null;
                 rig.hurt = Mathf.Clamp01(1f - hp / Mathf.Max(1f, maxHp));
+                bool wet = WorldLife.shallows.Count > 0 && WorldLife.InShallows(transform.position);
+                if (wet != legsWet) { legsWet = wet; rig.SetLegWet(wet ? 1f : 0.5f); }
             }
             float speed = (transform.position - lastPos).magnitude / Mathf.Max(1e-4f, Time.deltaTime);
             lastPos = transform.position;

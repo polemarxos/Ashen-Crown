@@ -255,12 +255,15 @@ namespace AshenCrown
                     if (b.id == Area.Frostpeak) chance *= 0.6f;
                     if (R() > chance) continue;
                     var name = b.bigProps[rng.Next(b.bigProps.Length)];
+                    // farther out, on the hills: rock faces and cliffs breaking up the smooth slopes
+                    if (d > 12f && !walled && R() < 0.22f) name = R() < 0.5f ? "rock_face_01" : "rock_face_02";
                     bool tree = name == "proc_tree";
                     // sizes: standing trees by height, everything else by its longest side
                     float size = tree ? 6f + R() * 7f
                         : name.Contains("trunk") ? 4f + R() * 3f
                         : name.Contains("root") ? 3f + R() * 2.5f
                         : name.Contains("stump") ? 1.3f + R() * 0.8f
+                        : name.Contains("rock_face") ? 6f + R() * 6f
                         : 2f + R() * 2.5f + (d > 10 ? R() * 3f : 0);
                     // rocks sit in the ground, not on it (deeper in snow)
                     bool rock = name.Contains("rock") || name.Contains("boulder") || name.Contains("stone");
@@ -364,9 +367,33 @@ namespace AshenCrown
             }
         }
 
+        /// <summary>Marsh: wide patches of shin-deep black water inside the clearings, to wade through.</summary>
+        void Shallows(Room r, Transform root, System.Random rng)
+        {
+            var m = WaterMat(new Color(0.015f, 0.03f, 0.028f, 0.9f), 1f);
+            if (!m) return;
+            int n = 1 + rng.Next(2);
+            for (int i = 0; i < n; i++)
+            {
+                var p = r.Center + new Vector3(((float)rng.NextDouble() - 0.5f) * (r.rect.width - 8), 0, ((float)rng.NextDouble() - 0.5f) * (r.rect.height - 8));
+                float s = 5f + (float)rng.NextDouble() * 4f;
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(q.GetComponent<Collider>());
+                q.name = "Shallows";
+                q.transform.SetParent(root, false);
+                q.transform.position = new Vector3(p.x, 0.03f, p.z);
+                q.transform.rotation = Quaternion.Euler(90, rng.Next(360), 0);
+                q.transform.localScale = new Vector3(s, s * 0.75f, 1);
+                var rr = q.GetComponent<Renderer>(); rr.sharedMaterial = m; rr.shadowCastingMode = ShadowCastingMode.Off;
+                WorldLife.shallows.Add((q.transform.position, s * 0.33f));
+                Decals.Puddles.Add((q.transform.position, s * 0.33f));
+            }
+        }
+
         void OutdoorRoom(Room r, Transform root, System.Random rng)
         {
             if (biome.weather == Weather.Rain && r.type != RoomType.Start) Puddles(r, root, rng);
+            if (biome.id == Area.Marsh && r.type != RoomType.Start) Shallows(r, root, rng);
             if (!biome.torches) return;
             if (r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Ambush && r.type != RoomType.Treasure && r.type != RoomType.Shrine) return;
             // two light posts on opposite corners

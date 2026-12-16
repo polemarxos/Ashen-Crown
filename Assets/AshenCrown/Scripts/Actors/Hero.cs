@@ -109,6 +109,23 @@ namespace AshenCrown
 
         float lookScanT;
         Vector3? lastAim;
+        bool wading; float legWet, legWetShown, rippleT;
+
+        /// <summary>Shallow water: slower, rings spreading from the legs, legs soaked (drying over ~8 s).</summary>
+        void Water(float dt, bool moving)
+        {
+            wading = WorldLife.InShallows(Pos);
+            legWet = wading ? 1f : Mathf.Max(0f, legWet - dt / 8f);
+            if (Mathf.Abs(legWet - legWetShown) > 0.05f || (legWet == 0 && legWetShown > 0)) { legWetShown = legWet; rig.SetLegWet(legWet); }
+            if (!wading) return;
+            rippleT -= dt;
+            if (rippleT <= 0)
+            {
+                rippleT = moving ? 0.35f : 1.4f;
+                Fx.Ring(new Vector3(Pos.x, 0.05f, Pos.z), 0.2f, new Color(0.6f, 0.7f, 0.75f, 0.35f), 1.1f).AddComponent<Grow>().Init(moving ? 1.3f : 0.8f, 1f);
+                if (moving) Vfx.Sparks(Pos + Vector3.up * 0.15f, new Color(0.6f, 0.68f, 0.72f), 1.8f, 6, 1.6f, Vector3.up, 80);
+            }
+        }
 
         /// <summary>Where the head looks (target or nearest enemy), the upper body aims while casting, breath and pain.</summary>
         void Senses(float dt)
@@ -138,7 +155,7 @@ namespace AshenCrown
         void Update()
         {
             float dt = Time.deltaTime;
-            if (rig) Senses(dt);
+            if (rig) { Senses(dt); Water(dt, (transform.position - lastWaterPos).sqrMagnitude > 1e-5f); lastWaterPos = transform.position; }
             for (int i = 0; i < 5; i++) if (cd[i] > 0) cd[i] -= dt;
             if (local) LocalUpdate(dt); else RemoteUpdate();
         }
@@ -210,7 +227,7 @@ namespace AshenCrown
             {
                 bool strafe = locked != null && castLock <= 0;
                 float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f)
-                              * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f) * (ChargingNow ? 0.45f : 1f);
+                              * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f) * (ChargingNow ? 0.45f : 1f) * (wading ? 0.72f : 1f);
                 var target = move * speed;
                 // weight: speed builds up and bleeds off (heavier classes take longer)
                 float accel = def.id switch { HeroClass.Knight => 20f, HeroClass.Warden => 23f, HeroClass.Pyromancer => 27f, _ => 32f };
@@ -284,6 +301,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
+        Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;
         Vector3 lastAnimPos;
 

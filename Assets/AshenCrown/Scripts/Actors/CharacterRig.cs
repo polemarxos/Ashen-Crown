@@ -840,6 +840,14 @@ namespace AshenCrown
             Tint(g ? new Color(0.05f, 0.05f, 0.08f) : (Color?)null, 0.75f);
         }
 
+        float legWet; bool legWetShown;
+        /// <summary>Wading: legs dark and glossy up to the water line, drying off over a few seconds.</summary>
+        public void SetLegWet(float w)
+        {
+            legWet = Mathf.Clamp01(w);
+            if (legWet > 0.01f || legWetShown) { legWetShown = legWet > 0.01f; if (flashT <= 0 && warnT <= 0 && !ghost) Tint(null, 0); }
+        }
+
         /// <summary>Blend every material's colour toward c (null = back to normal) with property blocks.</summary>
         void Tint(Color? c, float k)
         {
@@ -850,11 +858,12 @@ namespace AshenCrown
                 var ms = r.sharedMaterials;
                 for (int i = 0; i < ms.Length; i++)
                 {
-                    if (c == null) { r.SetPropertyBlock(null, i); continue; }
                     if (ms[i] && !ms[i].HasProperty("_Color")) continue;   // particles, additive glows
+                    if (c == null && legWet <= 0.01f) { r.SetPropertyBlock(null, i); continue; }
                     mpb.Clear();
                     var b = ms[i] ? ms[i].color : Color.white;
-                    mpb.SetColor("_Color", Color.Lerp(b, c.Value, k));
+                    if (c != null) mpb.SetColor("_Color", Color.Lerp(b, c.Value, k));
+                    if (legWet > 0.01f) mpb.SetFloat("_LegWet", legWet);
                     r.SetPropertyBlock(mpb, i);
                 }
             }

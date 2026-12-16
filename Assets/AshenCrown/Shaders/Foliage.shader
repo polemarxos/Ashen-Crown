@@ -23,6 +23,7 @@ Shader "AshenCrown/Foliage"
         sampler2D _MainTex, _AlphaTex, _BumpMap;
         fixed4 _Color;
         float _Wind, _Wet;
+        float4 _Benders[8];
         #include "Occlude.cginc"
         struct Input { float2 uv_MainTex; float facing : VFACE; float3 worldPos; float4 screenPos; };
 
@@ -34,6 +35,16 @@ Shader "AshenCrown/Foliage"
             float t = _Time.y;
             float sway = sin(t * 1.6 + wp.x * 0.55 + wp.z * 0.35) + 0.35 * sin(t * 3.7 + wp.x * 1.7);
             float3 off = float3(sway, 0, sway * 0.6) * _Wind * h;
+            // pushed aside (and flattened) where someone walks through
+            for (int i = 0; i < 8; i++)
+            {
+                float4 b = _Benders[i];
+                float2 dxz = wp.xz - b.xz;
+                float dl = length(dxz);
+                float k = saturate(1 - dl / max(b.w, 1e-3)) * saturate(h * 2.5);
+                off.xz += (dl > 1e-3 ? dxz / dl : float2(0, 0)) * k * 0.45 * min(h, 0.8);
+                off.y -= k * h * 0.45;
+            }
             v.vertex.xyz += mul((float3x3)unity_WorldToObject, off);
         }
 

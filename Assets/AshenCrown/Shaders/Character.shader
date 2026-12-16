@@ -15,6 +15,7 @@ Shader "AshenCrown/Character"
         _Glossiness ("Smoothness", Range(0,1)) = 0.3
         _Rim ("Rim light", Range(0,1)) = 0.35
         _RimColor ("Rim colour", Color) = (0.55,0.6,0.7,1)
+        _LegWet ("Wet legs (wading)", Range(0,1)) = 0
     }
     SubShader
     {
@@ -26,8 +27,8 @@ Shader "AshenCrown/Character"
         sampler2D _MainTex, _BumpMap, _MetallicGlossMap;
         fixed4 _Color, _RimColor;
         half _BumpScale, _GlossMapScale, _HasMS, _Metallic, _Glossiness, _Rim;
-        float _GlobalWet;
-        struct Input { float2 uv_MainTex; float3 viewDir; };
+        float _GlobalWet; half _LegWet;
+        struct Input { float2 uv_MainTex; float3 viewDir; float3 worldPos; };
 
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
@@ -36,7 +37,7 @@ Shader "AshenCrown/Character"
             float metal = lerp(_Metallic, ms.r, _HasMS);
             float smooth = lerp(_Glossiness, ms.a * _GlossMapScale, _HasMS);
             float3 n = UnpackNormal(tex2D(_BumpMap, IN.uv_MainTex)); n.xy *= _BumpScale; n = normalize(n);
-            float wet = saturate(_GlobalWet);
+            float wet = saturate(max(_GlobalWet, _LegWet * saturate((0.6 - IN.worldPos.y) * 6)));
             o.Albedo = c.rgb * (1 - wet * (0.3 - 0.25 * metal));
             o.Normal = n;
             o.Metallic = metal;

@@ -525,6 +525,7 @@ namespace AshenCrown
         void Move(Enemy e, Vector3 dir, float speed, float dt)
         {
             var pos = e.transform.position;
+            if (WorldLife.shallows.Count > 0 && WorldLife.InShallows(pos)) speed *= 0.75f;   // wading
             // separation
             foreach (var o in g.enemies.Values)
             {

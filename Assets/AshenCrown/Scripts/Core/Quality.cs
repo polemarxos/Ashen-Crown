@@ -15,7 +15,7 @@ namespace AshenCrown
         public static bool vsync = true;
 
         public static float ShadowMul => preset switch { 0 => 0.45f, 1 => 0.75f, 3 => 1.4f, _ => 1f };
-        public static float GrassMul => preset switch { 0 => 0.25f, 1 => 0.6f, 3 => 1.3f, _ => 1f };
+        public static float GrassMul => preset switch { 0 => 0.25f, 1 => 0.7f, 3 => 1.6f, _ => 1.25f };
         public static bool Shafts => preset >= 2;
         public static bool Volumetrics => preset >= 1;
 

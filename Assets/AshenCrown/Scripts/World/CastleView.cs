@@ -30,7 +30,7 @@ namespace AshenCrown
             v.castle = c;
             v.biome = c.biome;
             v.outdoor = c.biome.outdoor;
-            if (v.outdoor) v.MakeOutdoor(); else v.Make();
+            if (v.outdoor) { v.MakeOutdoor(); v.Kickables(new System.Random(c.seed + c.floor * 53)); } else v.Make();
             v.Secrets();
             return v;
         }
@@ -106,6 +106,95 @@ namespace AshenCrown
             }
             set.Emit(transform, "Castle");
             IndoorLighting();
+            Kickables(rng);
+            if (biome.id == Area.Castle) foreach (var r in castle.rooms) if (r.type != RoomType.Start) WindowLight(r, rng);
+        }
+
+        /// <summary>Small loose things on the floor that get kicked around: skulls in the crypts, stones and cups elsewhere.</summary>
+        void Kickables(System.Random rng)
+        {
+            var bone = Art.Mat("C_Bone");
+            var cup = Art.Color(new Color(0.35f, 0.3f, 0.22f), 0.5f, 0.6f);
+            foreach (var r in castle.rooms)
+            {
+                int n = 3 + rng.Next(4);
+                for (int i = 0; i < n; i++)
+                {
+                    var p = new Vector3(r.rect.xMin + 1.2f + (float)rng.NextDouble() * (r.rect.width - 2.4f), 0.15f, r.rect.yMin + 1.2f + (float)rng.NextDouble() * (r.rect.height - 2.4f));
+                    if (Near(r, p, 1.2f)) continue;
+                    Transform t;
+                    if (outdoor)
+                    {
+                        // a loose stone
+                        t = Art.Prop(rng.NextDouble() < 0.5 ? "stone_01" : "rock_09", 0.22f + (float)rng.NextDouble() * 0.2f, transform, p, rng.Next(360), false).transform;
+                        t.gameObject.AddComponent<SphereCollider>().radius = 0.5f;
+                        foreach (var col in t.GetComponentsInChildren<MeshCollider>()) Destroy(col);
+                    }
+                    else if (biome.id == Area.Catacombs || rng.NextDouble() < 0.25)
+                    {
+                        t = new GameObject("Skull").transform; t.SetParent(transform, false); t.position = p;
+                        Prim(PrimitiveType.Sphere, t, Vector3.zero, new Vector3(0.17f, 0.17f, 0.2f), bone);
+                        Prim(PrimitiveType.Cube, t, new Vector3(0, -0.07f, 0.04f), new Vector3(0.11f, 0.05f, 0.1f), bone);
+                        Prim(PrimitiveType.Sphere, t, new Vector3(-0.035f, 0.01f, 0.085f), new Vector3(0.045f, 0.045f, 0.03f), Art.Mat("C_Black"));
+                        Prim(PrimitiveType.Sphere, t, new Vector3(0.035f, 0.01f, 0.085f), new Vector3(0.045f, 0.045f, 0.03f), Art.Mat("C_Black"));
+                        t.gameObject.AddComponent<SphereCollider>().radius = 0.09f;
+                    }
+                    else
+                    {
+                        t = Prim(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(0.09f, 0.06f, 0.09f), cup);
+                        t.name = "Cup"; t.position = p;
+                        var cc = t.GetComponent<Collider>(); if (cc) Destroy(cc);
+                        t.gameObject.AddComponent<CapsuleCollider>();
+                    }
+                    t.rotation = Quaternion.Euler((float)rng.NextDouble() * 360f, (float)rng.NextDouble() * 360f, 0);
+                    foreach (var tr in t.GetComponentsInChildren<Transform>()) tr.gameObject.layer = Layers.Ragdoll;
+                    var rb = t.gameObject.AddComponent<Rigidbody>();
+                    rb.mass = 0.6f;
+#if UNITY_6000_0_OR_NEWER
+                    rb.linearDamping = 0.6f; rb.angularDamping = 0.8f;
+#else
+                    rb.drag = 0.6f; rb.angularDrag = 0.8f;
+#endif
+                    rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+                    WorldLife.kickables.Add(rb);
+                }
+            }
+        }
+
+        /// <summary>Castle halls: a tall window high on a wall, daylight slanting through it onto the floor.</summary>
+        void WindowLight(Room r, System.Random rng)
+        {
+            // pick the long wall without a door in its middle
+            var c = r.Center;
+            bool alongX = r.rect.width >= r.rect.height;
+            float side = rng.NextDouble() < 0.5 ? -1 : 1;
+            var wallPos = alongX ? new Vector3(c.x + ((float)rng.NextDouble() - 0.5f) * r.rect.width * 0.4f, r.height - 2.2f, side > 0 ? r.rect.yMax - 0.05f : r.rect.yMin + 0.05f)
+                                 : new Vector3(side > 0 ? r.rect.xMax - 0.05f : r.rect.xMin + 0.05f, r.height - 2.2f, c.z + ((float)rng.NextDouble() - 0.5f) * r.rect.height * 0.4f);
+            var inward = alongX ? new Vector3(0, 0, -side) : new Vector3(-side, 0, 0);
+            var sky = new Color(0.75f, 0.82f, 0.95f);
+            // the glass: a bright pane in a dark frame
+            var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky, 1.6f));
+            win.position = wallPos; win.rotation = Quaternion.LookRotation(inward);
+            var frame = Art.Color(new Color(0.05f, 0.045f, 0.04f), 0.3f, 0.6f);
+            Prim(PrimitiveType.Cube, win, new Vector3(0, 0, -0.3f), new Vector3(0.06f, 1f, 1.5f), frame);
+            Prim(PrimitiveType.Cube, win, new Vector3(0, 0.1f, -0.3f), new Vector3(1f, 0.04f, 1.5f), frame);
+            // the shaft: a soft slanted beam down to the floor, and the patch of light it makes
+            var floorSpot = wallPos + inward * (r.height * 0.75f);
+            floorSpot.y = 0;
+            var mid = (wallPos + floorSpot) / 2f;
+            var beam = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(beam.GetComponent<Collider>());
+            beam.name = "Light shaft"; beam.transform.SetParent(transform, false);
+            beam.transform.position = mid;
+            beam.transform.rotation = Quaternion.FromToRotation(Vector3.up, (wallPos - floorSpot).normalized);
+            beam.transform.localScale = new Vector3(1.1f, (wallPos - floorSpot).magnitude / 2f, 0.6f);
+            var bm = Art.Additive(new Color(1f, 0.95f, 0.85f, 0.07f)); bm.mainTexture = Fx.Soft;
+            var br = beam.GetComponent<Renderer>(); br.sharedMaterial = bm; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var spot = new GameObject("Window light").AddComponent<Light>();
+            spot.transform.SetParent(transform, false);
+            spot.type = LightType.Spot; spot.color = new Color(1f, 0.95f, 0.85f); spot.intensity = 2.2f; spot.range = r.height * 2f; spot.spotAngle = 38f;
+            spot.transform.position = wallPos; spot.transform.rotation = Quaternion.LookRotation(floorSpot - wallPos);
+            spot.shadows = Quality.preset >= 2 && !AutoTest.Running ? LightShadows.Soft : LightShadows.None;
         }
 
         /// <summary>Damp areas: the stone floor is glossier, so torches and probes show in it.</summary>
@@ -753,10 +842,12 @@ namespace AshenCrown
             {
                 var p = new Vector3(r.rect.xMin + 1.5f + (float)rng.NextDouble() * (r.rect.width - 3), 0, r.rect.yMin + 1.5f + (float)rng.NextDouble() * (r.rect.height - 3));
                 float len = 1.2f + (float)rng.NextDouble() * 2.2f;
-                // a hanging chain ending in a hook
-                Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.045f, len / 2, 0.045f), iron).position = p + Vector3.up * (r.height - len / 2);
-                var hook = Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(0.05f, 0.3f, 0.05f), iron);
-                hook.position = p + Vector3.up * (r.height - len - 0.1f); hook.rotation = Quaternion.Euler(0, 0, 35);
+                // a hanging chain ending in a hook, swinging from the ceiling
+                var pivot = new GameObject("Chain").transform; pivot.SetParent(root, false); pivot.position = p + Vector3.up * r.height;
+                Prim(PrimitiveType.Cylinder, pivot, Vector3.zero, new Vector3(0.045f, len / 2, 0.045f), iron).localPosition = Vector3.down * len / 2;
+                var hook = Prim(PrimitiveType.Cube, pivot, Vector3.zero, new Vector3(0.05f, 0.3f, 0.05f), iron);
+                hook.localPosition = Vector3.down * (len + 0.1f); hook.localRotation = Quaternion.Euler(0, 0, 35);
+                var sw = pivot.gameObject.AddComponent<Sway>(); sw.axisHint = (float)rng.NextDouble() < 0.5f ? Vector3.right : Vector3.forward; sw.breeze = 1.2f; sw.stiffness = 4f;
             }
         }
 
@@ -764,6 +855,7 @@ namespace AshenCrown
         {
             var t = new GameObject("Banner").transform; t.SetParent(root, false);
             t.position = p + Vector3.up * top; t.rotation = Quaternion.LookRotation(inward);
+            var sw = t.gameObject.AddComponent<Sway>(); sw.axisHint = Vector3.right; sw.breeze = 1.5f; sw.stiffness = 6f;
             var cloth = Art.Mat(rng.NextDouble() < 0.7 ? "C_Cloth_Red" : "C_Cloth_Dark");
             Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0, 0.05f), new Vector3(0.06f, 0.75f, 0.06f), Art.Mat("T_dark_wooden_planks")).localRotation = Quaternion.Euler(0, 0, 90);
             var cl = Prim(PrimitiveType.Cube, t, new Vector3(0, -1.5f, 0.06f), new Vector3(1.2f, 3f, 0.02f), cloth);
