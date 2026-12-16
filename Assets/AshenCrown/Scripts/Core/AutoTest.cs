@@ -73,6 +73,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
+            if (scenario.StartsWith("glow")) { yield return GlowHunt(g, int.Parse(scenario.Substring(4))); Finish(); yield break; }
             yield return Shot("menu");
             if (scenario == "all" || scenario == "gui") yield return GuiScreens(g);
 
@@ -499,6 +500,36 @@ namespace AshenCrown
         }
 
         /// <summary>Camp, settings and pause screens, plus relics and combos shown in the HUD.</summary>
+        /// <summary>Find which camp step leaves the courtyard's fire-lit objects blown out (bit mask of steps).</summary>
+        IEnumerator GlowHunt(Game g, int mask)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(1.5f);
+            string[] names = { "Danger", "Rogue", "Quartermaster", "Trainer", "Wardrobe", "Trophies", "Scribe" };
+            for (int b = 0; b < names.Length; b++)
+            {
+                if ((mask & (1 << b)) == 0) continue;
+                var st = g.camp.stations.First(s => s.name == names[b]);
+                g.me.hero.Teleport(st.pos); g.cam.Follow(g.me.hero);
+                yield return new WaitForSeconds(0.5f);
+                st.use();
+                yield return new WaitForSeconds(0.8f);
+                if (names[b] == "Wardrobe") { g.me.look.Put(3, 2); g.RefreshMenuHero(); yield return new WaitForSeconds(0.4f); }
+                yield return Shot("step_" + names[b]);
+                g.hud.CloseCampPanels();
+            }
+            if ((mask & 128) != 0) { g.hud.partyMenu = true; yield return new WaitForSeconds(0.4f); g.hud.partyMenu = false; }
+            if ((mask & 256) != 0) { g.cam.useShot = true; g.cam.shotOverride = g.camp.center + new Vector3(-10, 14, -16); g.cam.shotRot = Quaternion.LookRotation(g.camp.center - g.cam.shotOverride); yield return new WaitForSeconds(0.5f); g.cam.useShot = false; }
+            if ((mask & 512) != 0) yield return new WaitForSeconds(60f);   // just time in the camp
+            if ((mask & 2) != 0) g.SetClass(HeroClass.Knight);
+            g.godMode = true;
+            g.StartRun();
+            yield return new WaitForSeconds(2.5f);
+            yield return Shot("glow_start_room");
+            Log($"glow {mask}: ambient {RenderSettings.ambientIntensity:0.00}, pixel lights {QualitySettings.pixelLightCount}, lights {FindObjectsByType<Light>(FindObjectsSortMode.None).Length}, shadowed {FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.shadows != LightShadows.None)}");
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.shadows != LightShadows.None || l.intensity > 3f) Log($"  light {l.name} {l.type} int {l.intensity:0.0} range {l.range:0} shadows {l.shadows} at {l.transform.position}");
+        }
+
         /// <summary>The walkable camp: every station, its panel, changing class at a banner, looks.</summary>
         IEnumerator CampTour(Game g)
         {
@@ -644,7 +675,7 @@ namespace AshenCrown
             var lava = g.zones.Values.FirstOrDefault(z => z.kind == ZoneKind.Lava);
             if (lava != null)
             {
-                var at = lava.pos + new Vector3(lava.radius + 1.2f, 0, 0);
+                var at = lava.pos + new Vector3(lava.radius + 0.9f, 0, 0);
                 var e = g.sim.SpawnEnemy(EnemyType.Hollow, at, -1);
                 e.stateT = 0; e.state = 1;
                 yield return new WaitForSeconds(0.3f);

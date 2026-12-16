@@ -213,6 +213,10 @@ namespace AshenCrown
             Sky.Apply(castle.biome, view.transform, 0);
             roomState = new byte[castle.rooms.Count];
             camp = CampView.Build(view.transform, castle.rooms[0]);
+            // the camp is a dry, quiet evening: no rain, no storm
+            foreach (var wf in view.GetComponentsInChildren<WeatherFx>()) Destroy(wf.gameObject);
+            foreach (var sm in view.GetComponentsInChildren<SkyMotion>()) sm.storm = false;
+            Shader.SetGlobalFloat("_GlobalWet", 0.15f); Shader.SetGlobalFloat("_GlobalRain", 0f);
             hud.CloseCampPanels();
             SyncCampHeroes();
         }

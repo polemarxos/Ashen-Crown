@@ -290,7 +290,7 @@ namespace AshenCrown
             }
             if (Button(new Rect(x, y, bw, bh), save != null ? "New solo run" : "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
-            if (Button(new Rect(x, y, bw, bh), SteamService.Ready ? "Host Co-op (Steam invite)" : "Host Co-op (Steam not running)")) g.HostGame(true, false); y += bh + 12 * k;
+            if (Button(new Rect(x, y, bw, bh), SteamService.Ready ? "Host Co-op (Steam invite)" : "Steam co-op (Steam is off)")) g.HostGame(true, false); y += bh + 12 * k;
             GUI.enabled = true;
             if (Button(new Rect(x, y, bw, bh), "Host Co-op (LAN / IP)")) g.HostGame(false, true); y += bh + 12 * k;
             ipField = GUI.TextField(new Rect(x, y, bw * 0.58f, bh), ipField, new GUIStyle(GUI.skin.textField) { fontSize = Mathf.RoundToInt(24 * k), alignment = TextAnchor.MiddleCenter });

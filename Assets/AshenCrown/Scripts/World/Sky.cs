@@ -145,7 +145,7 @@ namespace AshenCrown
             if (Sky.sun) { sunE.y += dt * 0.05f; Sky.sun.transform.rotation = Quaternion.Euler(sunE); }
             float ambM = WeatherDirector.amb, expM = WeatherDirector.exp;
             if (flashT < 0) { RenderSettings.ambientIntensity = baseAmb * ambM; if (sky && sky.HasProperty("_Exposure")) sky.SetFloat("_Exposure", baseExp * expM); }
-            if (!storm && !WeatherDirector.stormy) return;
+            if (Game.I.InCamp || (!storm && !WeatherDirector.stormy)) return;
             if (Time.time > nextBolt && flashT < 0)
             {
                 flashT = 0;

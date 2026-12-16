@@ -44,6 +44,8 @@ namespace AshenCrown
             if (campPanel == CampPanelKind.Difficulty)
             {
                 Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.45f));
+                Box(new Rect(w / 2 - 240 * k, h * 0.38f - 70 * k, 480 * k, 260 * k), Panel);
+                GUI.Label(new Rect(0, h * 0.38f - 60 * k, w, 44 * k), "The danger stone", big);
                 float y = DifficultyRow(g, w / 2 - 210 * k, h * 0.38f);
                 if (Button(new Rect(w / 2 - 150 * k, y + 10 * k, 300 * k, 52 * k), "Done")) campPanel = CampPanelKind.None;
                 return;

@@ -164,7 +164,7 @@ namespace AshenCrown
             foreach (var z in g.zones.Values)
             {
                 if (z.kind != ZoneKind.Lava && z.kind != ZoneKind.Bog && z.kind != ZoneKind.Poison) continue;
-                if (Hero.Flat(z.pos - e.transform.position).magnitude > z.radius * 0.9f) continue;
+                if (Hero.Flat(z.pos - e.transform.position).magnitude > z.radius + e.def.radius * 0.5f) continue;
                 var at = e.transform.position;
                 if (z.kind == ZoneKind.Lava) { Combo("Into the lava", at); HitEnemy(e, e.maxHp * 2f, null, true, 0, false); }
                 else if (z.kind == ZoneKind.Bog) { Combo("Swallowed by the bog", at); HitEnemy(e, e.maxHp * 0.65f, null, false, 2f, false); }

@@ -76,11 +76,12 @@ namespace AshenCrown
                 e.rig.transform.localScale *= 1.22f;
                 e.rig.height *= 1.22f;
                 go.name = "Champion " + go.name;
-                var aura = Fx.Embers(e.rig.transform, Vector3.up * 1.1f, 0.7f, new Color(1f, 0.78f, 0.3f));
-                var em = aura.emission; em.rateOverTime = 18;
+                var aura = Fx.Embers(e.rig.transform, Vector3.up * 1.1f, 0.8f, new Color(1f, 0.78f, 0.3f));
+                var em = aura.emission; em.rateOverTime = 40;
                 var l = new GameObject("ChampionLight").AddComponent<Light>();
                 l.transform.SetParent(go.transform, false); l.transform.localPosition = Vector3.up * 2.2f;
-                l.type = LightType.Point; l.color = new Color(1f, 0.75f, 0.35f); l.range = 5; l.intensity = 1.6f;
+                l.type = LightType.Point; l.color = new Color(1f, 0.75f, 0.35f); l.range = 6; l.intensity = 2.4f; l.shadows = LightShadows.None;
+                if (e.rig.head) Fx.Embers(e.rig.head, Vector3.up * 0.15f, 0.2f, new Color(1f, 0.8f, 0.35f));   // a crown of sparks
             }
             if (type == EnemyType.Mimic && e.rig.model)
             {

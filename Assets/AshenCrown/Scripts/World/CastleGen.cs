@@ -98,8 +98,8 @@ namespace AshenCrown
             var encounters = new[] { RoomType.Ambush, RoomType.Arena, RoomType.Merchant, RoomType.Altar };
             var sides = new List<RoomType> { RoomType.Treasure, encounters[rng.Next(encounters.Length)] };
             if (floor >= 1) sides.Add(rng.NextDouble() < 0.5 ? RoomType.Combat : encounters[rng.Next(encounters.Length)]);
+            if (floor >= 1 && floor < FloorsPerAct - 1 && rng.NextDouble() < 0.8) sides.Insert(1, RoomType.Smithy);   // the travelling blacksmith
             if (rng.NextDouble() < 0.6) sides.Add(RoomType.Secret);
-            if (floor >= 1 && floor < FloorsPerAct - 1 && rng.NextDouble() < 0.65) sides.Add(RoomType.Smithy);   // the travelling blacksmith
             foreach (var st in sides)
             {
                 for (int tries = 0; tries < 60; tries++)

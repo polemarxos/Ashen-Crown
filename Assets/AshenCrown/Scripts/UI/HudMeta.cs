@@ -26,7 +26,7 @@ namespace AshenCrown
             for (int i = 0; i < toasts.Count; i++)
             {
                 var (text, t) = toasts[i];
-                if (Event.current.type == EventType.Repaint) t -= Time.unscaledDeltaTime;
+                if (Event.current.type == EventType.Repaint) t -= Mathf.Min(Time.unscaledDeltaTime, 0.1f);
                 toasts[i] = (text, t);
                 float a = Mathf.Clamp01(t * 1.5f), slide = Mathf.Clamp01((6.5f - t) * 4f);
                 var r = new Rect(w - (440 * k) * slide - 10 * k, y, 420 * k, 64 * k);
@@ -50,7 +50,7 @@ namespace AshenCrown
         void LorePanel()
         {
             if (loreShown < 0) return;
-            if (Event.current.type == EventType.Repaint) loreT -= Time.unscaledDeltaTime;
+            if (Event.current.type == EventType.Repaint) loreT -= Mathf.Min(Time.unscaledDeltaTime, 0.1f);
             if (loreT <= 0 || (loreT < 11.5f && (Input.GetKeyDown(KeyCode.Escape) || Controls.Interact))) { loreShown = -1; return; }
             var (title, text) = Lore.Pages[loreShown];
             float w = Screen.width, h = Screen.height;
@@ -108,6 +108,12 @@ namespace AshenCrown
         public void OpenCustomize(Game g)
         {
             customizeOpen = true;
+            if (g.InCamp && g.me?.hero)
+            {
+                // turn to face the middle of the clearing, so the camera in front of you has open space
+                var h = g.me.hero; var to = Hero.Flat(g.camp.center - h.Pos);
+                if (to.sqrMagnitude > 0.5f) { h.yaw = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg; h.transform.rotation = Quaternion.Euler(0, h.yaw, 0); }
+            }
             if (!g.InCamp) for (int i = 0; i < 4; i++) { var t = g.MenuHeroOf((HeroClass)i); if (t) t.gameObject.SetActive(i == (int)g.me.cls); }
         }
 

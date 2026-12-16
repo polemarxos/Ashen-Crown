@@ -128,10 +128,11 @@ namespace AshenCrown
             foreach (var x in new[] { -2.3f, 2.3f })
                 CastleView.Prim(PrimitiveType.Cube, transform, p + new Vector3(x, 2.2f, 0), new Vector3(0.9f, 4.4f, 0.9f), stone);
             CastleView.Prim(PrimitiveType.Cube, transform, p + new Vector3(0, 4.7f, 0), new Vector3(5.8f, 0.8f, 1.1f), stone);
-            var portal = CastleView.Prim(PrimitiveType.Cube, transform, p + new Vector3(0, 2.1f, 0), new Vector3(3.6f, 4.2f, 0.05f), Art.Glow(new Color(1f, 0.42f, 0.12f), 1.8f));
+            var portal = CastleView.Prim(PrimitiveType.Cube, transform, p + new Vector3(0, 2.1f, 0), new Vector3(3.6f, 4.2f, 0.05f), Art.Glow(new Color(0.55f, 0.16f, 0.05f), 0.55f));
+            Fx.Flame(portal, new Vector3(0, -0.45f, 0), 1.2f, new Color(1f, 0.45f, 0.15f));
             Destroy(portal.GetComponent<Collider>());
             Fx.Embers(portal, Vector3.zero, 1.6f, new Color(1f, 0.5f, 0.2f));
-            Light(p + new Vector3(0, 2.2f, -1.2f), new Color(1f, 0.45f, 0.15f), 10f, 2.2f);
+            Light(p + new Vector3(0, 2.2f, -1.2f), new Color(1f, 0.45f, 0.15f), 9f, 1.4f);
             var col = new GameObject("GateBlock").AddComponent<BoxCollider>();
             col.transform.SetParent(transform, false); col.transform.position = p + Vector3.up * 2f; col.size = new Vector3(6f, 4f, 1f);
         }

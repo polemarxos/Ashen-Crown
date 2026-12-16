@@ -798,7 +798,7 @@ namespace AshenCrown
         /// </summary>
         public void Play(string clip, float speed = 1f, float fadeTime = 0.08f, bool fullBody = false)
         {
-            int i = Start(clip, fadeTime, fullBody);
+            int i = StartAction(clip, fadeTime, fullBody);
             if (i < 0) return;
             ActSpeed(i, speed);
             timed = false; strikeHold = false;
@@ -818,7 +818,7 @@ namespace AshenCrown
             strikeHold = hold; released = false;
             var info = ClipInfo.Get(clip);
             if (info.contact <= 0f) { Play(clip, Mathf.Clamp(info.length * 0.42f / Mathf.Max(0.1f, contactIn), 0.4f, 2.4f), fadeTime, fullBody); return contactIn * 0.6f; }
-            int i = Start(clip, fadeTime, fullBody);
+            int i = StartAction(clip, fadeTime, fullBody);
             if (i < 0) return 0f;
             ActSpeed(i, 0);
             timed = true; tStart = Time.time; tW = Mathf.Max(0.06f, contactIn);
@@ -841,7 +841,7 @@ namespace AshenCrown
             return relDur;
         }
 
-        int Start(string clip, float fadeTime, bool fullBody)
+        int StartAction(string clip, float fadeTime, bool fullBody)
         {
             // replaying the clip that is still fading out: use its second copy so the old swing can blend away
             string key = clip;
