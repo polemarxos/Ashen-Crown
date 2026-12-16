@@ -2,9 +2,40 @@ using UnityEngine;
 
 namespace AshenCrown
 {
-    /// <summary>Keyboard and mouse (legacy input manager).</summary>
+    /// <summary>
+    /// Keyboard + mouse and an Xbox-style gamepad (legacy input manager, axes in ProjectSettings/InputManager.asset).
+    /// Pad: left stick move, right stick look, A dodge, RT/RB attack, X/Y/B abilities, LT ultimate, LB/RS lock on,
+    /// D-pad up use, D-pad down take gear, Start pause, Back photo mode.
+    /// </summary>
     public static class Controls
     {
+        public static bool UsingPad;          // last input came from a gamepad (prompts follow it)
+        static bool padOk = true;
+        static float lt, rt, dy, ltPrev, rtPrev, dyPrev;
+
+        static float Axis(string n)
+        {
+            if (!padOk) return 0f;
+            try { return Input.GetAxisRaw(n); }
+            catch { padOk = false; return 0f; }   // axes missing: keyboard and mouse only
+        }
+        static bool Btn(int b) => Input.GetKey(KeyCode.JoystickButton0 + b);
+        static bool BtnDown(int b) => Input.GetKeyDown(KeyCode.JoystickButton0 + b);
+
+        /// <summary>Called once per frame (Game.Update) for trigger and d-pad edges and the pad/mouse switch.</summary>
+        public static void Tick()
+        {
+            ltPrev = lt; rtPrev = rt; dyPrev = dy;
+            float tri = Axis("Pad Triggers");                         // Windows: one axis, LT +, RT -
+            lt = Mathf.Max(Axis("Pad LT"), tri > 0 ? tri : 0);
+            rt = Mathf.Max(Axis("Pad RT"), tri < 0 ? -tri : 0);
+            dy = Axis("Pad DY");
+            bool pad = Mathf.Abs(Axis("Pad LX")) + Mathf.Abs(Axis("Pad LY")) + Mathf.Abs(Axis("Pad RX")) + Mathf.Abs(Axis("Pad RY")) > 0.3f || lt > 0.3f || rt > 0.3f || Mathf.Abs(dy) > 0.5f;
+            for (int b = 0; b < 10 && !pad; b++) if (Btn(b)) pad = true;
+            if (pad) UsingPad = true;
+            else if (Input.anyKeyDown || Mathf.Abs(Input.GetAxisRaw("Mouse X")) + Mathf.Abs(Input.GetAxisRaw("Mouse Y")) > 0.5f) UsingPad = false;
+        }
+
         public static Vector3 Move(float camYaw)
         {
             float x = 0, z = 0;
@@ -12,26 +43,39 @@ namespace AshenCrown
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) z -= 1;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) x += 1;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) x -= 1;
+            x += Axis("Pad LX"); z += Axis("Pad LY");
             var v = Quaternion.Euler(0, camYaw, 0) * new Vector3(x, 0, z);
             return v.sqrMagnitude > 1 ? v.normalized : v;
         }
 
-        public static bool Dodge => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift);
-        public static bool Attack => Input.GetMouseButton(0);
-        public static bool Interact => Input.GetKeyDown(KeyCode.F);
-        public static bool Lock => Input.GetKeyDown(KeyCode.Tab) || Input.GetMouseButtonDown(2);
-        public static bool Pause => Input.GetKeyDown(KeyCode.Escape);
+        /// <summary>Right stick, degrees per second scaled to feel like the mouse.</summary>
+        public static Vector2 Look => new Vector2(Axis("Pad RX"), Axis("Pad RY")) * 170f * Time.deltaTime;
+
+        public static bool Dodge => Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift) || BtnDown(0);
+        public static bool Attack => Input.GetMouseButton(0) || rt > 0.4f || Btn(5);
+        public static bool Interact => Input.GetKeyDown(KeyCode.F) || (dy > 0.5f && dyPrev <= 0.5f);
+        public static bool TakeGear => Input.GetKeyDown(KeyCode.G) || (dy < -0.5f && dyPrev >= -0.5f);
+        public static bool Lock => Input.GetKeyDown(KeyCode.Tab) || Input.GetMouseButtonDown(2) || BtnDown(4) || BtnDown(9);
+        public static bool Pause => Input.GetKeyDown(KeyCode.Escape) || BtnDown(7);
+        public static bool Photo => Input.GetKeyDown(KeyCode.P) || BtnDown(6);
+        public static bool PadConfirm => BtnDown(0);
+        public static bool Shot => Input.GetKeyDown(KeyCode.F12) || Input.GetKeyDown(KeyCode.Return) || BtnDown(0);
+        public static float Rise => (Input.GetKey(KeyCode.E) || Btn(5) ? 1 : 0) - (Input.GetKey(KeyCode.Q) || Btn(4) ? 1 : 0);
 
         public static bool Ability(int slot) => slot switch
         {
-            1 => Input.GetKeyDown(KeyCode.Alpha1) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q),
-            2 => Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.E),
-            3 => Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.C),
-            4 => Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4),
+            1 => Input.GetKeyDown(KeyCode.Alpha1) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Q) || BtnDown(2),
+            2 => Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.E) || BtnDown(3),
+            3 => Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.C) || BtnDown(1),
+            4 => Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.Alpha4) || (lt > 0.5f && ltPrev <= 0.5f),
             _ => false,
         };
 
-        public static readonly string[] SlotKeys = { "LMB", "Q / RMB", "E", "C", "R" };
+        static readonly string[] keys = { "LMB", "Q / RMB", "E", "C", "R" };
+        static readonly string[] pad = { "RT", "X", "Y", "B", "LT" };
+        public static string[] SlotKeys => UsingPad ? pad : keys;
+        public static string UseKey => UsingPad ? "D-pad \u2191" : "F";
+        public static string GearKey => UsingPad ? "D-pad \u2193" : "G";
     }
 
     public static class Settings
@@ -54,6 +98,7 @@ namespace AshenCrown
             PostFx.enabledByUser = PlayerPrefs.GetInt("bloom", 1) == 1;
             PostFx.aoByUser = PlayerPrefs.GetInt("ao", 1) == 1;
             lastIp = PlayerPrefs.GetString("ip", "127.0.0.1");
+            Quality.Load();
             Sfx.volume = volume;
             AudioListener.volume = 1f;
         }
@@ -68,6 +113,7 @@ namespace AshenCrown
             PlayerPrefs.SetInt("bloom", PostFx.enabledByUser ? 1 : 0);
             PlayerPrefs.SetInt("ao", PostFx.aoByUser ? 1 : 0);
             PlayerPrefs.SetString("ip", lastIp);
+            Quality.Save();
             PlayerPrefs.Save();
             Sfx.volume = volume;
         }

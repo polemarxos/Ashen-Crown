@@ -112,6 +112,7 @@ namespace AshenCrown
             rollT -= dt; iframeT -= dt; castLock -= dt; guardT -= dt; tauntT -= dt; vanishT -= dt; dashT -= dt;
             Statuses(dt);
             if (spinT > 0) SpinTick(dt);
+            if (g.hud.photo) { cc.Move(Vector3.down * 4f * dt); return; }   // photo mode: the hero waits
 
             if (stamina < maxStamina) { staminaWait -= dt; if (staminaWait <= 0) stamina = Mathf.Min(maxStamina, stamina + 26 * dt); }
 

@@ -341,8 +341,27 @@ namespace AshenCrown
         }
 
         // ---------------- floating damage numbers ----------------
-        public struct Number { public Vector3 pos; public string text; public Color col; public float t; public float size; }
+        public struct Number { public Vector3 pos; public string text; public Color col; public float t; public float size; public int key, value; public Transform follow; }
         public static readonly List<Number> numbers = new List<Number>();
+
+        /// <summary>
+        /// Damage that adds up: hits on the same target within half a second merge into one growing number,
+        /// so fast attacks and damage over time stay readable.
+        /// </summary>
+        public static void NumStack(Transform target, float height, int amount, Color col, float size, int key)
+        {
+            for (int i = numbers.Count - 1; i >= 0; i--)
+            {
+                var n = numbers[i];
+                if (n.key != key || n.t > 0.5f) continue;
+                n.value += amount; n.text = n.value.ToString(); n.t = Mathf.Min(n.t, 0.15f);
+                n.size = Mathf.Min(1.6f, Mathf.Max(n.size, size) + 0.04f); n.col = col;
+                numbers[i] = n;
+                return;
+            }
+            numbers.Add(new Number { pos = target.position + Vector3.up * height + new Vector3(Random.Range(-0.25f, 0.25f), 0, Random.Range(-0.25f, 0.25f)), text = amount.ToString(), col = col, size = size, key = key, value = amount, follow = target });
+            if (numbers.Count > 80) numbers.RemoveAt(0);
+        }
         public static void Num(Vector3 pos, string text, Color col, float size = 1f)
         {
             numbers.Add(new Number { pos = pos + new Vector3(Random.Range(-0.3f, 0.3f), 0, Random.Range(-0.3f, 0.3f)), text = text, col = col, t = 0, size = size });

@@ -432,6 +432,7 @@ namespace AshenCrown
         void Update()
         {
             SteamService.Tick();
+            Controls.Tick();
             Poll();
             RunLater();
             if (noticeT > 0) noticeT -= Time.deltaTime;

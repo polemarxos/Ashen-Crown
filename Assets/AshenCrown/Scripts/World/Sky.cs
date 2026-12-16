@@ -59,7 +59,7 @@ namespace AshenCrown
                 probe.RenderProbe();
                 RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
                 RenderSettings.reflectionIntensity = 0.8f;
-                QualitySettings.shadowDistance = 55f;
+                QualitySettings.shadowDistance = 55f * Quality.ShadowMul;
             }
             else
             {
@@ -75,7 +75,7 @@ namespace AshenCrown
                 // indoors: the warm generated reflection cube from Game.Awake
                 if (RenderSettings.customReflection) RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
                 RenderSettings.reflectionIntensity = 1f;
-                QualitySettings.shadowDistance = 40f;
+                QualitySettings.shadowDistance = 40f * Quality.ShadowMul;
             }
 
             if (b.weather != Weather.None)

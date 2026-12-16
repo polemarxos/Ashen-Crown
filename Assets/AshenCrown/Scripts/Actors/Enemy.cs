@@ -16,7 +16,8 @@ namespace AshenCrown
         public int room;
         public byte state;
         public CharacterRig rig;
-        public float hpShowT;
+        public float hpShowT, burnShowT;
+        public float hpLag = 1f;   // the white "chip" behind the health bar
 
         // host
         public float stateT, attackCd, stunT, slowT, burnT, burnDps, hookT;
@@ -88,12 +89,17 @@ namespace AshenCrown
         }
 
         public bool Alive => state != 5 && hp > 0;
+        public bool Burning => Game.I.IsHost ? burnT > 0 : burnShowT > 0;
+        public bool Slowed => Game.I.IsHost && slowT > 0;
+        public bool Stunned => state == 4;
         float hpFrac() => maxHp > 0 ? hp / maxHp : 1f;
 
         void Update()
         {
             float dt = Time.deltaTime;
-            hpShowT -= dt;
+            hpShowT -= dt; burnShowT -= dt;
+            float frac = maxHp > 0 ? hp / maxHp : 0;
+            hpLag = hpLag > frac ? Mathf.MoveTowards(hpLag, frac, dt * (hpLag - frac > 0.25f ? 0.9f : 0.45f)) : frac;
             if (riseT < 1f)
             {
                 riseT += dt / 0.9f;
@@ -291,7 +297,8 @@ namespace AshenCrown
         {
             bool crit = (flags & 1) != 0;
             var col = (flags & 2) != 0 ? new Color(1f, 0.6f, 0.2f) : crit ? new Color(1f, 0.9f, 0.3f) : Color.white;
-            Fx.Num(transform.position + Vector3.up * (rig.height + 0.3f), amount.ToString(), col, crit ? 1.3f : 1f);
+            Fx.NumStack(transform, rig.height + 0.3f, amount, col, crit ? 1.3f : 1f, id + ((flags & 2) != 0 ? 100000 : 0));
+            if ((flags & 2) != 0) burnShowT = 3f;
             rig.Flash();
             hpShowT = 4f;
             Sfx.Play((flags & 2) != 0 ? "fire" : "hit", transform.position, 0.55f);

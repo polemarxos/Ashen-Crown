@@ -284,6 +284,7 @@ namespace AshenCrown
                         else if (d > 24f) continue;
                         else chance = d < 10f ? 0.42f : 0.1f;
                         if (b.id == Area.Frostpeak) chance *= 0.4f;
+                        chance *= Quality.GrassMul;
                         if (walled && d > 0) chance *= 0.3f;
                         if (R() > chance) continue;
                         if (inst.Count > 6000) break;

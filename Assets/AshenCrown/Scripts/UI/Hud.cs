@@ -19,6 +19,50 @@ namespace AshenCrown
 
         void Start() { ipField = Settings.lastIp; }
 
+        // ------------------------------------------------------------ photo mode
+
+        public bool photo;
+        string shotMsg; float shotMsgT;
+
+        public void SetPhoto(bool on)
+        {
+            var g = Game.I;
+            photo = on;
+            g.cam.SetPhoto(on);
+            // solo games freeze while you take pictures; co-op keeps running for everyone else
+            Time.timeScale = on && g.net == null ? 0f : 1f;
+        }
+
+        void PhotoHud()
+        {
+            if (Controls.Shot && Event.current.type == EventType.Repaint) TakeShot();
+            float w = Screen.width, h = Screen.height;
+            if (shotMsgT > 0) { shotMsgT -= Time.unscaledDeltaTime; GUI.Label(new Rect(0, h - 80 * k, w, 30 * k), shotMsg, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter }); }
+            if (hideHint) return;
+            GUI.Label(new Rect(20 * k, 16 * k, w, 30 * k), Controls.UsingPad
+                ? "Photo mode  ·  L stick move · R stick look · LB/RB down/up · A take picture · Y hide this · Back exit"
+                : "Photo mode  ·  WASD move · mouse look · Q/E down/up · Shift fast · F12/Enter take picture · H hide this · P exit", new GUIStyle(small) { normal = { textColor = new Color(1, 1, 1, 0.8f) } });
+        }
+        bool hideHint;
+
+        void TakeShot()
+        {
+            var dir = System.IO.Path.Combine(Application.persistentDataPath, "Screenshots");
+            System.IO.Directory.CreateDirectory(dir);
+            var file = System.IO.Path.Combine(dir, "AshenCrown_" + System.DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss") + ".png");
+            bool had = hideHint; hideHint = true;
+            StartCoroutine(Capture(file, had));
+        }
+
+        System.Collections.IEnumerator Capture(string file, bool had)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(file);
+            hideHint = had;
+            shotMsg = "Saved " + file; shotMsgT = 4f;
+            Sfx.Ui("chime");
+        }
+
         void Styles()
         {
             k = Screen.height / 1080f;
@@ -45,19 +89,48 @@ namespace AshenCrown
             if (text != null) GUI.Label(r, text, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } });
         }
 
+        // gamepad cursor for menus: the left stick moves it, A clicks the button under it
+        Vector2 padCursor = new Vector2(-1, -1);
+        bool padClick;
+        bool PadMenus => Controls.UsingPad && (Game.I.state != GameState.Play || MenuOpen || campOpen || skillsOpen || settingsOpen);
+
         bool Button(Rect r, string text)
         {
-            bool b = GUI.Button(r, text, button);
+            bool hot = PadMenus && r.Contains(padCursor);
+            var st = hot ? new GUIStyle(button) { normal = button.hover } : button;
+            bool b = GUI.Button(r, text, st);
+            if (hot && padClick && Event.current.type == EventType.Repaint) { padClick = false; b = true; }
             if (b) Sfx.Ui("click");
             return b;
+        }
+
+        /// <summary>A pressed-looking button for option rows (graphics preset, frame cap).</summary>
+        bool Toggle(Rect r, bool on, string text)
+        {
+            if (on) Box(r, new Color(0.45f, 0.33f, 0.15f, 0.9f));
+            return Button(r, text) && !on;
         }
 
         void Update()
         {
             var g = Game.I;
-            if (Controls.Pause && g.state == GameState.Play) MenuOpen = !MenuOpen;
+            if (Controls.Pause && g.state == GameState.Play && !photo) MenuOpen = !MenuOpen;
+            // pad cursor
+            if (PadMenus)
+            {
+                if (padCursor.x < 0) padCursor = new Vector2(Screen.width / 2f, Screen.height / 2f);
+                var mv = Controls.Move(0f);
+                padCursor += new Vector2(mv.x, -mv.z) * 900f * k * Time.unscaledDeltaTime;
+                padCursor.x = Mathf.Clamp(padCursor.x, 0, Screen.width); padCursor.y = Mathf.Clamp(padCursor.y, 0, Screen.height);
+                if (Controls.PadConfirm) padClick = true;
+            }
+            // photo mode (P / Back): free camera, no HUD
+            if (Controls.Photo && (g.state == GameState.Play || photo) && !MenuOpen) SetPhoto(!photo);
+            if (photo && (Input.GetKeyDown(KeyCode.H) || Input.GetKeyDown(KeyCode.JoystickButton3))) hideHint = !hideHint;
+            if (photo && g.state != GameState.Play) SetPhoto(false);
+            if (photo && Input.GetKeyDown(KeyCode.Escape)) SetPhoto(false);
             if (g.offerT > 0) g.offerT -= Time.deltaTime;
-            if (g.state == GameState.Play && !MenuOpen && Input.GetKeyDown(KeyCode.G)) g.TakeOffer();
+            if (g.state == GameState.Play && !MenuOpen && Controls.TakeGear) g.TakeOffer();
             if (g.state != GameState.Play) MenuOpen = false;
         }
 
@@ -66,6 +139,7 @@ namespace AshenCrown
             Styles();
             var g = Game.I;
             GUI.depth = 0;
+            if (photo) { PhotoHud(); return; }
             switch (g.state)
             {
                 case GameState.Menu: MainMenu(g); break;
@@ -88,6 +162,13 @@ namespace AshenCrown
                 GUI.Label(new Rect(0, ny, Screen.width, nh), g.notice, big);
                 GUI.color = c;
             }
+            if (PadMenus)
+            {
+                var pc = padCursor;
+                Box(new Rect(pc.x - 9 * k, pc.y - 2 * k, 18 * k, 4 * k), Gold);
+                Box(new Rect(pc.x - 2 * k, pc.y - 9 * k, 4 * k, 18 * k), Gold);
+                if (Event.current.type == EventType.Repaint) padClick = false;
+            }
         }
 
         // ------------------------------------------------------------ menus
@@ -99,7 +180,7 @@ namespace AshenCrown
             GUI.Label(new Rect(0, h * 0.12f, w, 120 * k), "ASHEN CROWN", title);
             GUI.Label(new Rect(0, h * 0.12f + 110 * k, w, 40 * k), "A co-op descent into the cursed castle", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter });
             float bw = 420 * k, bh = 58 * k, x = (w - bw) / 2, y = h * 0.42f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 450 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 70 * k, Mathf.Min(y, h - 700 * k), bw + 140 * k, 680 * k)); return; }
             if (campOpen) { CampPanel(g); return; }
             if (Button(new Rect(x, y, bw, bh), "Play Solo")) g.HostGame(false, false); y += bh + 12 * k;
             GUI.enabled = SteamService.Ready;
@@ -138,9 +219,27 @@ namespace AshenCrown
             bool fs = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (fs != Screen.fullScreen) Screen.fullScreen = fs;
             y += 40 * k;
-            PostFx.aoByUser = GUI.Toggle(new Rect(x, y, w, 30 * k), PostFx.aoByUser, " Ambient occlusion", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            PostFx.aoByUser = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), PostFx.aoByUser, " Ambient occlusion", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            bool vs = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), Quality.vsync, " VSync", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            if (vs != Quality.vsync) { Quality.vsync = vs; Quality.Apply(); }
+            y += 44 * k;
+            // graphics preset
+            GUI.Label(new Rect(x, y + 6 * k, 140 * k, 30 * k), "Graphics", label);
+            float qw = (w - 150 * k) / 4;
+            for (int i = 0; i < 4; i++)
+                if (Toggle(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), Quality.preset == i, Quality.Names[i])) { Quality.preset = i; Quality.Apply(); }
             y += 50 * k;
-            if (Button(new Rect(x, y, w, 50 * k), "Back")) { Settings.Save(); settingsOpen = false; }
+            GUI.Label(new Rect(x, y + 6 * k, 140 * k, 30 * k), "Frame cap", label);
+            for (int i = 0; i < 4; i++)
+                if (Toggle(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), Quality.fpsCap == i, Quality.FpsCaps[i] == 0 ? "None" : Quality.FpsCaps[i].ToString())) { Quality.fpsCap = i; Quality.Apply(); }
+            y += 50 * k;
+            GUI.Label(new Rect(x, y, 210 * k, 30 * k), $"Resolution {Mathf.RoundToInt(Quality.scale * 100)}%", label);
+            float sc = Mathf.Round(GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Quality.scale, 0.5f, 1f) * 20f) / 20f;
+            if (!Mathf.Approximately(sc, Quality.scale)) Quality.scale = sc;
+            y += 34 * k;
+            GUI.Label(new Rect(x, y, w, 26 * k), "Changes to grass take effect on the next floor.", small);
+            y += 36 * k;
+            if (Button(new Rect(x, y, w, 50 * k), "Back")) { Quality.ApplyScale(); Settings.Save(); settingsOpen = false; }
         }
 
         void Lobby(Game g)
@@ -316,7 +415,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.6f));
             float bw = 420 * k, bh = 56 * k, x = (w - bw) / 2, y = h * 0.35f;
-            if (settingsOpen) { SettingsPanel(new Rect(x - 40 * k, y, bw + 80 * k, 450 * k)); return; }
+            if (settingsOpen) { SettingsPanel(new Rect(x - 70 * k, Mathf.Min(y, h - 700 * k), bw + 140 * k, 680 * k)); return; }
             GUI.Label(new Rect(0, y - 90 * k, w, 60 * k), "Paused", big);
             if (g.me != null)
             {
@@ -350,8 +449,10 @@ namespace AshenCrown
             if (g.IsHost) y += bh + 12 * k;
             if (Button(new Rect(x, y, bw, bh), "Leave to menu")) { MenuOpen = false; g.Leave(); }
             y += bh + 30 * k;
-            GUI.Label(new Rect(x - 100 * k, y, bw + 200 * k, 200 * k),
-                "WASD move · Mouse look · Space/Shift dodge · LMB attack · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on", new GUIStyle(small) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(x - 160 * k, y, bw + 320 * k, 200 * k),
+                "<b>Keyboard</b>  WASD move · Mouse look · Space/Shift dodge · LMB attack · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on · P photo mode\n\n" +
+                "<b>Gamepad</b>  L stick move · R stick look · A dodge · RT attack · X, Y, B abilities · LT ultimate · D-pad \u2191 use · D-pad \u2193 take gear · LB lock on · Back photo mode",
+                new GUIStyle(small) { alignment = TextAnchor.UpperCenter, wordWrap = true });
         }
 
         void End(Game g)
@@ -384,14 +485,36 @@ namespace AshenCrown
             var cam = g.cam.cam;
 
             // enemy bars
+            bool fight = false;
+            foreach (var st in g.roomState) if (st == 1) fight = true;
             foreach (var e in g.enemies.Values)
             {
-                if (!e || !e.Alive || e.def.boss) continue;
-                if (e.hpShowT <= 0 && e != g.cam.Locked) continue;
+                if (!e || !e.Alive || e.def.boss || e.state == 0) continue;
+                bool heavy = e.def.scale >= 1.4f;
+                float dist = hero ? (e.transform.position - hero.Pos).magnitude : 99f;
+                // bars on everything you're fighting nearby, on what you hit, and on the locked target
+                if (e.hpShowT <= 0 && e != g.cam.Locked && !(fight && dist < 16f)) continue;
                 var sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * (e.rig.height + 0.35f));
                 if (sp.z < 0 || sp.z > 30) continue;
-                float bw = 70 * k;
-                Bar(new Rect(sp.x - bw / 2, h - sp.y, bw, 9 * k), e.hp / e.maxHp, new Color(0.75f, 0.12f, 0.1f));
+                float bw = (heavy ? 110 : 72) * k, bh = (heavy ? 11 : 8) * k;
+                var br = new Rect(sp.x - bw / 2, h - sp.y, bw, bh);
+                Box(br, new Color(0, 0, 0, 0.7f));
+                Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(e.hpLag), br.height - 4), new Color(1f, 0.92f, 0.75f, 0.85f));
+                Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(e.hp / e.maxHp), br.height - 4), new Color(0.75f, 0.12f, 0.1f));
+                if (heavy || e == g.cam.Locked)
+                    GUI.Label(new Rect(sp.x - 120 * k, h - sp.y - 22 * k, 240 * k, 22 * k), e.def.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
+                // status tags under the bar
+                float tx = br.x;
+                void Tag(string t, Color c)
+                {
+                    var r = new Rect(tx, br.yMax + 2 * k, 54 * k, 16 * k);
+                    Box(r, new Color(c.r * 0.35f, c.g * 0.35f, c.b * 0.35f, 0.85f));
+                    GUI.Label(r, t, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(12 * k), normal = { textColor = c } });
+                    tx += 57 * k;
+                }
+                if (e.Burning) Tag("BURN", new Color(1f, 0.55f, 0.2f));
+                if (e.Stunned) Tag("STUN", new Color(1f, 0.9f, 0.4f));
+                if (e.Slowed) Tag("SLOW", new Color(0.6f, 0.85f, 1f));
             }
             // lock marker
             if (g.cam.Locked)
@@ -415,7 +538,7 @@ namespace AshenCrown
                 n.t += Time.deltaTime;
                 Fx.numbers[i] = n;
                 if (n.t > 1.1f) { Fx.numbers.RemoveAt(i); continue; }
-                var sp = cam.WorldToScreenPoint(n.pos + Vector3.up * n.t * 0.9f);
+                var sp = cam.WorldToScreenPoint((n.follow ? n.follow.position + Vector3.up * (n.pos.y - n.follow.position.y) : n.pos) + Vector3.up * n.t * 0.9f);
                 if (sp.z < 0) continue;
                 var st = new GUIStyle(num) { fontSize = Mathf.RoundToInt(26 * k * n.size), normal = { textColor = new Color(n.col.r, n.col.g, n.col.b, 1 - Mathf.Clamp01((n.t - 0.6f) / 0.5f)) } };
                 var sh = new GUIStyle(st) { normal = { textColor = new Color(0, 0, 0, st.normal.textColor.a * 0.8f) } };
@@ -444,6 +567,7 @@ namespace AshenCrown
             GUI.Label(new Rect(w - 520 * k, 50 * k, 500 * k, 60 * k), obj, new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             if (g.dmgMul > 1 || g.cdMul < 1 || g.hpBonus > 0 || g.staminaBonus > 0)
                 GUI.Label(new Rect(w - 520 * k, 80 * k, 500 * k, 30 * k), $"Blessings: dmg ×{g.dmgMul:0.00} · cd ×{g.cdMul:0.00} · +{g.hpBonus} hp · +{g.staminaBonus} stamina", new GUIStyle(small) { alignment = TextAnchor.UpperRight });
+            Minimap(g, hero, w, h);
 
             // boss bar
             var boss = g.FindBoss();
@@ -496,7 +620,7 @@ namespace AshenCrown
 
             // interact prompt
             if (g.FindInteract(hero.Pos, out var what) != null)
-                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), "<b>F</b>  " + what, new GUIStyle(center) { wordWrap = true });
+                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  " + what, new GUIStyle(center) { wordWrap = true });
             if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
             if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid)
             {
@@ -509,8 +633,105 @@ namespace AshenCrown
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 6 * k, pr.width - 30 * k, 30 * k), $"Found: <b><color=#{hex}>{off.Name(g.me.cls)}</color></b>", label);
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 36 * k, pr.width - 30 * k, 26 * k), off.Describe(), small);
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 62 * k, pr.width - 30 * k, 26 * k),
-                    $"<b><color=#eec777>[G] Equip</color></b>   ·   now: {(cur.valid ? cur.Name(g.me.cls) : "starting gear")}   ·   {Mathf.CeilToInt(g.offerT)} s", small);
+                    $"<b><color=#eec777>[{Controls.GearKey}] Equip</color></b>   ·   now: {(cur.valid ? cur.Name(g.me.cls) : "starting gear")}   ·   {Mathf.CeilToInt(g.offerT)} s", small);
             }
+        }
+
+        // ------------------------------------------------------------ minimap
+
+        Castle mapFor;
+        bool[] visited;
+        public bool bigMap;
+
+        void Minimap(Game g, Hero hero, float w, float h)
+        {
+            var c = g.castle;
+            if (!hero || c == null) return;
+            if (mapFor != c) { mapFor = c; visited = new bool[c.rooms.Count]; }
+            int here = c.RoomAt(hero.Pos);
+            if (here >= 0) visited[here] = true;
+            if (Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.JoystickButton8)) bigMap = !bigMap;
+
+            // which rooms to draw: visited ones, and the ones a door away (as outlines)
+            var known = new bool[c.rooms.Count];
+            foreach (var cor in c.corridors)
+            {
+                if (cor.secret && g.roomState[c.rooms[cor.a].type == RoomType.Secret ? cor.a : cor.b] == 0) continue;
+                if (visited[cor.a]) known[cor.b] = true;
+                if (visited[cor.b]) known[cor.a] = true;
+            }
+            float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
+            foreach (var r in c.rooms) { minX = Mathf.Min(minX, r.rect.xMin); minZ = Mathf.Min(minZ, r.rect.yMin); maxX = Mathf.Max(maxX, r.rect.xMax); maxZ = Mathf.Max(maxZ, r.rect.yMax); }
+            float size = (bigMap ? 640 : 230) * k;
+            var area = bigMap ? new Rect((w - size) / 2, (h - size) / 2, size, size) : new Rect(w - size - 20 * k, 112 * k, size, size);
+            Box(new Rect(area.x - 8 * k, area.y - 8 * k, area.width + 16 * k, area.height + 16 * k), new Color(0, 0, 0, bigMap ? 0.75f : 0.45f));
+            float sc = Mathf.Min(area.width / (maxX - minX), area.height / (maxZ - minZ));
+            float ox = area.x + (area.width - (maxX - minX) * sc) / 2, oy = area.y + (area.height - (maxZ - minZ) * sc) / 2;
+            Rect R(Rect wr) => new Rect(ox + (wr.xMin - minX) * sc, oy + (maxZ - wr.yMax) * sc, wr.width * sc, wr.height * sc);
+            Vector2 P(Vector3 wp) => new Vector2(ox + (wp.x - minX) * sc, oy + (maxZ - wp.z) * sc);
+
+            foreach (var cor in c.corridors)
+                if (visited[cor.a] || visited[cor.b])
+                {
+                    if (cor.secret && g.roomState[c.rooms[cor.a].type == RoomType.Secret ? cor.a : cor.b] == 0) continue;
+                    Box(R(cor.rect), new Color(0.55f, 0.5f, 0.42f, 0.7f));
+                }
+            for (int i = 0; i < c.rooms.Count; i++)
+            {
+                if (!visited[i] && !known[i]) continue;
+                var r = c.rooms[i];
+                var rr = R(r.rect);
+                byte st = g.roomState[i];
+                Color col = r.type switch
+                {
+                    RoomType.Boss => new Color(0.6f, 0.12f, 0.08f),
+                    RoomType.Merchant => new Color(0.65f, 0.52f, 0.2f),
+                    RoomType.Shrine => new Color(0.25f, 0.42f, 0.6f),
+                    RoomType.Treasure or RoomType.Secret => new Color(0.6f, 0.5f, 0.15f),
+                    RoomType.Altar => new Color(0.5f, 0.08f, 0.12f),
+                    RoomType.Start => new Color(0.4f, 0.38f, 0.34f),
+                    _ => new Color(0.38f, 0.3f, 0.26f),
+                };
+                if (st >= 2 && r.Gated) col *= 0.7f;
+                if (visited[i]) Box(rr, new Color(col.r, col.g, col.b, 0.85f));
+                else
+                {
+                    // known but not entered: an outline
+                    var oc = new Color(col.r, col.g, col.b, 0.8f);
+                    Box(new Rect(rr.x, rr.y, rr.width, 2), oc); Box(new Rect(rr.x, rr.yMax - 2, rr.width, 2), oc);
+                    Box(new Rect(rr.x, rr.y, 2, rr.height), oc); Box(new Rect(rr.xMax - 2, rr.y, 2, rr.height), oc);
+                }
+                if (st == 1) Box(new Rect(rr.x, rr.y, rr.width, rr.height), new Color(1f, 0.2f, 0.1f, 0.18f + 0.12f * Mathf.Sin(Time.time * 6)));
+                string icon = r.type switch
+                {
+                    RoomType.Boss => "B", RoomType.Merchant => "$", RoomType.Shrine => "+", RoomType.Treasure => st == 3 ? "" : "*",
+                    RoomType.Secret => st == 3 ? "" : "*", RoomType.Altar => st == 3 ? "" : "A", RoomType.Arena => st >= 2 ? "" : "!", RoomType.Ambush => "",
+                    _ => "",
+                };
+                if (icon != "") GUI.Label(rr, $"<b>{icon}</b>", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt((bigMap ? 26 : 16) * k), normal = { textColor = Color.white } });
+            }
+            // portals after the area boss
+            foreach (var pt in g.view.points)
+                if (c.rooms[pt.room].type == RoomType.Boss && pt.t && pt.opt < g.nextAreas.Length && visited[pt.room])
+                {
+                    var pp = P(pt.t.position);
+                    Box(new Rect(pp.x - 4 * k, pp.y - 4 * k, 8 * k, 8 * k), CastleView.PortalColor(g.nextAreas[pt.opt]));
+                }
+            // allies and you
+            foreach (var p in g.players)
+            {
+                if (!p.hero) continue;
+                var pp = P(p.hero.Pos);
+                if (p.local)
+                {
+                    var m = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(g.cam.Yaw, pp);
+                    GUI.Label(new Rect(pp.x - 12 * k, pp.y - 13 * k, 24 * k, 24 * k), "\u25B2", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(18 * k), normal = { textColor = Gold } });
+                    GUI.matrix = m;
+                }
+                else Box(new Rect(pp.x - 4 * k, pp.y - 4 * k, 8 * k, 8 * k), p.hero.def.color);
+            }
+            GUI.Label(new Rect(area.x, area.yMax + 6 * k, area.width, 20 * k), Controls.UsingPad ? "L-stick click: bigger map" : "M: bigger map", new GUIStyle(small) { alignment = TextAnchor.MiddleRight, fontSize = Mathf.RoundToInt(13 * k) });
         }
 
         string Objective(Game g, Hero hero)

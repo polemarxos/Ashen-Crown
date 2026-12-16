@@ -25,6 +25,33 @@ namespace AshenCrown
             gameObject.tag = "MainCamera";
         }
 
+        // ------------------------------------------------------------ photo mode: a free camera near the hero
+        bool photo; float pYaw, pPitch;
+        public void SetPhoto(bool on)
+        {
+            photo = on;
+            if (on) { pYaw = transform.eulerAngles.y; pPitch = transform.eulerAngles.x; if (pPitch > 180) pPitch -= 360; }
+        }
+
+        void PhotoFly()
+        {
+            float dt = Time.unscaledDeltaTime;
+            Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
+            float s = 2.2f * Settings.sensitivity;
+            pYaw += Input.GetAxisRaw("Mouse X") * s; pPitch -= Input.GetAxisRaw("Mouse Y") * s;
+            var look = Controls.Look * Settings.sensitivity; pYaw += look.x; pPitch -= look.y;
+            pPitch = Mathf.Clamp(pPitch, -85f, 85f);
+            var rot = Quaternion.Euler(pPitch, pYaw, 0);
+            var mv = Controls.Move(0f);   // x/z in local terms
+            var v = rot * new Vector3(mv.x, 0, mv.z) + Vector3.up * Controls.Rise;
+            float speed = Input.GetKey(KeyCode.LeftShift) ? 14f : 5f;
+            var pos = transform.position + v * speed * dt;
+            // stay within 30 m of the hero and above the floor
+            if (follow) { var off = pos - follow.transform.position; if (off.magnitude > 30f) pos = follow.transform.position + off.normalized * 30f; }
+            pos.y = Mathf.Max(pos.y, 0.3f);
+            transform.SetPositionAndRotation(pos, rot);
+        }
+
         public void Follow(Hero h)
         {
             follow = h; orbit = false; Locked = null;
@@ -46,6 +73,7 @@ namespace AshenCrown
             Cursor.visible = !playing;
 
             if (useShot) { transform.SetPositionAndRotation(shotOverride, shotRot); return; }
+            if (photo) { PhotoFly(); return; }
 
             if (orbit || follow == null)
             {
@@ -61,6 +89,8 @@ namespace AshenCrown
                 float s = 2.2f * Settings.sensitivity;
                 yaw += Input.GetAxisRaw("Mouse X") * s;
                 pitch -= Input.GetAxisRaw("Mouse Y") * s;
+                var look = Controls.Look * Settings.sensitivity;
+                yaw += look.x; pitch -= look.y;
                 if (Controls.Lock) ToggleLock();
             }
             if (Locked && (!Locked.Alive || Hero.Flat(Locked.transform.position - follow.Pos).magnitude > 28f)) Locked = null;
@@ -123,7 +153,7 @@ namespace AshenCrown
                 float far = 80f;
                 if (Physics.Raycast(ray, out var hit, far, Layers.WorldMask)) far = hit.distance;
                 // nearest enemy close to the ray counts as the target
-                Enemy best = null; float bd = 1.4f;
+                Enemy best = null; float bd = Controls.UsingPad ? 2.4f : 1.4f;   // a little aim assist on the pad
                 foreach (var e in Game.I.enemies.Values)
                 {
                     if (!e || !e.Alive) continue;

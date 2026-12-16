@@ -44,7 +44,7 @@ namespace AshenCrown
             // sun shafts when the sun is in front of the camera
             float sunOn = 0f;
             var sun = Sky.sun;
-            if (enabledByUser && sun && sun.isActiveAndEnabled)
+            if (enabledByUser && Quality.Shafts && sun && sun.isActiveAndEnabled)
             {
                 var sp = cam.WorldToViewportPoint(cam.transform.position - sun.transform.forward * 500f);
                 if (sp.z > 0)
