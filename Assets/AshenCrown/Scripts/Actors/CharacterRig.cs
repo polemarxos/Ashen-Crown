@@ -13,7 +13,7 @@ namespace AshenCrown
     {
         public Animator animator;
         public Transform model, handR, handL, lowerArmL, head;
-        Transform indexR, pinkyR, middleR, indexL, pinkyL, middleL;
+        Transform indexR, pinkyR, middleR, indexL, pinkyL, middleL, lowerArmR;
         PlayableGraph graph;
         AnimationLayerMixerPlayable layers;
         // two mixers: looping base (locomotion/idle) and one-shot actions on a layer above it
@@ -67,15 +67,62 @@ namespace AshenCrown
             return null;
         }
 
+        // UAL bone names -> Humanoid bones, for bodies with other skeletons (Mixamo)
+        static readonly Dictionary<string, HumanBodyBones> HumanOf = new Dictionary<string, HumanBodyBones>
+        {
+            ["pelvis"] = HumanBodyBones.Hips, ["spine_01"] = HumanBodyBones.Spine, ["spine_02"] = HumanBodyBones.Chest,
+            ["spine_03"] = HumanBodyBones.UpperChest, ["neck_01"] = HumanBodyBones.Neck, ["Head"] = HumanBodyBones.Head,
+            ["clavicle_l"] = HumanBodyBones.LeftShoulder, ["upperarm_l"] = HumanBodyBones.LeftUpperArm, ["lowerarm_l"] = HumanBodyBones.LeftLowerArm,
+            ["hand_l"] = HumanBodyBones.LeftHand, ["thigh_l"] = HumanBodyBones.LeftUpperLeg, ["calf_l"] = HumanBodyBones.LeftLowerLeg,
+            ["foot_l"] = HumanBodyBones.LeftFoot, ["ball_l"] = HumanBodyBones.LeftToes, ["index_01_l"] = HumanBodyBones.LeftIndexProximal,
+            ["middle_01_l"] = HumanBodyBones.LeftMiddleProximal, ["pinky_01_l"] = HumanBodyBones.LeftLittleProximal, ["thumb_01_l"] = HumanBodyBones.LeftThumbProximal,
+            ["clavicle_r"] = HumanBodyBones.RightShoulder, ["upperarm_r"] = HumanBodyBones.RightUpperArm, ["lowerarm_r"] = HumanBodyBones.RightLowerArm,
+            ["hand_r"] = HumanBodyBones.RightHand, ["thigh_r"] = HumanBodyBones.RightUpperLeg, ["calf_r"] = HumanBodyBones.RightLowerLeg,
+            ["foot_r"] = HumanBodyBones.RightFoot, ["ball_r"] = HumanBodyBones.RightToes, ["index_01_r"] = HumanBodyBones.RightIndexProximal,
+            ["middle_01_r"] = HumanBodyBones.RightMiddleProximal, ["pinky_01_r"] = HumanBodyBones.RightLittleProximal, ["thumb_01_r"] = HumanBodyBones.RightThumbProximal,
+        };
+        // a missing humanoid bone stands in for the next one along (no upper chest -> chest -> spine...)
+        static readonly Dictionary<HumanBodyBones, HumanBodyBones> NextBone = new Dictionary<HumanBodyBones, HumanBodyBones>
+        {
+            [HumanBodyBones.UpperChest] = HumanBodyBones.Chest, [HumanBodyBones.Chest] = HumanBodyBones.Spine, [HumanBodyBones.Neck] = HumanBodyBones.Head,
+            [HumanBodyBones.LeftMiddleProximal] = HumanBodyBones.LeftIndexProximal, [HumanBodyBones.RightMiddleProximal] = HumanBodyBones.RightIndexProximal,
+            [HumanBodyBones.LeftLittleProximal] = HumanBodyBones.LeftRingProximal, [HumanBodyBones.RightLittleProximal] = HumanBodyBones.RightRingProximal,
+            [HumanBodyBones.LeftIndexProximal] = HumanBodyBones.LeftThumbProximal, [HumanBodyBones.RightIndexProximal] = HumanBodyBones.RightThumbProximal,
+        };
+        readonly Dictionary<string, Transform> boneCache = new Dictionary<string, Transform>();
+
+        /// <summary>A bone by its UAL name: the bone itself on UAL/Quaternius bodies, its Humanoid match on others.</summary>
+        public Transform Bone(string n)
+        {
+            if (!model) return null;
+            if (boneCache.TryGetValue(n, out var t) && t) return t;
+            t = Find(model, n);
+            if (!t && animator && animator.isHuman && HumanOf.TryGetValue(n, out var hb))
+            {
+                for (int k = 0; k < 4 && !t; k++)
+                {
+                    t = animator.GetBoneTransform(hb);
+                    if (!t && !NextBone.TryGetValue(hb, out hb)) break;
+                }
+            }
+            boneCache[n] = t;
+            return t;
+        }
+
         Custom custom;
+        public Mixamo.Body mx;          // the scanned body this character wears (null: UAL / Quaternius body)
+        public string style;            // its motion-capture style (Mixamo.Resolve)
         static readonly Color[] NpcHair = { new Color(0.22f, 0.17f, 0.13f), new Color(0.62f, 0.4f, 0.22f), new Color(0.3f, 0.24f, 0.2f), new Color(1.3f, 1.05f, 0.7f), new Color(0.95f, 0.95f, 0.95f) };
 
         void Build(string mat, float scale, string wR, string wL)
         {
-            look = Look.For(mat);
+            mx = Mixamo.For(mat);
+            look = mx == null ? Look.For(mat) : null;
             if (look != null && custom.set) look = look.With(custom, mat == "C_Knight");
+            style = mx?.style;
             GameObject m;
-            if (look != null)
+            if (mx != null) m = Mixamo.Spawn(mx);
+            else if (look != null)
             {
                 int seed = Random.Range(0, 1 << 20);
                 m = Bodies.Body(look, seed);
@@ -94,14 +141,14 @@ namespace AshenCrown
             else m = Art.Character();
             model = m.transform;
             model.SetParent(transform, false);
-            model.localRotation = Quaternion.Euler(0, 180, 0); // UAL faces -Z
+            model.localRotation = Quaternion.identity;   // Humanoid: the clip sets the facing, and every clip faces +Z (ArtImport)
             animator = m.GetComponent<Animator>() ?? m.AddComponent<Animator>();
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             renderers = m.GetComponentsInChildren<Renderer>();
             foreach (var r in renderers)
             {
-                if (!r || look != null) continue;   // real bodies keep their own skin, eye and outfit materials
+                if (!r || look != null || mx != null) continue;   // real bodies keep their own skin, eye and outfit materials
                 var src = r.sharedMaterials;
                 var dst = new Material[src.Length];
                 var kitMat = Armor.BodyMat(Armor.For(mat)) ?? mat;
@@ -112,18 +159,18 @@ namespace AshenCrown
                 if (r is SkinnedMeshRenderer sk) { sk.updateWhenOffscreen = true; }
             }
 
-            handR = Find(model, "hand_r"); handL = Find(model, "hand_l"); head = Find(model, "Head") ?? Find(model, "neck_01");
-            lowerArmL = Find(model, "lowerarm_l");
-            indexR = Find(model, "index_01_r"); pinkyR = Find(model, "pinky_01_r"); middleR = Find(model, "middle_01_r");
-            indexL = Find(model, "index_01_l"); pinkyL = Find(model, "pinky_01_l"); middleL = Find(model, "middle_01_l");
+            handR = Bone("hand_r"); handL = Bone("hand_l"); head = Bone("Head") ?? Bone("neck_01");
+            lowerArmL = Bone("lowerarm_l"); lowerArmR = Bone("lowerarm_r");
+            indexR = Bone("index_01_r"); pinkyR = Bone("pinky_01_r"); middleR = Bone("middle_01_r");
+            indexL = Bone("index_01_l"); pinkyL = Bone("pinky_01_l"); middleL = Bone("middle_01_l");
 
             // normalise height using the skeleton (skinned bounds are unreliable)
-            var headBone = Find(model, "neck_01") ?? head;
+            var headBone = Bone("neck_01") ?? head;
             float raw = headBone ? (headBone.position.y - transform.position.y) + 0.24f : 1.8f;
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;
-            Armor.Dress(transform, model, Armor.For(mat), scale, look != null);
+            if (mx == null) Armor.Dress(transform, model, Armor.For(mat), scale, look != null);   // scanned bodies wear their own armour
             renderers = model.GetComponentsInChildren<Renderer>();
 
             graph = PlayableGraph.Create("rig");
@@ -148,11 +195,11 @@ namespace AshenCrown
             var output = AnimationPlayableOutput.Create(graph, "anim", animator);
             output.SetSourcePlayable(layers);
             graph.Play();
-            rootBone = Find(model, "root");
+            rootBone = Bone("root");
             if (rootBone) rootBind = rootBone.localPosition;
-            thighL = Find(model, "thigh_l"); calfL = Find(model, "calf_l"); footL = Find(model, "foot_l");
-            thighR = Find(model, "thigh_r"); calfR = Find(model, "calf_r"); footR = Find(model, "foot_r");
-            pelvis = Find(model, "pelvis");
+            thighL = Bone("thigh_l"); calfL = Bone("calf_l"); footL = Bone("foot_l");
+            thighR = Bone("thigh_r"); calfR = Bone("calf_r"); footR = Bone("foot_r");
+            pelvis = Bone("pelvis");
             ankle = 0.1f * scale;
             lastYaw = transform.eulerAngles.y;
             Loop("Idle_Loop");
@@ -181,7 +228,7 @@ namespace AshenCrown
         /// <summary>Bend the upper body away from a blow coming from `from` (world).</summary>
         public void Flinch(Vector3 from, float strength)
         {
-            if (!spine) spine = Find(model, "spine_02");
+            if (!spine) spine = Bone("spine_02");
             var dir = transform.position - from; dir.y = 0;
             if (dir.sqrMagnitude < 1e-4f) dir = -transform.forward;
             flinchAxis = Vector3.Cross(Vector3.up, dir.normalized);
@@ -202,7 +249,7 @@ namespace AshenCrown
         void LookAndAim()
         {
             if (dead || !head) return;
-            if (!neck) { neck = Find(model, "neck_01"); chest = Find(model, "spine_03") ?? spine; }
+            if (!neck) { neck = Bone("neck_01"); chest = Bone("spine_03") ?? spine; }
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             // aim: twist the chest toward the target (up to 50°)
             if (aimTarget.HasValue && chest)
@@ -240,7 +287,7 @@ namespace AshenCrown
         /// <summary>Breathing (deeper and faster when tired), a hunch when badly hurt.</summary>
         void Breathe()
         {
-            if (!spine) spine = Find(model, "spine_02");
+            if (!spine) spine = Bone("spine_02");
             if (dead || !chest) return;
             float rate = Mathf.Lerp(1.6f, 4.2f, fatigue);
             breathPhase += Time.deltaTime * rate;
@@ -262,7 +309,7 @@ namespace AshenCrown
         void Lean()
         {
             if (dead || !pelvis) return;
-            if (!spine01) spine01 = Find(model, "spine_01") ?? spine;
+            if (!spine01) spine01 = Bone("spine_01") ?? spine;
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             var r = Vector3.Cross(Vector3.up, f);
             float wantF = Mathf.Clamp(Vector3.Dot(accel, f) * 0.45f, -9f, 7f);
@@ -340,7 +387,7 @@ namespace AshenCrown
                 trail.emitting = false;
             }
             bool swinging = oneShot != null && !held && actWeight > 0.4f &&
-                            (oneShot.StartsWith("Sword_") || oneShot.StartsWith("Melee_") || oneShot.StartsWith("Zombie_Scratch") || oneShot == "Punch_Jab" || oneShot.StartsWith("Shield_Dash"))
+                            (oneShot.StartsWith("Sword_") || oneShot.StartsWith("Melee_") || oneShot.StartsWith("Zombie_Scratch") || oneShot == "Punch_Jab" || oneShot.StartsWith("Shield_Dash") || MxSwing(oneShot))
                             && !oneShot.Contains("Idle") && !oneShot.Contains("Block");
             if (swinging && !trail.emitting) trail.Clear();   // start fresh: no streak from wherever the blade was last time
             trail.emitting = swinging;
@@ -361,7 +408,7 @@ namespace AshenCrown
         /// <summary>Middle of the body (follows the ragdoll).</summary>
         public Vector3 Center
         {
-            get { var p = Find(model, "pelvis"); return p ? p.position : transform.position + Vector3.up * height * 0.5f; }
+            get { var p = Bone("pelvis"); return p ? p.position : transform.position + Vector3.up * height * 0.5f; }
         }
 
         static readonly Dictionary<string, Material> variantMats = new Dictionary<string, Material>();
@@ -420,7 +467,7 @@ namespace AshenCrown
             float sc = model.lossyScale.y;   // the bones carry the model's scale
             Rigidbody Body(string bone, float mass, float radius, float lenFactor, Rigidbody parent, Vector3 swing)
             {
-                var t = Find(model, bone);
+                var t = Bone(bone);
                 if (!t) return null;
                 // collider along the bone toward its first child
                 Vector3 toChild = Vector3.up * 0.2f;
@@ -601,12 +648,23 @@ namespace AshenCrown
         void BuildMasks()
         {
             upperMask = new AvatarMask(); fullMask = new AvatarMask();
+            if (animator && animator.isHuman)
+            {
+                // Humanoid: by body part. The upper body (spine, arms, head) plays the action; legs and root keep walking
+                for (var bp = AvatarMaskBodyPart.Root; bp < AvatarMaskBodyPart.LastBodyPart; bp++)
+                {
+                    fullMask.SetHumanoidBodyPartActive(bp, true);
+                    bool legs = bp == AvatarMaskBodyPart.Root || bp == AvatarMaskBodyPart.LeftLeg || bp == AvatarMaskBodyPart.RightLeg
+                             || bp == AvatarMaskBodyPart.LeftFootIK || bp == AvatarMaskBodyPart.RightFootIK;
+                    upperMask.SetHumanoidBodyPartActive(bp, !legs);
+                }
+            }
             upperMask.AddTransformPath(model, true);
             fullMask.AddTransformPath(model, true);
             for (int k = 0; k < upperMask.transformCount; k++)
             {
                 string path = upperMask.GetTransformPath(k);
-                upperMask.SetTransformActive(k, path.Contains("spine_02"));
+                upperMask.SetTransformActive(k, path.Contains("spine_02") || path.Contains("Spine1"));
                 fullMask.SetTransformActive(k, true);
             }
         }
@@ -645,15 +703,23 @@ namespace AshenCrown
         float phaseRate;
         float speedScale = 1f;
 
+        /// <summary>The clip this body plays for one of the game's clip names (its Mixamo style first), or null.</summary>
+        public string Resolve(string key) => Mixamo.Resolve(style, key);
+
+        static bool Looping(string real) => real.Contains("Loop") || real == "Sword_Idle" || MixamoStyles.Loops.Contains(real);
+
         /// <summary>Set the looping base animation (idle, run...).</summary>
         public void Loop(string clip, float speed = 1f)
         {
+            if (clip == null) return;
             // turning on the spot: small side steps instead of sliding around
             if (!moving && turning != 0 && (clip.Contains("Idle") || clip == "Sword_Idle") && !dead)
             {
                 clip = turning > 0 ? "Walk_R_Loop" : "Walk_L_Loop";
                 speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
             }
+            clip = Resolve(clip) ?? Resolve("Idle_Loop");
+            if (clip == null) return;
             int i = Input(baseMix, clip);
             if (i < 0) return;
             locoActive = false;
@@ -661,7 +727,7 @@ namespace AshenCrown
             if (baseMix.phased[i]) { baseMix.phased[i] = false; }
             for (int k = 0; k < baseMix.targets.Count; k++) baseMix.targets[k] = k == i ? 1f : 0f;
             if (baseClip == clip) return;
-            if (!clip.Contains("Loop") && clip != "Sword_Idle") baseMix.players[i].SetTime(0);
+            if (!Looping(clip)) baseMix.players[i].SetTime(0);
             baseClip = clip;
         }
         bool locoActive;
@@ -677,14 +743,14 @@ namespace AshenCrown
             { dirs[0] = fwd; dirs[1] = fr; dirs[2] = r; dirs[3] = br; dirs[4] = b; dirs[5] = bl; dirs[6] = l; dirs[7] = fl; }
 
             static string[] A(params string[] s) => s;
-            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Walker = new LocoSet(A("Walk_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Crouch = new LocoSet(A("Crouch_Fwd_Loop", "Jog_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Zombie = new LocoSet(A("Zombie_Walk_Fwd_Loop", "Zombie_Run_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop", "Zombie_Run_Fwd_R_Loop"), A("Zombie_Walk_R_Loop", "Zombie_Run_R_Loop"), A("Zombie_Walk_Bwd_R_Loop", "Zombie_Run_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop", "Zombie_Run_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop", "Zombie_Run_Bwd_L_Loop"), A("Zombie_Walk_L_Loop", "Zombie_Run_L_Loop"), A("Zombie_Walk_Fwd_L_Loop", "Zombie_Run_Fwd_L_Loop"));
             public static readonly LocoSet ZombieWalk = new LocoSet(A("Zombie_Walk_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop"), A("Zombie_Walk_R_Loop"), A("Zombie_Walk_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop"), A("Zombie_Walk_L_Loop"), A("Zombie_Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
@@ -700,18 +766,21 @@ namespace AshenCrown
             float s = v.magnitude;
             float scale = Mathf.Max(0.3f, transform.lossyScale.y);
             if (s < 0.05f) { Loop(idle, idleSpeed); return; }
+            var gaitsOf = Resolved(set);
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             float ang = Vector3.SignedAngle(f, v / s, Vector3.up);       // 0 forward, + right
             float sector = Mathf.Repeat(ang, 360f) / 45f;
             int d0 = Mathf.FloorToInt(sector) % 8, d1 = (d0 + 1) % 8;
             float t = sector - Mathf.Floor(sector);
             // fast travel faces where it goes, so diagonals and side steps only matter at walking pace
-            locoW.Clear();
-            float slowest = ClipInfo.Get(set.dirs[0][0]).speed * scale;
+            locoW.Clear(); locoS.Clear();
+            if (gaitsOf[0].Length == 0) { Loop(idle, idleSpeed); return; }
+            float slowest = ClipInfo.Get(gaitsOf[0][0]).speed * scale;
             float move = Mathf.Clamp01((s - 0.05f) / Mathf.Max(0.2f, slowest * 0.45f));
-            Dir(set, d0, (1 - t) * move, s, scale);
-            Dir(set, d1, t * move, s, scale);
-            int idleI = Input(baseMix, idle);
+            Dir(gaitsOf, d0, (1 - t) * move, s, scale);
+            Dir(gaitsOf, d1, t * move, s, scale);
+            idle = Resolve(idle) ?? Resolve("Idle_Loop");
+            int idleI = idle != null ? Input(baseMix, idle) : -1;
             for (int k = 0; k < baseMix.targets.Count; k++) baseMix.targets[k] = 0f;
             if (idleI >= 0) { baseMix.targets[idleI] = 1f - move; baseMix.players[idleI].SetSpeed(idleSpeed); }
             float rate = 0, wsum = 0;
@@ -720,7 +789,8 @@ namespace AshenCrown
                 int i = kv.Key; float w = kv.Value;
                 baseMix.targets[i] += w;
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
-                float r = info.speed > 0.1f ? Mathf.Clamp(s / (info.speed * scale), 0.55f, 1.9f) : 1f;
+                float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
+                float r = info.speed > 0.1f ? Mathf.Clamp(si / (info.speed * scale), 0.55f, 1.9f) : 1f;
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -736,30 +806,67 @@ namespace AshenCrown
             baseClip = null;
         }
 
-        void Dir(LocoSet set, int d, float w, float s, float scale)
+        readonly Dictionary<int, float> locoS = new Dictionary<int, float>();
+        readonly Dictionary<LocoSet, string[][]> resolvedSets = new Dictionary<LocoSet, string[][]>();
+
+        /// <summary>The set's clips as this body plays them: its style's clips, gaps dropped, repeats merged.</summary>
+        string[][] Resolved(LocoSet set)
+        {
+            if (resolvedSets.TryGetValue(set, out var r)) return r;
+            r = new string[8][];
+            for (int d = 0; d < 8; d++)
+            {
+                var list = new List<string>();
+                if (set.dirs[d] != null)
+                    foreach (var g in set.dirs[d])
+                    {
+                        var c = Resolve(g);
+                        if (c != null && !list.Contains(c)) list.Add(c);
+                    }
+                // fastest last: a style may reuse one run for jog and sprint
+                list.Sort((a, b) => ClipInfo.Get(a).speed.CompareTo(ClipInfo.Get(b).speed));
+                r[d] = list.ToArray();
+            }
+            resolvedSets[set] = r;
+            return r;
+        }
+
+        void Dir(string[][] set, int d, float w, float s, float scale, int depth = 0)
         {
             if (w <= 0.001f) return;
-            var gaits = set.dirs[d];
-            // non-forward directions with a single walk: fall back toward forward travel at speed (the body turns)
-            if (gaits == null || gaits.Length == 0) gaits = set.dirs[0];
-            if (gaits.Length == 1) { Put(gaits[0], w); return; }
+            var gaits = set[d];
+            if (gaits.Length == 0)
+            {
+                // no diagonal clip: half of each neighbouring straight one, each covering its share of the travel
+                if ((d & 1) == 1 && depth == 0)
+                {
+                    Dir(set, d - 1, w * 0.5f, s * 0.7071f, scale, 1);
+                    Dir(set, (d + 1) % 8, w * 0.5f, s * 0.7071f, scale, 1);
+                    return;
+                }
+                // no clip for this direction at all: travel forward (the body turns)
+                gaits = set[0];
+                if (gaits.Length == 0) return;
+            }
+            if (gaits.Length == 1) { Put(gaits[0], w, s, depth); return; }
             for (int g = 0; g < gaits.Length; g++)
             {
                 float sp = ClipInfo.Get(gaits[g]).speed * scale;
-                if (g == 0 && s <= sp) { Put(gaits[0], w); return; }
-                if (g == gaits.Length - 1) { Put(gaits[g], w); return; }
+                if (g == 0 && s <= sp) { Put(gaits[0], w, s, depth); return; }
+                if (g == gaits.Length - 1) { Put(gaits[g], w, s, depth); return; }
                 float spNext = ClipInfo.Get(gaits[g + 1]).speed * scale;
-                if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k)); Put(gaits[g + 1], w * k); return; }
+                if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k), s, depth); Put(gaits[g + 1], w * k, s, depth); return; }
             }
         }
 
-        void Put(string clip, float w)
+        void Put(string clip, float w, float s, int depth)
         {
             if (w <= 0.001f || !Art.HasClip(clip)) return;
             int i = Input(baseMix, clip);
             if (i < 0) return;
             locoW.TryGetValue(i, out var old);
             locoW[i] = old + w;
+            if (depth > 0) locoS[i] = s;
         }
 
         /// <summary>Step the shared gait phase and put every walk/run clip on it (left foot forward at phase 0).</summary>
@@ -798,6 +905,16 @@ namespace AshenCrown
         /// </summary>
         public void Play(string clip, float speed = 1f, float fadeTime = 0.08f, bool fullBody = false)
         {
+            var real = Resolve(clip);
+            if (real == null) return;
+            // a motion-capture stand-in takes as long as the clip the game was tuned for (rolls, hits, flourishes)
+            if (real != clip && Art.Clip(clip) is AnimationClip tuned && tuned.length > 0.05f)
+                speed *= Mathf.Clamp(ClipInfo.Get(real).length / tuned.length, 0.75f, 2.2f);
+            PlayReal(real, speed, fadeTime, fullBody);
+        }
+
+        void PlayReal(string clip, float speed, float fadeTime, bool fullBody)
+        {
             int i = StartAction(clip, fadeTime, fullBody);
             if (i < 0) return;
             ActSpeed(i, speed);
@@ -816,8 +933,10 @@ namespace AshenCrown
         public float PlayStrike(string clip, float contactIn, bool fullBody = false, float recovery = 1f, float fadeTime = 0.1f, bool hold = false)
         {
             strikeHold = hold; released = false;
+            clip = Resolve(clip);
+            if (clip == null) return contactIn * 0.6f;
             var info = ClipInfo.Get(clip);
-            if (info.contact <= 0f) { Play(clip, Mathf.Clamp(info.length * 0.42f / Mathf.Max(0.1f, contactIn), 0.4f, 2.4f), fadeTime, fullBody); return contactIn * 0.6f; }
+            if (info.contact <= 0f) { PlayReal(clip, Mathf.Clamp(info.length * 0.42f / Mathf.Max(0.1f, contactIn), 0.4f, 2.4f), fadeTime, fullBody); return contactIn * 0.6f; }
             int i = StartAction(clip, fadeTime, fullBody);
             if (i < 0) return 0f;
             ActSpeed(i, 0);
@@ -867,7 +986,9 @@ namespace AshenCrown
         /// <summary>Hold an action pose (down / dead) until Clear.</summary>
         public void Hold(string clip)
         {
-            Play(clip, 1f, 0.15f, true);
+            var real = Resolve(clip);
+            if (real == null) return;
+            PlayReal(real, 1f, 0.15f, true);
             held = true;
             oneShotEnd = float.MaxValue;
         }
@@ -878,6 +999,14 @@ namespace AshenCrown
 
         public void Flash() { flashT = 0.12f; }
 
+        static readonly string[] MxSwings = { "_Slash", "_Attack", "_Leap", "_Horizontal", "_Backhand", "_Downward", "_Spin", "_Combo", "_Swipe", "_Punch", "_JumpAttack" };
+        static bool MxSwing(string c)
+        {
+            if (!c.StartsWith("MX_")) return false;
+            foreach (var k in MxSwings) if (c.Contains(k)) return true;
+            return false;
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
@@ -885,7 +1014,7 @@ namespace AshenCrown
             {
                 // chain the recovery clip of heavy swings when standing still
                 string rec = oneShot + "_Rec";
-                if (!moving && Art.HasClip(rec) && !oneShot.EndsWith("_Rec")) { Play(rec, lastSpeed * 1.1f, 0.12f); exitFade = 0.25f; }
+                if (!moving && !oneShot.StartsWith("MX_") && Art.HasClip(rec) && !oneShot.EndsWith("_Rec")) { Play(rec, lastSpeed * 1.1f, 0.12f); exitFade = 0.25f; }
                 else { oneShot = null; timed = false; }
             }
             if (oneShot != null && timed && oneShotIdx >= 0)
@@ -983,28 +1112,52 @@ namespace AshenCrown
             GetUp();
             Trail();
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
-            if (weaponR && handR && indexR && pinkyR && middleR) Grip(weaponR, handR, indexR, pinkyR, middleR, weaponRName);
-            if (weaponL && handL && indexL && pinkyL && middleL)
+            if (weaponR && handR)
             {
-                if (weaponLName.Contains("shield")) Shield();
-                else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.4f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
-                else Grip(weaponL, handL, indexL, pinkyL, middleL, weaponLName);
+                Knuckles(handR, indexR, pinkyR, middleR, lowerArmR, out var i, out var p, out var mid);
+                Grip(weaponR, handR, i, p, mid, weaponRName);
             }
+            if (weaponL && handL)
+            {
+                Knuckles(handL, indexL, pinkyL, middleL, lowerArmL, out var i, out var p, out var mid);
+                if (weaponLName.Contains("shield")) Shield(i, p, mid);
+                else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.4f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
+                else Grip(weaponL, handL, i, p, mid, weaponLName);
+            }
+        }
+
+        /// <summary>
+        /// Index and pinky knuckles and the middle finger of a hand: the finger bones where the body has them,
+        /// made up from the forearm where it doesn't (some scanned monsters have mitten hands).
+        /// </summary>
+        void Knuckles(Transform hand, Transform index, Transform pinky, Transform middle, Transform forearm, out Vector3 idx, out Vector3 pk, out Vector3 mid)
+        {
+            float sc = transform.lossyScale.y;
+            var dir = forearm ? (hand.position - forearm.position).normalized : -transform.up;
+            mid = middle && middle != hand ? middle.position : index ? index.position : hand.position + dir * 0.09f * sc;
+            var fingers = mid - hand.position;
+            fingers = fingers.sqrMagnitude > 1e-6f ? fingers.normalized : dir;
+            if (index && pinky && index != pinky) { idx = index.position; pk = pinky.position; return; }
+            // the thumb side of a hanging hand faces forward
+            var across = Vector3.ProjectOnPlane(transform.forward, fingers);
+            across = across.sqrMagnitude > 1e-4f ? across.normalized : transform.forward;
+            idx = index ? index.position : mid + across * 0.04f * sc;
+            pk = mid - across * 0.04f * sc;
         }
 
         public static int logged;
 
-        void Grip(Transform w, Transform hand, Transform index, Transform pinky, Transform middle, string name)
+        void Grip(Transform w, Transform hand, Vector3 index, Vector3 pinky, Vector3 middle, string name)
         {
             // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
-            var across = (index.position - pinky.position).normalized;
-            var fingers = (middle.position - hand.position).normalized;
+            var across = (index - pinky).normalized;
+            var fingers = (middle - hand.position).normalized;
             // bias the shaft upward and forward so idle poses carry the weapon raised, not sticking out sideways
             var shaft = (across + Vector3.up * 0.8f + transform.forward * 0.35f).normalized;
             var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
             w.rotation = Quaternion.LookRotation(fwd, shaft);
-            w.position = Vector3.Lerp(hand.position, middle.position, 0.75f);
+            w.position = Vector3.Lerp(hand.position, middle, 0.75f);
             if (logged < 2 && Time.frameCount > 30)
             {
                 logged++;
@@ -1013,10 +1166,10 @@ namespace AshenCrown
             }
         }
 
-        void Shield()
+        void Shield(Vector3 index, Vector3 pinky, Vector3 middle)
         {
-            var across = (indexL.position - pinkyL.position).normalized;
-            var fingers = (middleL.position - handL.position).normalized;
+            var across = (index - pinky).normalized;
+            var fingers = (middle - handL.position).normalized;
             var outward = Vector3.Cross(fingers, across).normalized; // back of the left hand
             if (Vector3.Dot(outward, -transform.right) < 0) outward = -outward;
             var forearm = lowerArmL ? Vector3.Lerp(lowerArmL.position, handL.position, 0.6f) : handL.position;
@@ -1120,7 +1273,7 @@ namespace AshenCrown
             }
             if (a.valid && a.rarity == Rarity.Legendary)
             {
-                var spine = Find(model, "spine_03");
+                var spine = Bone("spine_03");
                 if (spine)
                 {
                     var aura = Fx.Embers(spine, Vector3.zero, 0.25f, Gear.RarityColor(a.rarity));

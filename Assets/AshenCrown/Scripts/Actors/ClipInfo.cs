@@ -47,6 +47,8 @@ namespace AshenCrown
             catch (System.Exception e) { Debug.LogWarning("[ClipInfo] " + clip + ": " + e.Message); }
             // sprints spend most of their cycle in the air: the planted-foot measure can't see them
             if (clip.StartsWith("Sprint")) info.speed = clip.Contains("Shield") ? 5.0f : 5.6f;
+            // Mixamo loops: the source file's own root travel (Tools/Assets/mx_map.py) beats the planted-foot estimate
+            if (MixamoStyles.Speed.TryGetValue(clip, out var mxSpeed)) { info.speed = mxSpeed; info.measured = true; }
             if (!info.measured || info.speed < 0.25f || info.speed > 9f)
             {
                 float f = FallbackSpeed(clip);
@@ -83,8 +85,8 @@ namespace AshenCrown
             return null;
         }
 
-        // character space: the mannequin faces -Z, the game turns it round
-        static Vector3 Local(Transform b) { var p = pModel.InverseTransformPoint(b.position) * probeScale; return new Vector3(-p.x, p.y, -p.z); }
+        // character space: every clip faces +Z (ArtImport turns the UAL clips round)
+        static Vector3 Local(Transform b) => pModel.InverseTransformPoint(b.position) * probeScale;
 
         static void Measure(AnimationClip c, Info info)
         {

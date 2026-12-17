@@ -214,7 +214,7 @@ namespace AshenCrown
                 summons = new[] { EnemyType.Golem } },
 
             // random events
-            new EnemyDef { id = EnemyType.Mimic, name = "Mimic", mat = "C_Ghoul", hp = 340, speed = 4.6f, damage = 20, range = 2.4f, windup = 0.55f, recover = 0.8f, scale = 1.2f, radius = 0.6f,
+            new EnemyDef { id = EnemyType.Mimic, name = "Mimic", mat = "K_Mimic", hp = 340, speed = 4.6f, damage = 20, range = 2.4f, windup = 0.55f, recover = 0.8f, scale = 1.2f, radius = 0.6f,
                 move = "Zombie_Run_Fwd_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "Zombie_Bite", "Zombie_Scratch" } },
             new EnemyDef { id = EnemyType.Thief, name = "Treasure Thief", mat = "K_Bandit", weaponR = "ornate_medieval_dagger", hp = 70, speed = 5.6f, damage = 6, range = 1.6f, windup = 0.4f, recover = 0.6f, scale = 0.92f, radius = 0.4f,
                 move = "Sprint_Loop", idle = "Sword_Idle", attacks = new[] { "Sword_Light_A" } },

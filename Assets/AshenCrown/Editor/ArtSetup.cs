@@ -106,6 +106,30 @@ namespace AshenCrown.EditorTools
             CharTex("CH_Hair_2", ct("T_Hair_2_BaseColor.png"), null, null, Color.white, 0.2f);
             CharTex("CH_Brows", null, null, null, new Color(0.12f, 0.08f, 0.05f), 0f);
 
+            // Mixamo bodies (Resources/Art/Mixamo/Textures, made by Tools/Assets/mx_tex.py): one material per
+            // FBX material, MX_<character>_<material>, with cut-outs for hair and lashes and glowing parts
+            var mxDir = Art + "/Mixamo/Textures";
+            if (Directory.Exists(mxDir))
+            {
+                var files = Directory.GetFiles(mxDir).Where(f => !f.EndsWith(".meta")).Select(f => f.Replace('\\', '/')).ToArray();
+                foreach (var diff in files.Where(f => Path.GetFileNameWithoutExtension(f).EndsWith("_diff")))
+                {
+                    string stem = Path.GetFileNameWithoutExtension(diff);
+                    string name = stem.Substring(0, stem.Length - 5);
+                    string F(string k) => files.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f) == name + "_" + k);
+                    bool cut = diff.EndsWith(".png");
+                    CharTex(name, diff, F("nor"), F("ms"), Color.white, 0.25f);
+                    var m = AssetDatabase.LoadAssetAtPath<Material>($"{Out}/{name}.mat");
+                    m.SetFloat("_Cutoff", cut ? 0.4f : 0f);
+                    m.renderQueue = cut ? 2450 : -1;
+                    var emit = F("emit");
+                    m.SetTexture("_EmissionMap", emit != null ? AssetDatabase.LoadAssetAtPath<Texture2D>(emit) : null);
+                    m.SetColor("_EmissionColor", emit != null ? new Color(2.2f, 2.2f, 2.2f) : Color.black);
+                    if (cut) m.SetFloat("_Glossiness", 0.2f);
+                    Save(m, name);
+                }
+            }
+
             Char("C_Knight", "metal_plate", new Color(0.85f, 0.86f, 0.9f), 0.7f, 0.85f);
             Char("C_Pyro", "brown_leather", new Color(0.55f, 0.16f, 0.10f), 0f, 1f);
             Char("C_Rogue", "brown_leather", new Color(0.22f, 0.20f, 0.22f), 0f, 1f);

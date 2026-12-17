@@ -146,7 +146,14 @@ namespace AshenCrown
             GUI.Label(new Rect(r.x, r.y + 10 * k, r.width, 44 * k), ClassDef.Get(me.cls).name + " — looks", big);
             float y = r.y + 70 * k, rowH = Mathf.Min(66 * k, (r.height - 170 * k) / 7f);
             bool changed = false;
-            for (int fi = 0; fi < 7; fi++)
+            // scanned heroes come as they are: only the weapon's finish is yours to choose
+            bool scanned = Mixamo.For(ClassDef.Get(me.cls).mat) != null;
+            if (scanned)
+            {
+                GUI.Label(new Rect(r.x + 24 * k, y, r.width - 48 * k, 60 * k), "A full-body scan in real armour: the face and gear are fixed. Choose the weapon's finish.", new GUIStyle(small) { wordWrap = true });
+                y += 70 * k;
+            }
+            for (int fi = scanned ? 6 : 0; fi < 7; fi++)
             {
                 var opts = Custom.Options(fi);
                 int v = me.look.Get(fi);
@@ -161,7 +168,7 @@ namespace AshenCrown
             }
             // what's still locked
             int locked = 0;
-            for (int fi = 2; fi < 7; fi++) for (int v = 0; v < Custom.Options(fi).Length; v++) if (!Custom.Open(fi, v)) locked++;
+            for (int fi = scanned ? 6 : 2; fi < 7; fi++) for (int v = 0; v < Custom.Options(fi).Length; v++) if (!Custom.Open(fi, v)) locked++;
             GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, r.width - 48 * k, 44 * k), locked > 0 ? $"{locked} more styles, dyes and finishes are earned through Feats." : "Every style is yours.", new GUIStyle(small) { wordWrap = true });
             if (changed)
             {

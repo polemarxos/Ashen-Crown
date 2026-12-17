@@ -1,0 +1,182 @@
+{
+ "ErikaArcher": {
+  "file": "Erika Archer",
+  "materials": {
+   "EyeSpecMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "BodyMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "AkaiMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "eyelashMAT": {
+    "cutout": true,
+    "emit": false,
+    "ms": false,
+    "nor": false
+   }
+  }
+ },
+ "KnightDPelegrini": {
+  "file": "Knight D Pelegrini",
+  "materials": {
+   "KnightMAT2": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "MawJLaygo": {
+  "file": "Maw J Laygo",
+  "materials": {
+   "MAWMAT": {
+    "cutout": false,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "Mutant": {
+  "file": "Mutant",
+  "materials": {
+   "mutantM": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   }
+  }
+ },
+ "NightshadeJFriedrich": {
+  "file": "Nightshade J Friedrich",
+  "materials": {
+   "NightshadeMAT": {
+    "cutout": false,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "PaladinJNordstrom": {
+  "file": "Paladin J Nordstrom",
+  "materials": {
+   "PaladinMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "ParasiteLStarkie": {
+  "file": "Parasite L Starkie",
+  "materials": {
+   "parasitezombieMaterial1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "parasitezombieMaterial": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "SkeletonzombieTAvelange": {
+  "file": "Skeletonzombie T Avelange",
+  "materials": {
+   "skeletonZombieMaterial1": {
+    "cutout": false,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   },
+   "skeletonZombieMaterial": {
+    "cutout": true,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "VampireALusth": {
+  "file": "Vampire A Lusth",
+  "materials": {
+   "VampireMAT1": {
+    "cutout": false,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   },
+   "VampireMATTransparent": {
+    "cutout": true,
+    "emit": true,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "WarrokWKurniawan": {
+  "file": "Warrok W Kurniawan",
+  "materials": {
+   "warrokMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "ZombiegirlWKurniawan": {
+  "file": "Zombiegirl W Kurniawan",
+  "materials": {
+   "ZombieGirlbodyMaterial": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "ZombieGirlMaterial": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "ZombieGirlMaterial001": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "CastleGuard01": {
+  "file": "castle_guard_01",
+  "materials": {
+   "Guard02": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ }
+}

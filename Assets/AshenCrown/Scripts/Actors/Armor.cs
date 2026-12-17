@@ -25,7 +25,7 @@ namespace AshenCrown
         public static Kit For(string mat) => mat switch
         {
             "C_Knight" => Kit.Knight, "C_Pyro" => Kit.Pyromancer, "C_Rogue" => Kit.Rogue, "C_Warden" => Kit.Warden,
-            "C_Hollow" => Kit.Hollow, "C_Ghoul" => Kit.Ghoul, "C_Cultist" => Kit.Cultist, "C_Brute" => Kit.Brute, "C_Boss" => Kit.King,
+            "C_Hollow" => Kit.Hollow, "C_Ghoul" or "K_Mimic" => Kit.Ghoul, "C_Cultist" => Kit.Cultist, "C_Brute" => Kit.Brute, "C_Boss" => Kit.King,
             "K_Soldier" => Kit.Soldier, "K_Bandit" => Kit.Bandit, "K_Wretch" => Kit.Wretch, "K_Wraith" => Kit.Wraith, "K_Skeleton" => Kit.Skeleton,
             "K_Golem" => Kit.Golem, "K_Captain" => Kit.Captain, "K_Hunt" => Kit.Hunt, "K_BogMother" => Kit.BogMother, "K_Rime" => Kit.Rime,
             "K_Abbot" => Kit.Abbot, "K_Forgemaster" => Kit.Forgemaster,
