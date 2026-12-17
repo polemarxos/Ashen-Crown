@@ -29,9 +29,8 @@ namespace AshenCrown
             ["K_Mimic"] = new Body("ParasiteLStarkie", "Zombie"),
             ["K_Wretch"] = new Body("ParasiteLStarkie", "Zombie"),
             ["C_Cultist"] = new Body("NightshadeJFriedrich", "Magic", true),
-            ["C_Brute"] = new Body("Mutant", "Creature"),
+            ["C_Brute"] = new Body("WarrokWKurniawan", "Creature"),
             ["C_Boss"] = new Body("MawJLaygo", "Creature"),
-            ["K_Golem"] = new Body("WarrokWKurniawan", "Creature"),
             ["K_Skeleton"] = new Body("SkeletonzombieTAvelange", "Bow"),
             ["K_Abbot"] = new Body("VampireALusth", "Magic"),
         };

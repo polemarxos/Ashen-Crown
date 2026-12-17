@@ -83,8 +83,8 @@ namespace AshenCrown
             return null;
         }
 
-        // character space: the mannequin faces -Z, the game turns it round
-        static Vector3 Local(Transform b) { var p = pModel.InverseTransformPoint(b.position) * probeScale; return new Vector3(-p.x, p.y, -p.z); }
+        // character space: every clip faces +Z (ArtImport turns the UAL clips round)
+        static Vector3 Local(Transform b) => pModel.InverseTransformPoint(b.position) * probeScale;
 
         static void Measure(AnimationClip c, Info info)
         {

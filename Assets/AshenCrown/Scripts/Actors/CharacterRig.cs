@@ -141,7 +141,7 @@ namespace AshenCrown
             else m = Art.Character();
             model = m.transform;
             model.SetParent(transform, false);
-            model.localRotation = mx != null ? Quaternion.identity : Quaternion.Euler(0, 180, 0); // UAL faces -Z, Mixamo +Z
+            model.localRotation = Quaternion.identity;   // Humanoid: the clip sets the facing, and every clip faces +Z (ArtImport)
             animator = m.GetComponent<Animator>() ?? m.AddComponent<Animator>();
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;

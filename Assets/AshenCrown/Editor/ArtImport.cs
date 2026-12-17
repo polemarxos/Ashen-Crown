@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 8;
+        public override uint GetVersion() => 9;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -134,6 +134,8 @@ namespace AshenCrown.EditorTools
                 c.heightFromFeet = false;
                 c.lockRootPositionXZ = false;
                 c.keepOriginalPositionXZ = true;
+                // the UAL mannequin faces -Z, Mixamo +Z: turn the UAL clips round so every clip faces +Z on every body
+                c.rotationOffset = ual ? 180f : 0f;
             }
             mi.clipAnimations = clips.ToArray();
         }
