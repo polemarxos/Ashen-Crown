@@ -218,6 +218,18 @@ for sname, m in S.items():
     for i in range(0, len(items), 3):
         out.append('                ' + ' '.join(f'[{cs(k)}] = {cs(v)},' for k, v in items[i:i + 3]))
     out.append('            },')
+out += ['        };', '']
+# true travel speed of each moving loop (root travel in the source file, m/s): the planted-foot measure on the probe
+# misreads guarded and shuffling walks
+sp = []
+for name, (pk, stem, loop) in C.items():
+    m = meas.get(P[pk] + '/' + stem + '.fbx', {})
+    if loop and m.get('speed', 0) > 0.3:
+        sp.append((name, m['speed']))
+out.append('        public static readonly Dictionary<string, float> Speed = new Dictionary<string, float>')
+out.append('        {')
+for i in range(0, len(sp), 4):
+    out.append('            ' + ' '.join(f'[{cs(k)}] = {v}f,' for k, v in sp[i:i + 4]))
 out += ['        };', '    }', '}', '']
 open(os.path.join(proj, 'Assets/AshenCrown/Scripts/Actors/MixamoStyles.cs'), 'w').write('\n'.join(out))
 

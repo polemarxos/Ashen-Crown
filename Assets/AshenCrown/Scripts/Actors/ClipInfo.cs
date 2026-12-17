@@ -47,6 +47,8 @@ namespace AshenCrown
             catch (System.Exception e) { Debug.LogWarning("[ClipInfo] " + clip + ": " + e.Message); }
             // sprints spend most of their cycle in the air: the planted-foot measure can't see them
             if (clip.StartsWith("Sprint")) info.speed = clip.Contains("Shield") ? 5.0f : 5.6f;
+            // Mixamo loops: the source file's own root travel (Tools/Assets/mx_map.py) beats the planted-foot estimate
+            if (MixamoStyles.Speed.TryGetValue(clip, out var mxSpeed)) { info.speed = mxSpeed; info.measured = true; }
             if (!info.measured || info.speed < 0.25f || info.speed > 9f)
             {
                 float f = FallbackSpeed(clip);

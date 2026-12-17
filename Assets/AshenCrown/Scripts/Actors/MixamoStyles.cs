@@ -100,5 +100,18 @@ namespace AshenCrown
                 ["Zombie_Idle_Loop"] = "MX_CR_Breath", ["Zombie_Run_Fwd_Loop"] = "MX_CR_Run", ["Zombie_Walk_Fwd_Loop"] = "MX_CR_Walk",
             },
         };
+
+        public static readonly Dictionary<string, float> Speed = new Dictionary<string, float>
+        {
+            ["MX_CrouchWalk"] = 1.8f, ["MX_SS_Walk"] = 1.53f, ["MX_SS_WalkBack"] = 1.17f, ["MX_SS_StrafeL"] = 1.11f,
+            ["MX_SS_StrafeR"] = 1.25f, ["MX_SS_RunL"] = 3.55f, ["MX_SS_RunR"] = 3.46f, ["MX_SS_Run"] = 4.22f,
+            ["MX_SS_RunBack"] = 4.47f, ["MX_MG_Walk"] = 1.7f, ["MX_MG_WalkBack"] = 1.23f, ["MX_MG_WalkL"] = 1.36f,
+            ["MX_MG_WalkR"] = 1.4f, ["MX_MG_Run"] = 4.0f, ["MX_MG_RunBack"] = 3.32f, ["MX_MG_RunL"] = 3.58f,
+            ["MX_MG_RunR"] = 4.02f, ["MX_MG_Sprint"] = 5.75f, ["MX_AX_Walk"] = 1.07f, ["MX_AX_WalkBack"] = 0.97f,
+            ["MX_AX_WalkL"] = 0.99f, ["MX_AX_WalkR"] = 1.11f, ["MX_AX_Run"] = 2.59f, ["MX_AX_RunBack"] = 1.99f,
+            ["MX_BW_Walk"] = 1.18f, ["MX_BW_WalkBack"] = 0.97f, ["MX_BW_WalkL"] = 1.52f, ["MX_BW_WalkR"] = 1.63f,
+            ["MX_BW_Run"] = 3.7f, ["MX_BW_RunBack"] = 2.95f, ["MX_BW_RunL"] = 3.28f, ["MX_BW_RunR"] = 3.31f,
+            ["MX_ZB_Walk"] = 0.57f, ["MX_ZB_Run"] = 3.15f, ["MX_CR_Walk"] = 1.33f, ["MX_CR_Run"] = 2.42f,
+        };
     }
 }
