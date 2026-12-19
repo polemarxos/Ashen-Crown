@@ -122,6 +122,7 @@ namespace AshenCrown
         void Build(string mat, float scale, string wR, string wL)
         {
             mx = Mixamo.For(mat, custom);
+            if (mx != null) footIK = false;   // captured feet are already planted; IK on top made knees wobble
             look = mx == null ? Look.For(mat) : null;
             if (look != null && custom.set) look = look.With(custom, mat == "C_Knight");
             style = mx?.style;
@@ -255,7 +256,7 @@ namespace AshenCrown
             var dir = transform.position - from; dir.y = 0;
             if (dir.sqrMagnitude < 1e-4f) dir = -transform.forward;
             flinchAxis = Vector3.Cross(Vector3.up, dir.normalized);
-            flinchAmt = Mathf.Clamp(strength, 6f, 28f);
+            flinchAmt = Mathf.Clamp(strength, 6f, 28f) * (mx != null ? 0.6f : 1f);
             flinchT = 0.28f;
         }
 
@@ -313,7 +314,7 @@ namespace AshenCrown
                 if (to.sqrMagnitude > 0.1f)
                 {
                     float ang = Mathf.Clamp(Vector3.SignedAngle(f, to.normalized, Vector3.up), -50f, 50f);
-                    chest.rotation = Quaternion.AngleAxis(ang * 0.7f, Vector3.up) * chest.rotation;
+                    chest.rotation = Quaternion.AngleAxis(ang * (mx != null ? 0.4f : 0.7f), Vector3.up) * chest.rotation;
                 }
             }
             // look: the head turns toward the target if it's in front (±75°), smoothly
@@ -355,7 +356,7 @@ namespace AshenCrown
                 if (spine) spine.rotation = Quaternion.AngleAxis(9f * k, r) * spine.rotation;   // hunched over
                 if (head) head.rotation = Quaternion.AngleAxis(6f * k, r) * head.rotation;
                 // limp: the pelvis drops on one side with each step
-                if (moving && pelvis) pelvis.rotation = Quaternion.AngleAxis(Mathf.Sin(Time.time * 7f) * 5f * k, Vector3.ProjectOnPlane(transform.forward, Vector3.up)) * pelvis.rotation;
+                if (moving && pelvis && mx == null) pelvis.rotation = Quaternion.AngleAxis(Mathf.Sin(Time.time * 7f) * 5f * k, Vector3.ProjectOnPlane(transform.forward, Vector3.up)) * pelvis.rotation;
             }
         }
         float leanFwd, leanSide;
@@ -375,6 +376,12 @@ namespace AshenCrown
             if (Mathf.Abs(leanFwd) < 0.05f && Mathf.Abs(leanSide) < 0.05f) return;
             // the whole body tilts from the hips; the upper body adds a little more
             var q = Quaternion.AngleAxis(leanFwd, r) * Quaternion.AngleAxis(leanSide, f);
+            if (mx != null)
+            {
+                // captured motion already leans: only a touch more from the chest, hips and legs untouched
+                if (spine01) spine01.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.25f) * spine01.rotation;
+                return;
+            }
             pelvis.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.6f) * pelvis.rotation;
             if (spine01) spine01.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.4f) * spine01.rotation;
         }
@@ -911,6 +918,14 @@ namespace AshenCrown
             int idleI = idle != null ? Input(baseMix, idle) : -1;
             for (int k = 0; k < baseMix.targets.Count; k++) baseMix.targets[k] = 0f;
             if (idleI >= 0) { baseMix.targets[idleI] = 1f - move; baseMix.players[idleI].SetSpeed(idleSpeed); }
+            if (mx != null && locoW.Count > 1)
+            {
+                // sharpen the blend: the strongest clip carries the step, the others only colour it
+                float tot = 0, sq = 0;
+                foreach (var lw in locoW.Values) { tot += lw; sq += lw * lw; }
+                if (sq > 1e-6f)
+                    foreach (var key in new List<int>(locoW.Keys)) locoW[key] = locoW[key] * locoW[key] / sq * tot;
+            }
             float rate = 0, wsum = 0;
             foreach (var kv in locoW)
             {
@@ -1341,6 +1356,9 @@ namespace AshenCrown
             Warning();
             GetUp();
             Trail();
+            // a hand holding something closes round it (the captured clips were made with open, empty hands)
+            if (weaponR && handR) CloseHand(true);
+            if (weaponL && handL) CloseHand(false);
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
             if (weaponR && handR)
             {
@@ -1378,17 +1396,76 @@ namespace AshenCrown
 
         public static int logged;
 
+        Transform[][] fingerChains;   // [0..4] right index, middle, ring, little, thumb; [5..9] the same on the left
+
+        void FindFingers()
+        {
+            fingerChains = new Transform[10][];
+            if (!animator || !animator.isHuman) return;
+            var b = new[]
+            {
+                (HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexIntermediate, HumanBodyBones.RightIndexDistal),
+                (HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleIntermediate, HumanBodyBones.RightMiddleDistal),
+                (HumanBodyBones.RightRingProximal, HumanBodyBones.RightRingIntermediate, HumanBodyBones.RightRingDistal),
+                (HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate, HumanBodyBones.RightLittleDistal),
+                (HumanBodyBones.RightThumbProximal, HumanBodyBones.RightThumbIntermediate, HumanBodyBones.RightThumbDistal),
+                (HumanBodyBones.LeftIndexProximal, HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.LeftIndexDistal),
+                (HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleIntermediate, HumanBodyBones.LeftMiddleDistal),
+                (HumanBodyBones.LeftRingProximal, HumanBodyBones.LeftRingIntermediate, HumanBodyBones.LeftRingDistal),
+                (HumanBodyBones.LeftLittleProximal, HumanBodyBones.LeftLittleIntermediate, HumanBodyBones.LeftLittleDistal),
+                (HumanBodyBones.LeftThumbProximal, HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.LeftThumbDistal),
+            };
+            for (int i = 0; i < 10; i++)
+            {
+                var c = new[] { animator.GetBoneTransform(b[i].Item1), animator.GetBoneTransform(b[i].Item2), animator.GetBoneTransform(b[i].Item3) };
+                fingerChains[i] = c[0] && c[1] ? c : null;
+            }
+        }
+
+        static readonly float[] Curl = { 62f, 78f, 50f }, ThumbCurl = { 18f, 30f, 25f };
+
+        /// <summary>Close the fingers of one hand round what it holds: each joint turns toward the palm.</summary>
+        void CloseHand(bool right)
+        {
+            if (fingerChains == null) FindFingers();
+            var hand = right ? handR : handL;
+            var idxC = fingerChains[right ? 0 : 5]; var pkC = fingerChains[right ? 3 : 8]; var midC = fingerChains[right ? 1 : 6];
+            if (!hand || idxC == null || pkC == null || midC == null) return;   // mitten hands: nothing to close
+            var across = (idxC[0].position - pkC[0].position).normalized;
+            var fingers = (midC[0].position - hand.position).normalized;
+            var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
+            for (int f = 0; f < 5; f++)
+            {
+                var c = fingerChains[(right ? 0 : 5) + f];
+                if (c == null) continue;
+                var ang = f == 4 ? ThumbCurl : Curl;
+                for (int j = 0; j < 3; j++)
+                {
+                    if (!c[j]) continue;
+                    var next = j < 2 && c[j + 1] ? c[j + 1].position : c[j].position + (c[j].position - c[Mathf.Max(0, j - 1)].position);
+                    var dir = next - c[j].position;
+                    if (dir.sqrMagnitude < 1e-8f) continue;
+                    var axis = Vector3.Cross(dir.normalized, palm);
+                    if (axis.sqrMagnitude < 1e-6f) continue;
+                    c[j].rotation = Quaternion.AngleAxis(ang[j], axis.normalized) * c[j].rotation;
+                }
+            }
+        }
+
         void Grip(Transform w, Transform hand, Vector3 index, Vector3 pinky, Vector3 middle, string name)
         {
             // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
             var across = (index - pinky).normalized;
             var fingers = (middle - hand.position).normalized;
-            // bias the shaft upward and forward so idle poses carry the weapon raised, not sticking out sideways
-            var shaft = (across + Vector3.up * 0.8f + transform.forward * 0.35f).normalized;
+            // held in the fist: the shaft runs along the knuckle line, tipped a little back toward the wrist (as a
+            // real hammer grip carries the head above the fist), and turns with the hand: nothing world-relative
+            bool right = hand == handR;
+            var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
+            var shaft = (across - fingers * 0.3f).normalized;
             var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
             w.rotation = Quaternion.LookRotation(fwd, shaft);
-            w.position = Vector3.Lerp(hand.position, middle, 0.75f);
+            w.position = Vector3.Lerp(hand.position, middle, 0.8f) + palm * 0.025f * transform.lossyScale.y;
             if (logged < 2 && Time.frameCount > 30)
             {
                 logged++;
