@@ -77,6 +77,13 @@ namespace AshenCrown
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
         public Vector3 Pos => transform.position;
+        bool EnemyNear(float r)
+        {
+            var g = Game.I;
+            if (!g) return false;
+            foreach (var e in g.enemies.Values) if (e && e.Alive && (e.transform.position - Pos).sqrMagnitude < r * r) return true;
+            return false;
+        }
 
         public static Hero Spawn(PlayerInfo p, Vector3 pos)
         {
@@ -268,6 +275,31 @@ namespace AshenCrown
                     && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
                 { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
+                // standing about with nothing to fight: now and then look round or check the weapon
+                if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
+                if (local && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
+                {
+                    string fk = Random.value < 0.5f ? "Idle_Fidget_A" : "Idle_Fidget_B";
+                    var real = rig.Resolve(fk);
+                    if (real != null)
+                    {
+                        rig.Play(fk, 1f, 0.35f, true);
+                        var cl = Art.Clip(real);
+                        fidgetEnd = Time.time + (cl ? cl.length : 6f);
+                    }
+                    standT = 0; fidgetWait = Random.Range(9f, 16f);
+                }
+                // landing from a drop (ledges, hill edges): the knees take it
+                float dy = transform.position.y - lastY;
+                if (dy < -1.5f || dy > 1.5f) fallDist = 0;   // teleported, not fallen
+                else if (dy < -0.015f) fallDist -= dy;
+                else
+                {
+                    if (local && fallDist > 0.7f && !rig.Busy)
+                        rig.Play(curVel.magnitude > 2f ? "Land_Run" : "Land_Idle", 1.3f, 0.06f, true);
+                    fallDist = 0;
+                }
+                lastY = transform.position.y;
                 curVel = Vector3.MoveTowards(curVel, target, accel * dt);
                 vel = curVel;
                 rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
@@ -350,7 +382,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
-        float standT, footworkAt;
+        float standT, footworkAt, fidgetEnd, fidgetWait = 10f, lastY, fallDist;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;

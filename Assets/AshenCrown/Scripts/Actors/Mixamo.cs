@@ -86,6 +86,7 @@ namespace AshenCrown
             ["Death_Front"] = "Death01", ["Death_Front2"] = "Death01", ["Death_Back"] = "Death01", ["Death_Back2"] = "Death01",
             ["Death_Left"] = "Death01", ["Death_Right"] = "Death01",
             ["Turn_L_Loop"] = "Walk_L_Loop", ["Turn_R_Loop"] = "Walk_R_Loop", ["Dodge_Back"] = "Walk_Bwd_Loop",
+            ["Boss_Roar"] = "MonsterTransformation", ["Boss_Slam"] = "Sword_GroundPound", ["Boss_Cast"] = "Spell_Simple_Shoot",
         };
 
         public static bool Off;   // autotest / fallback switch: everyone on the old bodies

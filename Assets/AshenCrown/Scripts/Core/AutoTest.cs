@@ -539,6 +539,18 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.2f);
             yield return Shot("mx_pivot");
             yield return new WaitForSeconds(0.6f);
+            // idle fidgets, then the boss moves (roar, slam, signature), each where the style has one
+            foreach (var (key, tag, at) in new[] { ("Idle_Fidget_A", "fidget", 1.6f), ("Boss_Roar", "boss_roar", 0.9f), ("Boss_Slam", "boss_slam", 0.7f), ("Boss_Move", "boss_move", 0.7f), ("Land_Run", "land", 0.25f) })
+            {
+                Cam(new Vector3(0, 2.2f, -10.5f));
+                int n = 0;
+                foreach (var r in rigs) if (r.Resolve(key) != null) { r.Play(key, 1f, 0.1f, true); n++; }
+                Log($"{key}: {n} bodies have it");
+                yield return new WaitForSeconds(at);
+                yield return Shot("mx_" + tag);
+                foreach (var r in rigs) { r.Clear(); r.Loop("Idle_Loop"); }
+                yield return new WaitForSeconds(0.4f);
+            }
             // a strike each, in its own style
             Cam(new Vector3(0, 2.2f, -10.5f));
             foreach (var r in rigs)
