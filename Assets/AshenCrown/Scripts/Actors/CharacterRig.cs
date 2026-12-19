@@ -1052,7 +1052,7 @@ namespace AshenCrown
             var real = Resolve(clip);
             if (real == null) return;
             // a motion-capture stand-in takes as long as the clip the game was tuned for (rolls, hits, flourishes)
-            if (real != clip && Art.Clip(clip) is AnimationClip tuned && tuned.length > 0.05f)
+            if (real != clip && !MixamoStyles.Start.ContainsKey(real) && Art.Clip(clip) is AnimationClip tuned && tuned.length > 0.05f)
                 speed *= Mathf.Clamp(ClipInfo.Get(real).length / tuned.length, 0.75f, 2.2f);
             PlayReal(real, speed, fadeTime, fullBody);
         }
@@ -1064,7 +1064,10 @@ namespace AshenCrown
             ActSpeed(i, speed);
             timed = false; strikeHold = false;
             var c = actMix.players[i].GetAnimationClip();
-            oneShotEnd = Time.time + (c.length / Mathf.Max(0.05f, speed)) * 0.9f;
+            // some captured moves start part-way in: the roll itself, the cast gesture (MixamoStyles.Start)
+            float st = MixamoStyles.Start.TryGetValue(clip, out var s0) ? s0 : 0f;
+            if (st > 0f) ActTime(i, st * c.length);
+            oneShotEnd = Time.time + (c.length * (1f - st) / Mathf.Max(0.05f, speed)) * 0.9f;
             lastSpeed = speed;
         }
         float lastSpeed = 1f;

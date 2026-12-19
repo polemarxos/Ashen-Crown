@@ -85,11 +85,11 @@ namespace AshenCrown
                 {
                     SwapClass(g, cls);
                     var h = g.me.hero;
-                    h.Teleport(c0 + new Vector3(-4f, 0, -3f)); h.yaw = 45f; h.transform.rotation = Quaternion.Euler(0, 45f, 0);
-                    h.testAim = c0 + new Vector3(2f, 0, 3f);
+                    h.Teleport(c0 + new Vector3(-2.5f, 0, -2f)); h.yaw = 45f; h.transform.rotation = Quaternion.Euler(0, 45f, 0);
+                    h.testAim = c0 + new Vector3(2.5f, 0, 3f);
                     g.cam.useShot = true;
-                    g.cam.shotOverride = c0 + new Vector3(-9f, 6f, -9f);
-                    g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(0, 1f, 0) - g.cam.shotOverride);
+                    g.cam.shotOverride = c0 + new Vector3(-6.5f, 3.4f, -4f);
+                    g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(0.5f, 1.6f, 1f) - g.cam.shotOverride);
                     for (int slot = 1; slot <= 4; slot++)
                     {
                         h.cd[slot] = 0;

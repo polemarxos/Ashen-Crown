@@ -210,9 +210,10 @@ namespace AshenCrown
             var go = new GameObject("Meteor");
             var f = Hero.Flat(from).sqrMagnitude > 0.01f ? Hero.Flat(from).normalized : Vector3.forward;
             go.transform.position = aim + Vector3.up * 42f - f * 24f;
-            float size = Mathf.Clamp(radius * 0.32f, 1.2f, 3.2f);
+            float size = Mathf.Clamp(radius * 0.3f, 1.0f, 2.2f);
             GameObject rock = null;
-            if (Art.HasModel("rock_09")) rock = Art.Prop("rock_09", size, go.transform, go.transform.position, Random.Range(0f, 360f));
+            foreach (var model in new[] { "namaqualand_boulder_04", "rock_09" })
+                if (!rock && Art.HasModel(model)) rock = Art.Prop(model, size, go.transform, go.transform.position, Random.Range(0f, 360f));
             if (!rock)
             {
                 rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -221,7 +222,8 @@ namespace AshenCrown
                 rock.transform.localScale = new Vector3(1f, 0.85f, 0.95f) * size;
             }
             foreach (var c in rock.GetComponentsInChildren<Collider>()) Object.Destroy(c);
-            var molten = Art.Lava(1f);
+            var molten = Art.Lava(1.5f);
+            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 1.8f);
             foreach (var r in rock.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = molten; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
             rock.transform.localPosition = Vector3.zero;
             go.AddComponent<MeteorFall>().Init(go.transform.position, aim, fall, radius, size, rock, molten);
@@ -403,7 +405,7 @@ namespace AshenCrown
             trails = list.ToArray();
             glow = new GameObject("MeteorLight").AddComponent<Light>();
             glow.transform.SetParent(transform, false);
-            glow.type = LightType.Point; glow.color = new Color(1f, 0.5f, 0.2f); glow.range = 30f; glow.intensity = 1.5f;
+            glow.type = LightType.Point; glow.color = new Color(1f, 0.5f, 0.2f); glow.range = 16f; glow.intensity = 0.8f;
             Sfx.Play("fire", to, 1f);
         }
 
@@ -415,15 +417,15 @@ namespace AshenCrown
                 float k = Mathf.Clamp01(t);
                 transform.position = Vector3.LerpUnclamped(from, to, k * k * (0.6f + 0.4f * k));   // speeding up
                 rock.transform.Rotate(spin * Time.deltaTime, Space.World);
-                if (glow) glow.intensity = Mathf.Lerp(1.5f, 6f, k);
+                if (glow) glow.intensity = Mathf.Lerp(0.8f, 2.4f, k);
                 if (k >= 1f) Land();
                 return;
             }
             // half-buried, glowing, cooling, then sinking away
             cool += Time.deltaTime;
             if (molten && molten.HasProperty("_EmissionColor"))
-                molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * Mathf.Lerp(3.2f, 0.15f, Mathf.Clamp01(cool / 7f)));
-            if (glow) glow.intensity = Mathf.Lerp(3f, 0f, Mathf.Clamp01(cool / 5f));
+                molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * Mathf.Lerp(1.8f, 0.1f, Mathf.Clamp01(cool / 7f)));
+            if (glow) glow.intensity = Mathf.Lerp(1.6f, 0f, Mathf.Clamp01(cool / 5f));
             if (cool > 9f) transform.position += Vector3.down * Time.deltaTime * size * 0.6f;
             if (cool > 12f) Destroy(gameObject);
         }
@@ -431,7 +433,7 @@ namespace AshenCrown
         void Land()
         {
             landed = true;
-            transform.position = to + Vector3.down * size * 0.35f;
+            transform.position = to + Vector3.down * size * 0.45f;
             rock.transform.rotation = Quaternion.Euler(Random.Range(-25f, 25f), Random.Range(0f, 360f), Random.Range(-25f, 25f));
             foreach (var ps in trails)
             {
@@ -443,7 +445,7 @@ namespace AshenCrown
             Vfx.Explosion(to, radius, Elem.Fire, 2.5f);
             Vfx.Shockwave(to, radius, new Color(1f, 0.55f, 0.2f));
             Vfx.Sparks(to + Vector3.up * 0.5f, new Color(1f, 0.65f, 0.25f), 14f, Quality.preset == 0 ? 30 : 70, 1.4f);
-            Fx.Light(to + Vector3.up * 3f, new Color(1f, 0.6f, 0.3f), radius * 5f, 6f, 0.5f);
+            Fx.Light(to + Vector3.up * 3f, new Color(1f, 0.6f, 0.3f), radius * 3f, 3f, 0.4f);
             if (to.y < 2f) Decals.Add(DecalKind.Scorch, to, radius * 2.2f);
             // the rock still burns a while where it landed
             Fx.Flame(transform, Vector3.up * size * 0.3f, size * 0.8f, new Color(1f, 0.5f, 0.15f));
