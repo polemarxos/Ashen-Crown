@@ -576,7 +576,9 @@ namespace AshenCrown
                 bool inRoom = e.room < 0 || g.roomState[e.room] != 1 || c.rooms[e.room].Contains(np, 0.5f);
                 if (c.Walkable(np) && inRoom) e.transform.position = np;
                 // knocked into a pool (pool cells can be off the walk grid: the blow carries them over the edge)
-                if (e.knockVel.sqrMagnitude > 4f) { EnvCheck(e, e.transform.position + e.knockVel.normalized * (e.def.radius + 0.3f)); if (!e.Alive) return; }
+                // the reach is where the blow would carry it before it stops (v²/2a at the 40 m/s² slow-down): pool
+                // edges are off the walk grid, so the body itself halts at the rim while the momentum goes on
+                if (e.knockVel.sqrMagnitude > 4f) { EnvCheck(e, e.transform.position + e.knockVel.normalized * (e.def.radius + 0.2f + e.knockVel.sqrMagnitude / 80f)); if (!e.Alive) return; }
                 e.knockVel = Vector3.MoveTowards(e.knockVel, Vector3.zero, 40f * dt);
             }
             if (e.stunT > 0) { e.stunT -= dt; e.state = 4; if (e.stunT <= 0) e.state = 1; return; }

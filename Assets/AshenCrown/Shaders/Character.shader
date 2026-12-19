@@ -20,6 +20,10 @@ Shader "AshenCrown/Character"
         _Cutoff ("Alpha cut-out (0 = solid)", Range(0,1)) = 0
         _EmissionMap ("Glow", 2D) = "black" {}
         _EmissionColor ("Glow colour", Color) = (0,0,0,1)
+        _GearTint ("Armour gear colour (a = its metalness)", Color) = (1,1,1,0)
+        _GearAmount ("Armour gear strength", Range(0,1)) = 0
+        _GearAll ("Gear on non-metal parts", Range(0,1)) = 0
+        _GearGlow ("Gear glow", Range(0,2)) = 0
     }
     SubShader
     {
@@ -29,8 +33,8 @@ Shader "AshenCrown/Character"
         #pragma surface surf Standard fullforwardshadows addshadow
         #pragma target 3.0
         sampler2D _MainTex, _BumpMap, _MetallicGlossMap, _EmissionMap;
-        fixed4 _Color, _RimColor, _EmissionColor;
-        half _BumpScale, _GlossMapScale, _HasMS, _Metallic, _Glossiness, _Rim, _Cutoff;
+        fixed4 _Color, _RimColor, _EmissionColor, _GearTint;
+        half _BumpScale, _GlossMapScale, _HasMS, _Metallic, _Glossiness, _Rim, _Cutoff, _GearAmount, _GearAll, _GearGlow;
         float _GlobalWet; half _LegWet, _Wound;
         float hash3 (float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
         float vnoise3 (float3 p)
@@ -50,6 +54,16 @@ Shader "AshenCrown/Character"
             float metal = lerp(_Metallic, ms.r, _HasMS);
             float smooth = lerp(_Glossiness, ms.a * _GlossMapScale, _HasMS);
             float3 n = UnpackNormal(tex2D(_BumpMap, IN.uv_MainTex)); n.xy *= _BumpScale; n = normalize(n);
+            // equipped armour on scanned bodies: the metal parts (and some of the rest on leather kits) take its finish
+            float gear = 0;
+            if (_GearAmount > 0.01)
+            {
+                gear = saturate(max(saturate((metal - 0.08) * 4), _GearAll)) * _GearAmount;
+                float lum = dot(c.rgb, float3(0.3, 0.59, 0.11));
+                c.rgb = lerp(c.rgb, _GearTint.rgb * (0.35 + lum * 1.3), gear);
+                metal = lerp(metal, _GearTint.a, gear);
+                smooth = lerp(smooth, max(smooth, 0.45 + _GearTint.a * 0.3), gear);
+            }
             float wet = saturate(max(_GlobalWet, _LegWet * saturate((0.6 - IN.worldPos.y) * 6)));
             o.Albedo = c.rgb * (1 - wet * (0.3 - 0.25 * metal));
             // wounds: blood blotches (on cloth and skin) and scratches (on metal) spread as health drops
@@ -68,7 +82,8 @@ Shader "AshenCrown/Character"
             o.Smoothness = lerp(smooth, max(smooth, 0.78), wet * 0.8);
             float rim = pow(1 - saturate(dot(normalize(IN.viewDir), n)), 3) * _Rim;
             o.Emission = rim * _RimColor.rgb * (unity_AmbientSky.rgb * 1.5 + 0.06)
-                       + tex2D(_EmissionMap, IN.uv_MainTex).rgb * _EmissionColor.rgb;
+                       + tex2D(_EmissionMap, IN.uv_MainTex).rgb * _EmissionColor.rgb
+                       + _GearTint.rgb * gear * _GearGlow * (0.6 + 0.4 * sin(_Time.y * 2.2 + IN.worldPos.y * 3));
         }
         ENDCG
     }

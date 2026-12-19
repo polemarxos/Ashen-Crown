@@ -16,6 +16,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +35,9 @@ jobs:
         id: ver
         run: echo "v=$(cat version.txt | tr -d '[:space:]').${{ github.run_number }}" >> "$GITHUB_OUTPUT"
 
+      - name: Docker Hub login (avoids the anonymous pull limit; skipped until the secrets exist)
+        if: ${{ env.DOCKERHUB_USERNAME != '' }}
+        run: echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}

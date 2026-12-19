@@ -19,6 +19,17 @@ C = {
     'MX_DeathBack': ('MG', 'Standing React Death Backward', 0),
     'MX_DiveRoll': ('BW', 'standing dive forward', 0),
     'MX_DodgeBack': ('BW', 'standing dodge backward', 0),
+    'MX_HitBack': ('MG', 'Standing React Small From Back', 0),
+    'MX_HitRight': ('MG', 'Standing React Small From Right', 0),
+    'MX_BigBack': ('MG', 'Standing React Large From Back', 0),
+    'MX_BigLeft': ('MG', 'Standing React Large From Left', 0),
+    'MX_BigRight': ('MG', 'Standing React Large From Right', 0),
+    'MX_DeathFwd': ('MG', 'Standing React Death Forward', 0),
+    'MX_DeathFwd2': ('BW', 'standing death forward 01', 0),
+    'MX_DeathLeft': ('MG', 'Standing React Death Left', 0),
+    'MX_DeathRight': ('MG', 'Standing React Death Right', 0),
+    'MX_SS_Death2': ('SS', 'sword and shield death (2)', 0),
+    'MX_ZB_Dying': ('ZS', 'zombie dying', 0),
     'MX_CrouchIdle': ('MG', 'Crouch Idle', 1),
     'MX_CrouchWalk': ('MG', 'Crouch Walk Forward', 1),
     # sword and shield
@@ -120,6 +131,11 @@ C = {
 H = {
     'Hit_Chest': 'MX_ReactFront', 'Hit_Head': 'MX_ReactHead', 'Hit_Knockback': 'MX_ReactLarge',
     'Death01': 'MX_DeathBack', 'Roll': 'MX_DiveRoll', 'Crouch_Idle_Loop': 'MX_CrouchIdle', 'Crouch_Fwd_Loop': 'MX_CrouchWalk',
+    # by where the blow came from (CharacterRig.Struck / Fall): pushed away from it, falling away from it
+    'Hit_Front': 'MX_ReactFront', 'Hit_Back': 'MX_HitBack', 'Hit_Left': 'MX_ReactLeft', 'Hit_Right': 'MX_HitRight',
+    'HitBig_Front': 'MX_ReactLarge', 'HitBig_Back': 'MX_BigBack', 'HitBig_Left': 'MX_BigLeft', 'HitBig_Right': 'MX_BigRight',
+    'Death_Front': 'MX_DeathBack', 'Death_Front2': 'MX_BW_Death', 'Death_Back': 'MX_DeathFwd', 'Death_Back2': 'MX_DeathFwd2',
+    'Death_Left': 'MX_DeathRight', 'Death_Right': 'MX_DeathLeft',
 }
 MG_LOCO = {
     'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
@@ -137,7 +153,7 @@ S = {
         'Sword_Heavy_A': 'MX_SS_Slash', 'Sword_Heavy_B': 'MX_SS_Slash3', 'Sword_Heavy_C': 'MX_SS_Slash5', 'Sword_Attack': 'MX_SS_Attack4',
         'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Sword_Block': 'MX_SS_Block', 'Flourish_Knight': 'MX_SS_PowerUp',
         'Hit_Chest': 'MX_SS_Impact', 'Hit_Head': 'MX_SS_Impact2', 'Hit_Knockback': 'MX_SS_Impact3', 'Death01': 'MX_SS_Death',
-        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle',
+        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle', 'Hit_Front': 'MX_SS_Impact', 'Death_Front': 'MX_SS_Death', 'Death_Back2': 'MX_SS_Death2',
     }),
     'Magic': dict(H, **MG_LOCO, **{
         'Idle_Loop': 'MX_MG_Idle', 'Sword_Idle': 'MX_MG_Idle', 'Spell_Simple_Idle_Loop': 'MX_MG_Idle2', 'Idle_Shield_Loop': 'MX_MG_Idle',
@@ -156,6 +172,7 @@ S = {
         'Sword_Regular_A': 'MX_AX_Horizontal', 'Sword_Regular_B': 'MX_AX_Backhand', 'Sword_Regular_C': 'MX_AX_Downward',
         'Sword_Heavy_D': 'MX_AX_Spin', 'Sword_Heavy_B': 'MX_AX_Combo', 'Sword_Attack': 'MX_AX_Horizontal', 'Idle_Rail_Call': 'MX_AX_Battlecry',
         'Hit_Chest': 'MX_AX_Gut', 'Hit_Head': 'MX_AX_ReactL', 'Hit_Knockback': 'MX_AX_ReactR', 'Crouch_Idle_Loop': 'MX_AX_CrouchIdle',
+        'Hit_Front': 'MX_AX_Gut', 'Hit_Left': 'MX_AX_ReactL', 'Hit_Right': 'MX_AX_ReactR',
     }),
     'Bow': dict(H, **{
         'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
@@ -164,7 +181,7 @@ S = {
         'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_BW_Run', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
         'Zombie_Walk_Fwd_Loop': 'MX_BW_Walk', 'Zombie_Run_Fwd_Loop': 'MX_BW_Run',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
-        'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead',
+        'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead', 'Death_Front': 'MX_BW_Death', 'Death_Front2': 'MX_DeathBack',
     }),
     'Zombie': dict(H, **{
         'Zombie_Idle_Loop': 'MX_ZB_Idle', 'Idle_Loop': 'MX_ZB_Idle', 'Sword_Idle': 'MX_ZB_Idle', 'Idle_Shield_Loop': 'MX_ZB_Idle',
@@ -174,6 +191,10 @@ S = {
         'Zombie_Scratch': 'MX_ZB_Attack', 'Zombie_Bite': 'MX_ZB_Punch', 'Sword_Regular_A': 'MX_ZB_Attack', 'Sword_Regular_B': 'MX_ZB_Punch',
         'Sword_Attack': 'MX_ZB_Attack', 'Zombie_Spawn': 'MX_ZB_StandUp', 'MonsterTransformation': 'MX_ZB_Scream',
         'Hit_Chest': 'MX_ZB_Hit', 'Hit_Head': 'MX_ZB_Hit', 'Hit_Knockback': 'MX_ZB_Hit2', 'Death01': 'MX_ZB_Death', 'Roll': '',
+        'Hit_Front': 'MX_ZB_Hit', 'Hit_Back': 'MX_ZB_Hit', 'Hit_Left': 'MX_ZB_Hit', 'Hit_Right': 'MX_ZB_Hit',
+        'HitBig_Front': 'MX_ZB_Hit2', 'HitBig_Back': 'MX_ZB_Hit2', 'HitBig_Left': 'MX_ZB_Hit2', 'HitBig_Right': 'MX_ZB_Hit2',
+        'Death_Front': 'MX_ZB_Death', 'Death_Front2': 'MX_ZB_Death', 'Death_Back': 'MX_ZB_Dying', 'Death_Back2': 'MX_ZB_Dying',
+        'Death_Left': 'MX_ZB_Death', 'Death_Right': 'MX_ZB_Dying',
     }),
     'Creature': dict(H, **{
         'Idle_Loop': 'MX_CR_Idle', 'Sword_Idle': 'MX_CR_Breath', 'Idle_Shield_Loop': 'MX_CR_Breath', 'Zombie_Idle_Loop': 'MX_CR_Breath',
@@ -182,6 +203,8 @@ S = {
         'Jog_Fwd_Loop': 'MX_CR_Run', 'Sprint_Loop': 'MX_CR_Run', 'Sprint_Shield_Loop': 'MX_CR_Run', 'Zombie_Run_Fwd_Loop': 'MX_CR_Run',
         'Sword_Attack': 'MX_CR_Swipe', 'Sword_Regular_A': 'MX_CR_Swipe', 'Sword_Regular_B': 'MX_CR_Punch', 'Sword_Heavy_Combo': 'MX_CR_Punch',
         'Sword_GroundPound': 'MX_CR_JumpAttack', 'MonsterTransformation': 'MX_CR_Roar', 'Death01': 'MX_CR_Death', 'Roll': '',
+        'Death_Front': 'MX_CR_Death', 'Death_Front2': 'MX_CR_Death', 'Death_Back': 'MX_CR_Death', 'Death_Back2': 'MX_CR_Death',
+        'Death_Left': 'MX_CR_Death', 'Death_Right': 'MX_CR_Death',
     }),
 }
 

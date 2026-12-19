@@ -512,8 +512,7 @@ namespace AshenCrown
                 // react to where the blow came from: from the front they reel back, from behind they stumble forward
                 var toFrom = Hero.Flat(from - transform.position).normalized;
                 bool front = Vector3.Dot(transform.forward, toFrom) > 0.2f;
-                string clip = amount >= 35 ? "Hit_Knockback" : front ? (Random.value < 0.5f ? "Hit_Chest" : "Hit_Head") : "Hit_Knockback";
-                rig.Play(clip, front ? 1.5f : 1.9f, 0.04f, amount >= 35);
+                rig.Struck(from, amount >= 35, front ? 1.5f : 1.9f, 0.04f);
             }
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
         }
@@ -544,7 +543,7 @@ namespace AshenCrown
             if (def.boss) Game.I.BossFell(this);
             pending.Clear();
             // ordinary enemies fall as ragdolls, pushed away from the last blow; bosses keep their death animation
-            if (def.boss) rig.Hold("Death01");
+            if (def.boss) rig.Fall(lastHitFrom);
             else
             {
                 var push = transform.position - lastHitFrom; push.y = 0;

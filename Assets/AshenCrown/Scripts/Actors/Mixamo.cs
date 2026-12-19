@@ -41,6 +41,10 @@ namespace AshenCrown
             ["Guard_Loop"] = "Idle_Shield_Loop",
             ["Flourish_Knight"] = "Shield_OneShot",
             ["Flourish_Pyro"] = "Spell_Simple_Shoot",
+            ["Hit_Front"] = "Hit_Chest", ["Hit_Back"] = "Hit_Knockback", ["Hit_Left"] = "Hit_Head", ["Hit_Right"] = "Hit_Head",
+            ["HitBig_Front"] = "Hit_Knockback", ["HitBig_Back"] = "Hit_Knockback", ["HitBig_Left"] = "Hit_Knockback", ["HitBig_Right"] = "Hit_Knockback",
+            ["Death_Front"] = "Death01", ["Death_Front2"] = "Death01", ["Death_Back"] = "Death01", ["Death_Back2"] = "Death01",
+            ["Death_Left"] = "Death01", ["Death_Right"] = "Death01",
         };
 
         public static bool Off;   // autotest / fallback switch: everyone on the old bodies

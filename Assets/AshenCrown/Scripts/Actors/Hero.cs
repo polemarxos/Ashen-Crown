@@ -920,8 +920,11 @@ namespace AshenCrown
             }
         }
 
+        Vector3 lastFrom;   // where the last blow came from: hits and the fall go away from it
+
         public void TakeHit(int amount, Vector3 from, HitFx fx = HitFx.None)
         {
+            lastFrom = from;
             if (down) return;
             if (Game.I.godMode) { if (iframeT <= 0 && rollT <= 0.1f) Game.I.godDamage += amount; return; }
             if (local && iframeT <= 0 && rollT <= 0.1f && amount > 0) { RunStats.damageTaken += amount; RunStats.hurtThisRoom = true; }
@@ -987,8 +990,8 @@ namespace AshenCrown
                 return;
             }
             if (hp <= 0) GoDown();
-            else if (castLock <= 0 && rollT <= 0 && dmg >= 25) rig.Play("Hit_Knockback", 1.3f, 0.05f, true);
-            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Play(Random.value < 0.5f ? "Hit_Chest" : "Hit_Head", 1.4f, 0.05f);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 25) rig.Struck(from, true, 1.3f);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Struck(from, false, 1.4f);
         }
 
         public void Heal(int amount)
@@ -1004,7 +1007,7 @@ namespace AshenCrown
         {
             hp = 0; down = true;
             if (local) RunStats.falls++;
-            rig.Hold("Death01");
+            rig.Fall(lastFrom);
             Sfx.Play("death", Pos, 0.9f);
             if (Lv(Up.SecondLife) > 0 && !info.secondLifeUsed)
             {
@@ -1046,7 +1049,7 @@ namespace AshenCrown
             hp = h; maxHp = Mathf.Max(1, mh); remoteFlags = f;
             bool wasDown = down;
             down = (f & 8) != 0;
-            if (down && !wasDown) { rig.Hold("Death01"); Sfx.Play("death", pos, 0.8f); }
+            if (down && !wasDown) { rig.Fall(pos + rig.transform.forward); Sfx.Play("death", pos, 0.8f); }
             if (!down && wasDown) { rig.Clear(); Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.6f), 1.5f, 40, 1f, 0.4f); }
             snaps.Add(new Snap { t = t, pos = pos, yaw = y, anim = a });
             if (snaps.Count > 30) snaps.RemoveAt(0);

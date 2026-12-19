@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 9;
+        public override uint GetVersion() => 10;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -77,7 +77,7 @@ namespace AshenCrown.EditorTools
                 mi.importAnimation = anim;
                 mi.animationCompression = ModelImporterAnimationCompression.Optimal;
                 mi.materialImportMode = ModelImporterMaterialImportMode.None;   // materials come from Resources/Mats (ArtSetup)
-                mi.isReadable = false;
+                mi.isReadable = !anim;   // bodies: cloth reads the robes' vertices (ScanCloth)
                 mi.addCollider = false;
             }
             else if (assetPath.Contains("/Art/Characters/"))
