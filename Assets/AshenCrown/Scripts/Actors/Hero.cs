@@ -863,12 +863,29 @@ namespace AshenCrown
                     break;
                 case Eff.Fireball:
                     foreach (var d in SplitDirs(Flat(aim - pos).normalized))
-                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
-                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1f); Sfx.Play("boom", p, 0.8f); });
+                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.8f,
+                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1.35f); Vfx.Shockwave(p, ab.radius * 0.7f, new Color(1f, 0.55f, 0.2f)); Sfx.Play("boom", p, 0.8f); });
+                    if (rig.handR) Vfx.ElementBurst(rig.handR.position, Elem.Fire, 0.6f);   // the flame gathers in the hand as it is thrown
                     Sfx.Play("fire", pos, 0.7f);
                     break;
                 case Eff.Dash:
                     Fx.Burst(pos + Vector3.up, col * 0.8f, 1f, 20, 0.4f);
+                    {
+                        var end = pos + Flat(dir).normalized * ab.range * 0.85f;
+                        if (def.id == HeroClass.Rogue)
+                        {
+                            // shadow step: gone in smoke, back out of smoke, a dark streak between
+                            Vfx.ElementBurst(pos + Vector3.up, Elem.Shadow, 1.4f);
+                            for (int k = 1; k <= 4; k++) { var at = Vector3.Lerp(pos, end, k / 5f); Game.I.After(0.05f * k, () => Vfx.ElementBurst(at + Vector3.up, Elem.Shadow, 0.7f)); }
+                            Game.I.After(0.28f, () => Vfx.ElementBurst(end + Vector3.up, Elem.Shadow, 1.4f));
+                        }
+                        else
+                        {
+                            // shield bash: dust kicked up along the charge, a ringing impact at the end
+                            Vfx.Impact(pos + Vector3.up * 0.2f, -Flat(dir), ImpactKind.Dust, 10);
+                            Game.I.After(0.3f, () => { Vfx.Shockwave(end, 2.2f, new Color(0.9f, 0.85f, 0.7f)); Vfx.Sparks(end + Vector3.up * 1.1f, new Color(1f, 0.85f, 0.5f), 7f, 24); });
+                        }
+                    }
                     Sfx.Play(def.id == HeroClass.Knight ? "metal" : "roll", pos, 0.7f);
                     break;
                 case Eff.Blink:
