@@ -992,7 +992,7 @@ namespace AshenCrown
             {
                 Settings.cls = HeroClass.Pyromancer;
                 // wear the third Pyromancer armour (earned): the host must see it on this hero
-                Feats.Award(Feat.CrownBreaker);
+                bool af = AllowFeats; AllowFeats = true; Feats.Award(Feat.CrownBreaker); AllowFeats = af;
                 var look = Custom.Load(HeroClass.Pyromancer);
                 look.Put(0, Mixamo.SkinBody("C_Pyro", 2)); look.Save(HeroClass.Pyromancer);
                 Log($"client: wearing armour {Mixamo.SkinIndex("C_Pyro", Custom.Load(HeroClass.Pyromancer))}");
