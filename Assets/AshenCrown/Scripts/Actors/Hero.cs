@@ -263,6 +263,11 @@ namespace AshenCrown
                     else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
                     { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
                 }
+                // pushing off from a stand into a run: the first strides lean in
+                if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
+                    && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
+                { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
+                standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
                 curVel = Vector3.MoveTowards(curVel, target, accel * dt);
                 vel = curVel;
                 rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
@@ -345,7 +350,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
-        float footworkAt;
+        float standT, footworkAt;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;
@@ -671,7 +676,7 @@ namespace AshenCrown
         {
             spinT -= dt;
             spinTick -= dt;
-            if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Light_C" : "Sword_Light_D", 2.2f, 0.05f); Fx.Slash(Pos, Flat(transform.forward), 4f, 360, new Color(0.6f, 0.9f, 0.6f, 0.5f)); Sfx.Play("swing", Pos, 0.6f); }
+            if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Regular_A" : "Sword_Regular_B", 2.2f, 0.05f); Fx.Slash(Pos, Flat(transform.forward), 4f, 360, new Color(0.6f, 0.9f, 0.6f, 0.5f)); Sfx.Play("swing", Pos, 0.6f); }
             yaw += 900 * dt;
         }
 
@@ -874,7 +879,7 @@ namespace AshenCrown
         void LateUpdate()
         {
             LateUpdate_Sweep();
-            if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Light_C" : "Sword_Light_D", 2.2f, 0.05f); } }
+            if (!local && spinT > 0) { spinT -= Time.deltaTime; spinTick -= Time.deltaTime; if (spinTick <= 0) { spinTick = 0.5f; rig.Play(swing++ % 2 == 0 ? "Sword_Regular_A" : "Sword_Regular_B", 2.2f, 0.05f); } }
         }
 
         // ------------------------------------------------------------ health (owner)

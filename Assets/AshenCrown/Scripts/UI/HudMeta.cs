@@ -150,13 +150,23 @@ namespace AshenCrown
             bool scanned = Mixamo.For(ClassDef.Get(me.cls).mat) != null;
             if (scanned)
             {
-                GUI.Label(new Rect(r.x + 24 * k, y, r.width - 48 * k, 60 * k), "A full-body scan in real armour: the face and gear are fixed. Choose the weapon's finish.", new GUIStyle(small) { wordWrap = true });
+                GUI.Label(new Rect(r.x + 24 * k, y, r.width - 48 * k, 60 * k), "Full-body scans in real armour. Choose which one you wear and the weapon's finish.", new GUIStyle(small) { wordWrap = true });
                 y += 70 * k;
+                // the armour: one of the class's scans (more are earned through Feats)
+                string cmat = ClassDef.Get(me.cls).mat;
+                var names = Mixamo.SkinNames.TryGetValue(cmat, out var sn) ? sn : new[] { "Default" };
+                int cur = Mixamo.SkinIndex(cmat, me.look), nxt = cur;
+                GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, 170 * k, 30 * k), "Armour", label);
+                if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) nxt = StepSkin(cur, -1, names.Length);
+                GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), names[Mathf.Min(cur, names.Length - 1)], new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = Gold } });
+                if (Button(new Rect(r.x + 494 * k, y, 44 * k, 40 * k), ">")) nxt = StepSkin(cur, 1, names.Length);
+                if (nxt != cur) { me.look.Put(0, Mixamo.SkinBody(cmat, nxt)); changed = true; }
+                y += rowH;
             }
             for (int fi = scanned ? 6 : 0; fi < 7; fi++)
             {
                 var opts = Custom.Options(fi);
-                int v = me.look.Get(fi);
+                int v = Mathf.Min(me.look.Get(fi), opts.Length - 1);
                 bool helm = fi == 2 && me.cls == HeroClass.Knight;
                 GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, 170 * k, 30 * k), Custom.Fields[fi], label);
                 if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) { v = Step(fi, v, -1, opts.Length); changed = true; }
@@ -169,7 +179,8 @@ namespace AshenCrown
             // what's still locked
             int locked = 0;
             for (int fi = scanned ? 6 : 2; fi < 7; fi++) for (int v = 0; v < Custom.Options(fi).Length; v++) if (!Custom.Open(fi, v)) locked++;
-            GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, r.width - 48 * k, 44 * k), locked > 0 ? $"{locked} more styles, dyes and finishes are earned through Feats." : "Every style is yours.", new GUIStyle(small) { wordWrap = true });
+            if (scanned && Mixamo.SkinNames.TryGetValue(ClassDef.Get(me.cls).mat, out var all)) for (int v = 0; v < all.Length; v++) if (!Custom.SkinOpen(v)) locked++;
+            GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, r.width - 48 * k, 44 * k), locked > 0 ? $"{locked} more armours, styles and finishes are earned through Feats." : "Every style is yours.", new GUIStyle(small) { wordWrap = true });
             if (changed)
             {
                 me.look.Save(me.cls);
@@ -179,6 +190,16 @@ namespace AshenCrown
             }
             if (Button(new Rect(r.x + 24 * k, r.yMax - 70 * k, 240 * k, 52 * k), "Reset")) { me.look = Custom.Default(me.cls); me.look.Save(me.cls); g.RefreshMenuHero(); g.LobbyChanged(); }
             if (Button(new Rect(r.xMax - 264 * k, r.yMax - 70 * k, 240 * k, 52 * k), "Done")) CloseCustomize(g);
+        }
+
+        static int StepSkin(int v, int dir, int n)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                v = (v + dir + n) % n;
+                if (Custom.SkinOpen(v)) return v;
+            }
+            return v;
         }
 
         static int Step(int field, int v, int dir, int n)

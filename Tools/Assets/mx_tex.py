@@ -15,11 +15,14 @@ for d in (tout, cout):
 
 # how metallic each character's shiny parts are (Mixamo gives only a specular map)
 METAL = {'Paladin J Nordstrom': 0.9, 'castle_guard_01': 0.8, 'Knight D Pelegrini': 0.6, 'Nightshade J Friedrich': 0.7,
-         'Vampire A Lusth': 0.5, 'Erika Archer': 0.2}
+         'Vampire A Lusth': 0.5, 'Erika Archer': 0.2,
+         'Castle Guard 02': 0.8, 'Maria J J Ong': 0.8, 'Uriel A Plotexia': 0.9, 'Dreyar By M.Aure': 0.7, 'Heraklios By A. Dizon': 0.6,
+         'Demon T Wiezzorek': 0.4, 'Ganfaul M Aure': 0.3, 'Kachujin G Rosales': 0.4, 'Arissa': 0.3, 'Eve By J.Gonzales': 0.5,
+         'Medea By M. Arrebola': 0.4, 'Peasant Man': 0.1, 'Survivor A Lusth': 0.2, 'Brute': 0.3}
 MAX = 2048
 data = {}
 
-def clean(s): return ''.join(ch for ch in s if ch.isalnum())
+def clean(s): return ''.join(ch for ch in s if ch.isalnum()) + ('B' if s.endswith('_') else '')
 
 def fit(im, m=MAX):
     if max(im.size) > m: im = im.resize((m, m) if im.size[0] == im.size[1] else (m, int(im.size[1] * m / im.size[0])), Image.LANCZOS)

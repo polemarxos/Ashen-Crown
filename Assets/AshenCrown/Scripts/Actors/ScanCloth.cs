@@ -14,6 +14,8 @@ namespace AshenCrown
         static readonly HashSet<string> Robed = new HashSet<string>
         {
             "KnightDPelegrini", "NightshadeJFriedrich", "VampireALusth", "CastleGuard01", "PaladinJNordstrom", "MawJLaygo",
+            "GanfaulMAure", "MedeaByMArrebola", "Arissa", "MariaJJOng", "UrielAPlotexia", "DreyarByMAure", "HerakliosByADizon",
+            "KachujinGRosales", "DemonTWiezzorek", "CastleGuard02", "EveByJGonzales",
         };
 
         public static int Add(CharacterRig rig)

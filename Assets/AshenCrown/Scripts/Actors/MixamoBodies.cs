@@ -25,10 +25,6 @@ namespace AshenCrown
             {
                 ["MAW"] = new[] { "MX_MawJLaygo_MAWMAT" },
             },
-            ["Mutant"] = new Dictionary<string, string[]>
-            {
-                ["MutantMesh"] = new[] { "MX_Mutant_mutantM" },
-            },
             ["NightshadeJFriedrich"] = new Dictionary<string, string[]>
             {
                 ["Nightshade"] = new[] { "MX_NightshadeJFriedrich_NightshadeMAT" },
@@ -63,6 +59,111 @@ namespace AshenCrown
             ["CastleGuard01"] = new Dictionary<string, string[]>
             {
                 ["Guard02"] = new[] { "MX_CastleGuard01_Guard02" },
+            },
+            ["Arissa"] = new Dictionary<string, string[]>
+            {
+                ["arissa:Cloak_Geo"] = new[] { "MX_Arissa_ArissaMAT" },
+                ["arissa:Weapons_Geo"] = new[] { "MX_Arissa_ArissaMAT" },
+                ["arissa:Skirt_Geo"] = new[] { "MX_Arissa_ArissaMAT" },
+                ["arissa:Body_Geo"] = new[] { "MX_Arissa_ArissaMAT" },
+            },
+            ["Brute"] = new Dictionary<string, string[]>
+            {
+                ["MaleBruteA_Eyelashes"] = new[] { "MX_Brute_LashesMAT4" },
+                ["MaleBruteA_Shoes"] = new[] { "MX_Brute_MaleBruteAShoes6" },
+                ["MaleBruteA_Bottoms"] = new[] { "MX_Brute_MaleBruteABottom5" },
+                ["BattleAxe_GEO"] = new[] { "MX_Brute_blinn7" },
+                ["MaleBruteA_Eyes"] = new[] { "MX_Brute_EyeSpecMAT4" },
+                ["MaleBruteA_Earrings"] = new[] { "MX_Brute_phong4" },
+                ["MaleBruteA_Body"] = new[] { "MX_Brute_BodyMAT4", "MX_Brute_EyeSpecMAT2" },
+                ["MaleBruteA_Moustaches"] = new[] { "MX_Brute_MaleBruteAMoustache5" },
+                ["MaleBruteA_Hair"] = new[] { "MX_Brute_MaleBruteAHair6" },
+            },
+            ["CastleGuard02"] = new Dictionary<string, string[]>
+            {
+                ["Guard03_Mesh"] = new[] { "MX_CastleGuard02_Guard03" },
+            },
+            ["Ch30Nonpbr"] = new Dictionary<string, string[]>
+            {
+                ["Ch30"] = new[] { "MX_Ch30Nonpbr_Ch30Body1", "MX_Ch30Nonpbr_Ch30Body" },
+            },
+            ["DemonTWiezzorek"] = new Dictionary<string, string[]>
+            {
+                ["LP_shoulder2"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_shoulder1"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_Eyes_ring"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_lower_armor_horns"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_Lower_shoes"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_upper_cloth"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_shoulder_rings"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+                ["LP_Upper_body"] = new[] { "MX_DemonTWiezzorek_DemonMAT" },
+            },
+            ["DreyarByMAure"] = new Dictionary<string, string[]>
+            {
+                ["Dreyar"] = new[] { "MX_DreyarByMAure_dreyarM3" },
+            },
+            ["EveByJGonzales"] = new Dictionary<string, string[]>
+            {
+                ["Mesh"] = new[] { "MX_EveByJGonzales_SpacePirateM" },
+            },
+            ["GanfaulMAure"] = new Dictionary<string, string[]>
+            {
+                ["Ganfaul"] = new[] { "MX_GanfaulMAure_GanfaulBody" },
+            },
+            ["HerakliosByADizon"] = new Dictionary<string, string[]>
+            {
+                ["Mesh"] = new[] { "MX_HerakliosByADizon_BattalionLeaderMAT", "MX_HerakliosByADizon_phong1" },
+            },
+            ["KachujinGRosales"] = new Dictionary<string, string[]>
+            {
+                ["Kachujin"] = new[] { "MX_KachujinGRosales_kachujinMAT", "MX_KachujinGRosales_kachujinMATB" },
+            },
+            ["MariaJJOng"] = new Dictionary<string, string[]>
+            {
+                ["Maria_J_J_Ong"] = new[] { "MX_MariaJJOng_mariaM1" },
+            },
+            ["MedeaByMArrebola"] = new Dictionary<string, string[]>
+            {
+                ["Mdea_mesh"] = new[] { "MX_MedeaByMArrebola_MdeaMAT", "MX_MedeaByMArrebola_MdeaMATB" },
+            },
+            ["PeasantMan"] = new Dictionary<string, string[]>
+            {
+                ["Peasant_Man"] = new[] { "MX_PeasantMan_PeasantMan02" },
+            },
+            ["PumpkinhulkLShaw"] = new Dictionary<string, string[]>
+            {
+                ["PumpkinHulk"] = new[] { "MX_PumpkinhulkLShaw_PumpkinHulkMaterial" },
+            },
+            ["SurvivorALusth"] = new Dictionary<string, string[]>
+            {
+                ["Survivor"] = new[] { "MX_SurvivorALusth_survivorMAT1", "MX_SurvivorALusth_survivorMAT" },
+            },
+            ["UrielAPlotexia"] = new Dictionary<string, string[]>
+            {
+                ["polySurface22"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface20"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface19"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface18"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface15"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface10"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface5"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface24"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface26"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface17"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface9"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface6"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface2"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface23"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface21"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface12"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface7"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface4"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface1"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface16"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface14"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface13"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface8"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
+                ["polySurface3"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
             },
         };
     }

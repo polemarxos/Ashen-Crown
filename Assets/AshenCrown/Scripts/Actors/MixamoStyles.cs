@@ -7,7 +7,7 @@ namespace AshenCrown
 {
     public static class MixamoStyles
     {
-        public static readonly HashSet<string> Loops = new HashSet<string> { "MX_AX_CrouchIdle", "MX_AX_Idle", "MX_AX_Run", "MX_AX_RunBack", "MX_AX_TurnL", "MX_AX_TurnR", "MX_AX_Walk", "MX_AX_WalkBack", "MX_AX_WalkL", "MX_AX_WalkR", "MX_BW_Aim", "MX_BW_Idle", "MX_BW_Run", "MX_BW_RunBack", "MX_BW_RunL", "MX_BW_RunR", "MX_BW_Walk", "MX_BW_WalkBack", "MX_BW_WalkL", "MX_BW_WalkR", "MX_CR_Breath", "MX_CR_Idle", "MX_CR_Run", "MX_CR_TurnL", "MX_CR_TurnR", "MX_CR_Walk", "MX_CrouchIdle", "MX_CrouchWalk", "MX_MG_Idle", "MX_MG_Idle2", "MX_MG_Run", "MX_MG_RunBack", "MX_MG_RunL", "MX_MG_RunR", "MX_MG_Sprint", "MX_MG_Walk", "MX_MG_WalkBack", "MX_MG_WalkL", "MX_MG_WalkR", "MX_SS_BlockIdle", "MX_SS_CrouchIdle", "MX_SS_Idle", "MX_SS_IdleCalm", "MX_SS_Run", "MX_SS_RunBack", "MX_SS_RunL", "MX_SS_RunR", "MX_SS_StrafeL", "MX_SS_StrafeR", "MX_SS_TurnL", "MX_SS_TurnR", "MX_SS_Walk", "MX_SS_WalkBack", "MX_TurnL", "MX_TurnR", "MX_ZB_Idle", "MX_ZB_Run", "MX_ZB_TurnR", "MX_ZB_Walk" };
+        public static readonly HashSet<string> Loops = new HashSet<string> { "MX_AX_CrouchIdle", "MX_AX_Idle", "MX_AX_Run", "MX_AX_RunBack", "MX_AX_TurnL", "MX_AX_TurnR", "MX_AX_Walk", "MX_AX_WalkBack", "MX_AX_WalkL", "MX_AX_WalkR", "MX_BW_Aim", "MX_BW_Idle", "MX_BW_Run", "MX_BW_RunBack", "MX_BW_RunL", "MX_BW_RunR", "MX_BW_Walk", "MX_BW_WalkBack", "MX_BW_WalkL", "MX_BW_WalkR", "MX_CR_Breath", "MX_CR_Idle", "MX_CR_Run", "MX_CR_TurnL", "MX_CR_TurnR", "MX_CR_Walk", "MX_CrouchIdle", "MX_CrouchWalk", "MX_DG_Idle", "MX_JogBL", "MX_JogBR", "MX_JogFL", "MX_JogFR", "MX_MG_Idle", "MX_MG_Idle2", "MX_MG_Run", "MX_MG_RunBack", "MX_MG_RunL", "MX_MG_RunR", "MX_MG_Sprint", "MX_MG_Walk", "MX_MG_WalkBack", "MX_MG_WalkL", "MX_MG_WalkR", "MX_SS_BlockIdle", "MX_SS_CrouchIdle", "MX_SS_Idle", "MX_SS_IdleCalm", "MX_SS_Run", "MX_SS_RunBack", "MX_SS_RunL", "MX_SS_RunR", "MX_SS_StrafeL", "MX_SS_StrafeR", "MX_SS_TurnL", "MX_SS_TurnR", "MX_SS_Walk", "MX_SS_WalkBack", "MX_TurnL", "MX_TurnR", "MX_ZB_Idle", "MX_ZB_Run", "MX_ZB_TurnR", "MX_ZB_Walk" };
 
         public static readonly Dictionary<string, Dictionary<string, string>> Map = new Dictionary<string, Dictionary<string, string>>
         {
@@ -23,15 +23,16 @@ namespace AshenCrown
                 ["Hit_Head"] = "MX_SS_Impact2", ["Hit_Knockback"] = "MX_SS_Impact3", ["Hit_Left"] = "MX_ReactLeft",
                 ["Hit_Right"] = "MX_HitRight", ["Idle_Loop"] = "MX_SS_Idle", ["Idle_Shield_Loop"] = "MX_SS_IdleCalm",
                 ["Jog_Fwd_Loop"] = "MX_SS_Run", ["Pivot_180"] = "MX_SS_Pivot", ["Roll"] = "MX_DiveRoll",
-                ["Run_Bwd_Loop"] = "MX_SS_RunBack", ["Run_L_Loop"] = "MX_SS_RunL", ["Run_R_Loop"] = "MX_SS_RunR",
-                ["Run_Stop"] = "MX_RunStop", ["Shield_OneShot"] = "MX_SS_Block", ["Sprint_Loop"] = "MX_SS_Run",
-                ["Sprint_Shield_Loop"] = "MX_SS_Run", ["Sword_Attack"] = "MX_SS_Attack4", ["Sword_Block"] = "MX_SS_Block",
-                ["Sword_GroundPound"] = "MX_SS_Leap", ["Sword_Heavy_A"] = "MX_SS_Slash", ["Sword_Heavy_B"] = "MX_SS_Slash3",
-                ["Sword_Heavy_C"] = "MX_SS_Slash5", ["Sword_Idle"] = "MX_SS_Idle", ["Turn_L_Loop"] = "MX_SS_TurnL",
-                ["Turn_R_Loop"] = "MX_SS_TurnR", ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_SS_WalkBack",
-                ["Walk_Bwd_R_Loop"] = "", ["Walk_Formal_Loop"] = "MX_SS_Walk", ["Walk_Fwd_L_Loop"] = "",
-                ["Walk_Fwd_Loop"] = "MX_SS_Walk", ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_SS_StrafeL",
-                ["Walk_R_Loop"] = "MX_SS_StrafeR",
+                ["Run_Bwd_L_Loop"] = "MX_JogBL", ["Run_Bwd_Loop"] = "MX_SS_RunBack", ["Run_Bwd_R_Loop"] = "MX_JogBR",
+                ["Run_Fwd_L_Loop"] = "MX_JogFL", ["Run_Fwd_R_Loop"] = "MX_JogFR", ["Run_L_Loop"] = "MX_SS_RunL",
+                ["Run_R_Loop"] = "MX_SS_RunR", ["Run_Start"] = "MX_RunStart", ["Run_Stop"] = "MX_RunStop",
+                ["Shield_OneShot"] = "MX_SS_Block", ["Sprint_Loop"] = "MX_SS_Run", ["Sprint_Shield_Loop"] = "MX_SS_Run",
+                ["Sword_Attack"] = "MX_SS_Attack4", ["Sword_Block"] = "MX_SS_Block", ["Sword_GroundPound"] = "MX_SS_Leap",
+                ["Sword_Heavy_A"] = "MX_SS_Slash", ["Sword_Heavy_B"] = "MX_SS_Slash3", ["Sword_Heavy_C"] = "MX_SS_Slash5",
+                ["Sword_Idle"] = "MX_SS_Idle", ["Turn_L_Loop"] = "MX_SS_TurnL", ["Turn_R_Loop"] = "MX_SS_TurnR",
+                ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_SS_WalkBack", ["Walk_Bwd_R_Loop"] = "",
+                ["Walk_Formal_Loop"] = "MX_SS_Walk", ["Walk_Fwd_L_Loop"] = "", ["Walk_Fwd_Loop"] = "MX_SS_Walk",
+                ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_SS_StrafeL", ["Walk_R_Loop"] = "MX_SS_StrafeR",
             },
             ["Magic"] = new Dictionary<string, string>
             {
@@ -45,8 +46,10 @@ namespace AshenCrown
                 ["Hit_Chest"] = "MX_ReactFront", ["Hit_Front"] = "MX_ReactFront", ["Hit_Head"] = "MX_ReactLeft",
                 ["Hit_Knockback"] = "MX_ReactLarge", ["Hit_Left"] = "MX_ReactLeft", ["Hit_Right"] = "MX_HitRight",
                 ["Idle_Loop"] = "MX_MG_Idle", ["Idle_Shield_Loop"] = "MX_MG_Idle", ["Jog_Fwd_Loop"] = "MX_MG_Run",
-                ["OverhandThrow"] = "MX_MG_Cast2H", ["Roll"] = "MX_DiveRoll", ["Run_Bwd_Loop"] = "MX_MG_RunBack",
-                ["Run_L_Loop"] = "MX_MG_RunL", ["Run_R_Loop"] = "MX_MG_RunR", ["Run_Stop"] = "MX_RunStop",
+                ["OverhandThrow"] = "MX_MG_Cast2H", ["Pivot_180"] = "MX_RunPivot", ["Roll"] = "MX_DiveRoll",
+                ["Run_Bwd_L_Loop"] = "MX_JogBL", ["Run_Bwd_Loop"] = "MX_MG_RunBack", ["Run_Bwd_R_Loop"] = "MX_JogBR",
+                ["Run_Fwd_L_Loop"] = "MX_JogFL", ["Run_Fwd_R_Loop"] = "MX_JogFR", ["Run_L_Loop"] = "MX_MG_RunL",
+                ["Run_R_Loop"] = "MX_MG_RunR", ["Run_Start"] = "MX_RunStart", ["Run_Stop"] = "MX_RunStop",
                 ["Spell_Simple_Idle_Loop"] = "MX_MG_Idle2", ["Spell_Simple_Shoot"] = "MX_MG_Cast1H", ["Sprint_Loop"] = "MX_MG_Sprint",
                 ["Sprint_Shield_Loop"] = "MX_MG_Run", ["Sword_Idle"] = "MX_MG_Idle", ["Turn_L_Loop"] = "MX_TurnL",
                 ["Turn_R_Loop"] = "MX_TurnR", ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_MG_WalkBack",
@@ -63,14 +66,17 @@ namespace AshenCrown
                 ["HitBig_Back"] = "MX_BigBack", ["HitBig_Front"] = "MX_ReactLarge", ["HitBig_Left"] = "MX_BigLeft",
                 ["HitBig_Right"] = "MX_BigRight", ["Hit_Back"] = "MX_HitBack", ["Hit_Chest"] = "MX_ReactFront",
                 ["Hit_Front"] = "MX_ReactFront", ["Hit_Head"] = "MX_ReactLeft", ["Hit_Knockback"] = "MX_ReactLarge",
-                ["Hit_Left"] = "MX_ReactLeft", ["Hit_Right"] = "MX_HitRight", ["Idle_Loop"] = "MX_BW_Idle",
-                ["Jog_Fwd_Loop"] = "MX_MG_Run", ["Roll"] = "MX_DiveRoll", ["Run_Bwd_Loop"] = "MX_MG_RunBack",
-                ["Run_L_Loop"] = "MX_MG_RunL", ["Run_R_Loop"] = "MX_MG_RunR", ["Run_Stop"] = "MX_RunStop",
-                ["Sprint_Loop"] = "MX_MG_Sprint", ["Sprint_Shield_Loop"] = "MX_MG_Run", ["Turn_L_Loop"] = "MX_TurnL",
-                ["Turn_R_Loop"] = "MX_TurnR", ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_MG_WalkBack",
-                ["Walk_Bwd_R_Loop"] = "", ["Walk_Formal_Loop"] = "MX_MG_Walk", ["Walk_Fwd_L_Loop"] = "",
-                ["Walk_Fwd_Loop"] = "MX_MG_Walk", ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_MG_WalkL",
-                ["Walk_R_Loop"] = "MX_MG_WalkR",
+                ["Hit_Left"] = "MX_ReactLeft", ["Hit_Right"] = "MX_HitRight", ["Idle_Loop"] = "MX_DG_Idle",
+                ["Jog_Fwd_Loop"] = "MX_MG_Run", ["Pivot_180"] = "MX_RunPivot", ["Roll"] = "MX_DiveRoll",
+                ["Run_Bwd_L_Loop"] = "MX_JogBL", ["Run_Bwd_Loop"] = "MX_MG_RunBack", ["Run_Bwd_R_Loop"] = "MX_JogBR",
+                ["Run_Fwd_L_Loop"] = "MX_JogFL", ["Run_Fwd_R_Loop"] = "MX_JogFR", ["Run_L_Loop"] = "MX_MG_RunL",
+                ["Run_R_Loop"] = "MX_MG_RunR", ["Run_Start"] = "MX_RunStart", ["Run_Stop"] = "MX_RunStop",
+                ["Sprint_Loop"] = "MX_MG_Sprint", ["Sprint_Shield_Loop"] = "MX_MG_Run", ["Sword_Idle"] = "MX_DG_Idle",
+                ["Sword_Light_A"] = "MX_DG_Stab1", ["Sword_Light_B"] = "MX_DG_Stab2", ["Sword_Light_C"] = "MX_DG_Stab3",
+                ["Sword_Light_D"] = "MX_DG_Double", ["Turn_L_Loop"] = "MX_TurnL", ["Turn_R_Loop"] = "MX_TurnR",
+                ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_MG_WalkBack", ["Walk_Bwd_R_Loop"] = "",
+                ["Walk_Formal_Loop"] = "MX_MG_Walk", ["Walk_Fwd_L_Loop"] = "", ["Walk_Fwd_Loop"] = "MX_MG_Walk",
+                ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_MG_WalkL", ["Walk_R_Loop"] = "MX_MG_WalkR",
             },
             ["Axe"] = new Dictionary<string, string>
             {
@@ -82,8 +88,10 @@ namespace AshenCrown
                 ["HitBig_Right"] = "MX_BigRight", ["Hit_Back"] = "MX_HitBack", ["Hit_Chest"] = "MX_AX_Gut",
                 ["Hit_Front"] = "MX_AX_Gut", ["Hit_Head"] = "MX_AX_ReactL", ["Hit_Knockback"] = "MX_AX_ReactR",
                 ["Hit_Left"] = "MX_AX_ReactL", ["Hit_Right"] = "MX_AX_ReactR", ["Idle_Loop"] = "MX_AX_Idle",
-                ["Idle_Rail_Call"] = "MX_AX_Battlecry", ["Jog_Fwd_Loop"] = "MX_AX_Run", ["Roll"] = "MX_DiveRoll",
-                ["Run_Bwd_Loop"] = "MX_AX_RunBack", ["Run_Stop"] = "MX_RunStop", ["Sprint_Loop"] = "MX_MG_Sprint",
+                ["Idle_Rail_Call"] = "MX_AX_Battlecry", ["Jog_Fwd_Loop"] = "MX_AX_Run", ["Pivot_180"] = "MX_RunPivot",
+                ["Roll"] = "MX_DiveRoll", ["Run_Bwd_L_Loop"] = "MX_JogBL", ["Run_Bwd_Loop"] = "MX_AX_RunBack",
+                ["Run_Bwd_R_Loop"] = "MX_JogBR", ["Run_Fwd_L_Loop"] = "MX_JogFL", ["Run_Fwd_R_Loop"] = "MX_JogFR",
+                ["Run_Start"] = "MX_RunStart", ["Run_Stop"] = "MX_RunStop", ["Sprint_Loop"] = "MX_MG_Sprint",
                 ["Sprint_Shield_Loop"] = "MX_AX_Run", ["Sword_Attack"] = "MX_AX_Horizontal", ["Sword_Heavy_B"] = "MX_AX_Combo",
                 ["Sword_Heavy_D"] = "MX_AX_Spin", ["Sword_Idle"] = "MX_AX_Idle", ["Sword_Regular_A"] = "MX_AX_Horizontal",
                 ["Sword_Regular_B"] = "MX_AX_Backhand", ["Sword_Regular_C"] = "MX_AX_Downward", ["Turn_L_Loop"] = "MX_AX_TurnL",
@@ -103,8 +111,10 @@ namespace AshenCrown
                 ["Hit_Back"] = "MX_HitBack", ["Hit_Chest"] = "MX_ReactFront", ["Hit_Front"] = "MX_ReactFront",
                 ["Hit_Head"] = "MX_ReactHead", ["Hit_Knockback"] = "MX_ReactLarge", ["Hit_Left"] = "MX_ReactLeft",
                 ["Hit_Right"] = "MX_HitRight", ["Idle_Loop"] = "MX_BW_Idle", ["Jog_Fwd_Loop"] = "MX_BW_Run",
-                ["Roll"] = "MX_DiveRoll", ["Run_Bwd_Loop"] = "MX_BW_RunBack", ["Run_L_Loop"] = "MX_BW_RunL",
-                ["Run_R_Loop"] = "MX_BW_RunR", ["Run_Stop"] = "MX_RunStop", ["Sprint_Loop"] = "MX_BW_Run",
+                ["Pivot_180"] = "MX_RunPivot", ["Roll"] = "MX_DiveRoll", ["Run_Bwd_L_Loop"] = "MX_JogBL",
+                ["Run_Bwd_Loop"] = "MX_BW_RunBack", ["Run_Bwd_R_Loop"] = "MX_JogBR", ["Run_Fwd_L_Loop"] = "MX_JogFL",
+                ["Run_Fwd_R_Loop"] = "MX_JogFR", ["Run_L_Loop"] = "MX_BW_RunL", ["Run_R_Loop"] = "MX_BW_RunR",
+                ["Run_Start"] = "MX_RunStart", ["Run_Stop"] = "MX_RunStop", ["Sprint_Loop"] = "MX_BW_Run",
                 ["Sprint_Shield_Loop"] = "MX_BW_Run", ["Sword_Idle"] = "MX_BW_Idle", ["Turn_L_Loop"] = "MX_TurnL",
                 ["Turn_R_Loop"] = "MX_TurnR", ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_BW_WalkBack",
                 ["Walk_Bwd_R_Loop"] = "", ["Walk_Formal_Loop"] = "MX_BW_Walk", ["Walk_Fwd_L_Loop"] = "",
@@ -154,18 +164,20 @@ namespace AshenCrown
         };
 
         /// <summary>Clips whose turning is left out of the pose (the game turns the body; the clip gives the footwork).</summary>
-        public static readonly HashSet<string> Unbaked = new HashSet<string> { "MX_TurnL", "MX_TurnR", "MX_SS_TurnL", "MX_SS_TurnR", "MX_AX_TurnL", "MX_AX_TurnR", "MX_ZB_TurnR", "MX_CR_TurnL", "MX_CR_TurnR", "MX_SS_Pivot", "MX_RunStop" };
+        public static readonly HashSet<string> Unbaked = new HashSet<string> { "MX_TurnL", "MX_TurnR", "MX_SS_TurnL", "MX_SS_TurnR", "MX_AX_TurnL", "MX_AX_TurnR", "MX_ZB_TurnR", "MX_CR_TurnL", "MX_CR_TurnR", "MX_SS_Pivot", "MX_RunStop", "MX_RunStart", "MX_RunPivot" };
 
         /// <summary>How far each turning clip turns (degrees), to step at the body's turning speed.</summary>
         public static readonly Dictionary<string, float> TurnDeg = new Dictionary<string, float>
         {
             ["MX_TurnL"] = 88f, ["MX_TurnR"] = 90f, ["MX_SS_TurnL"] = 99f, ["MX_SS_TurnR"] = 94f,
             ["MX_AX_TurnL"] = 89f, ["MX_AX_TurnR"] = 90f, ["MX_ZB_TurnR"] = 111f, ["MX_CR_TurnL"] = 45f,
-            ["MX_CR_TurnR"] = 90f, ["MX_SS_Pivot"] = 179f, ["MX_RunStop"] = 36f,
+            ["MX_CR_TurnR"] = 90f, ["MX_SS_Pivot"] = 179f, ["MX_RunStop"] = 36f, ["MX_RunStart"] = 32f,
+            ["MX_RunPivot"] = 180f,
         };
 
         public static readonly Dictionary<string, float> Speed = new Dictionary<string, float>
         {
+            ["MX_JogFL"] = 2.66f, ["MX_JogFR"] = 3.06f, ["MX_JogBL"] = 2.47f, ["MX_JogBR"] = 2.43f,
             ["MX_CrouchWalk"] = 1.8f, ["MX_SS_Walk"] = 1.53f, ["MX_SS_WalkBack"] = 1.17f, ["MX_SS_StrafeL"] = 1.11f,
             ["MX_SS_StrafeR"] = 1.25f, ["MX_SS_RunL"] = 3.55f, ["MX_SS_RunR"] = 3.46f, ["MX_SS_Run"] = 4.22f,
             ["MX_SS_RunBack"] = 4.47f, ["MX_MG_Walk"] = 1.7f, ["MX_MG_WalkBack"] = 1.23f, ["MX_MG_WalkL"] = 1.36f,

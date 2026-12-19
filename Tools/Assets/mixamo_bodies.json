@@ -50,17 +50,6 @@
    }
   }
  },
- "Mutant": {
-  "file": "Mutant",
-  "materials": {
-   "mutantM": {
-    "cutout": false,
-    "emit": false,
-    "ms": false,
-    "nor": true
-   }
-  }
- },
  "NightshadeJFriedrich": {
   "file": "Nightshade J Friedrich",
   "materials": {
@@ -176,6 +165,266 @@
     "emit": false,
     "ms": true,
     "nor": true
+   }
+  }
+ },
+ "Arissa": {
+  "file": "Arissa",
+  "materials": {
+   "ArissaMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "Brute": {
+  "file": "Brute",
+  "materials": {
+   "LashesMAT4": {
+    "cutout": true,
+    "emit": false,
+    "ms": false,
+    "nor": false
+   },
+   "MaleBruteAShoes6": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "MaleBruteABottom5": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "blinn7": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "EyeSpecMAT4": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "phong4": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": false
+   },
+   "BodyMAT4": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "EyeSpecMAT2": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "MaleBruteAMoustache5": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "MaleBruteAHair6": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "CastleGuard02": {
+  "file": "Castle Guard 02",
+  "materials": {
+   "Guard03": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "Ch30Nonpbr": {
+  "file": "Ch30_nonPBR",
+  "materials": {
+   "Ch30Body1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "Ch30Body": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "DemonTWiezzorek": {
+  "file": "Demon T Wiezzorek",
+  "materials": {
+   "DemonMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "DreyarByMAure": {
+  "file": "Dreyar By M.Aure",
+  "materials": {
+   "dreyarM3": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "EveByJGonzales": {
+  "file": "Eve By J.Gonzales",
+  "materials": {
+   "SpacePirateM": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "GanfaulMAure": {
+  "file": "Ganfaul M Aure",
+  "materials": {
+   "GanfaulBody": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": false
+   }
+  }
+ },
+ "HerakliosByADizon": {
+  "file": "Heraklios By A. Dizon",
+  "materials": {
+   "BattalionLeaderMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "phong1": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "KachujinGRosales": {
+  "file": "Kachujin G Rosales",
+  "materials": {
+   "kachujinMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "kachujinMATB": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "MariaJJOng": {
+  "file": "Maria J J Ong",
+  "materials": {
+   "mariaM1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "MedeaByMArrebola": {
+  "file": "Medea By M. Arrebola",
+  "materials": {
+   "MdeaMAT": {
+    "cutout": false,
+    "emit": true,
+    "ms": true,
+    "nor": false
+   },
+   "MdeaMATB": {
+    "cutout": true,
+    "emit": true,
+    "ms": true,
+    "nor": false
+   }
+  }
+ },
+ "PeasantMan": {
+  "file": "Peasant Man",
+  "materials": {
+   "PeasantMan02": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "PumpkinhulkLShaw": {
+  "file": "Pumpkinhulk L Shaw",
+  "materials": {
+   "PumpkinHulkMaterial": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   }
+  }
+ },
+ "SurvivorALusth": {
+  "file": "Survivor A Lusth",
+  "materials": {
+   "survivorMAT1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "survivorMAT": {
+    "cutout": true,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "UrielAPlotexia": {
+  "file": "Uriel A Plotexia",
+  "materials": {
+   "UrielMAT": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": false
    }
   }
  }
