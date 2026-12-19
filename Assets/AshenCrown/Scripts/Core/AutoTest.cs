@@ -391,55 +391,114 @@ namespace AshenCrown
         /// <summary>Every scanned body side by side: standing, walking, running, striking and falling.</summary>
         IEnumerator MixamoLineup(Game g, Vector3 c0)
         {
-            var mats = Mixamo.ByMat.Keys.ToArray();
+            // every body the game dresses in a scan, then the heroes' other armours (Custom.body picks them)
+            var entries = Mixamo.ByMat.Keys.Select(m => (m, new Custom())).ToList();
+            foreach (var kv in Mixamo.Skins)
+                for (int i = 1; i < kv.Value.Length; i++) entries.Add((kv.Key, new Custom { body = Mixamo.SkinBody(kv.Key, i), set = true }));
+            var mats = entries.Select(e => e.Item1).ToArray();
             var rigs = new System.Collections.Generic.List<CharacterRig>();
-            int perRow = 7;
+            int perRow = 15;
             for (int k = 0; k < mats.Length; k++)
             {
                 var holder = new GameObject("MX " + mats[k]);
                 int row = k / perRow, col = k % perRow;
-                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f) * 1.45f, 0, 2.5f + row * 2.2f);
+                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f + (row % 2) * 0.5f) * 1.0f, 0, 2.5f + row * 2.2f);
                 holder.transform.rotation = Quaternion.Euler(0, 180, 0);
-                var rig = CharacterRig.Create(holder.transform, mats[k], 1f, null, null);
+                // the weapons this body carries in the game
+                string wr = null, wl = null;
+                var cd = ClassDef.All.FirstOrDefault(c => c.mat == mats[k]);
+                var ed = EnemyDef.All.FirstOrDefault(d => d != null && d.mat == mats[k]);
+                if (cd != null) { wr = cd.weaponR; wl = cd.weaponL; } else if (ed != null) { wr = ed.weaponR; wl = ed.weaponL; }
+                var rig = CharacterRig.Create(holder.transform, mats[k], 1f, wr, wl, entries[k].Item2);
                 rigs.Add(rig);
                 Log($"mixamo {mats[k]}: body {(rig.mx != null ? rig.mx.slug : "NONE")} style {rig.style} humanoid {(rig.animator && rig.animator.isHuman)} " +
-                    $"hands {(rig.handR != null)}/{(rig.handL != null)} head {(rig.head != null)} feet {(rig.Bone("foot_l") != null)} chest {(rig.Bone("spine_03") != null)}");
+                    $"hands {(rig.handR != null)}/{(rig.handL != null)} head {(rig.head != null)} feet {(rig.Bone("foot_l") != null)} chest {(rig.Bone("spine_03") != null)} " +
+                    $"eyes {(rig.Bone("eye_l") != null)} cloth {rig.clothVerts} weapons {wr ?? "-"}/{wl ?? "-"}");
                 if (rig.mx == null || !rig.animator || !rig.animator.isHuman) { Log("ERROR: scanned body missing or not humanoid: " + mats[k]); errors++; }
+                if (entries[k].Item2.set && rig.mx != null && rig.mx == Mixamo.ByMat[mats[k]]) { Log("ERROR: hero armour not worn: " + mats[k] + " body " + entries[k].Item2.body); errors++; }
             }
             foreach (var st in MixamoStyles.Map.Keys)
                 foreach (var kv in MixamoStyles.Map[st])
                     if (kv.Value.Length > 0 && !Art.HasClip(kv.Value)) { Log($"ERROR: style {st} clip {kv.Value} missing"); errors++; }
             Log("mixamo clips:\n" + ClipInfo.Report(MixamoStyles.Map.Values.SelectMany(m => m.Values).Where(v => v.Length > 0).Distinct().OrderBy(v => v).ToArray()));
             g.cam.useShot = true;
-            var mid = c0 + new Vector3(0, 0, 3.6f);
+            var mid = c0 + new Vector3(0, 0, 4.7f);
             void Cam(Vector3 off) { g.cam.shotOverride = mid + off; g.cam.shotRot = Quaternion.LookRotation(mid + Vector3.up * 1.0f - g.cam.shotOverride); }
-            Cam(new Vector3(0, 1.7f, -7.5f));
+            Cam(new Vector3(0, 2.2f, -10.5f));
             yield return new WaitForSeconds(1.5f);
             yield return Shot("mx_lineup_front");
+            // standing still a moment: a body whose arms are still level with its shoulders isn't being animated
+            for (int pi = 0; pi < rigs.Count; pi++)
+            {
+                var r = rigs[pi];
+                var sh = r.Bone("upperarm_l"); var hd = r.Bone("hand_l");
+                if (!sh || !hd || r.style == "Creature") continue;   // the creature idles hold their arms out
+                float drop = (sh.position.y - hd.position.y) / Mathf.Max(0.3f, r.transform.lossyScale.y);
+                Log($"pose {mats[pi]} {(r.mx != null ? r.mx.slug : "-")}: hand {drop:0.00} m below the shoulder");
+                if (drop < 0.12f) { Log($"ERROR: {(r.mx != null ? r.mx.slug : mats[pi])} stands in its bind pose (not animated)"); errors++; }
+            }
+            // each body on its own, on a stage in front of the rows
+            var stage = c0 + new Vector3(0, 0, 0.2f);
+            for (int pi = 0; pi < rigs.Count; pi++)
+            {
+                var ht = rigs[pi].transform.parent;
+                var home = ht.position;
+                ht.position = stage;
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
+                g.cam.shotOverride = stage - Vector3.forward * 2.4f + Vector3.up * 1.25f;
+                g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.95f - g.cam.shotOverride);
+                yield return null; yield return null;
+                yield return Shot($"mx_body_{pi:00}_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+                ht.position = home;
+            }
+            // the heroes' other armours side by side on the stage
+            var armours = Enumerable.Range(0, rigs.Count).Where(i => entries[i].Item2.set).ToList();
+            var homes = armours.Select(i => rigs[i].transform.parent.position).ToList();
+            for (int a = 0; a < armours.Count; a++)
+            {
+                var ht = rigs[armours[a]].transform.parent;
+                ht.position = stage + new Vector3((a - (armours.Count - 1) / 2f) * 1.15f, 0, 0);
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
+            }
+            g.cam.shotOverride = stage - Vector3.forward * 5.2f + Vector3.up * 1.4f;
+            g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.95f - g.cam.shotOverride);
+            yield return null; yield return null;
+            yield return Shot("mx_skins");
+            for (int a = 0; a < armours.Count; a++) rigs[armours[a]].transform.parent.position = homes[a];
             Cam(new Vector3(-6f, 1.4f, -4.5f));
             yield return new WaitForSeconds(0.3f);
             yield return Shot("mx_lineup_angle");
             // walking, then running, on the spot (the clips play in place)
-            foreach (var (speed, tag) in new[] { (1.4f, "walk"), (4.2f, "run"), (1.3f, "strafe") })
+            foreach (var (speed, tag) in new[] { (1.4f, "walk"), (4.2f, "run"), (1.3f, "strafe"), (3.2f, "diagonal") })
             {
                 for (float t = 0; t < 1.6f; t += Time.deltaTime)
                 {
                     foreach (var r in rigs)
                     {
                         r.moving = true;
-                        var v = tag == "strafe" ? r.transform.right * speed : r.transform.forward * speed;
+                        var v = tag == "strafe" ? r.transform.right * speed : tag == "diagonal" ? (r.transform.forward + r.transform.right).normalized * speed : r.transform.forward * speed;
                         r.Locomote(CharacterRig.LocoSet.Human, v, "Idle_Loop");
                     }
                     yield return null;
                 }
-                Cam(tag == "strafe" ? new Vector3(0, 1.7f, -7.5f) : new Vector3(-7f, 1.3f, 0.2f));
+                Cam(tag == "strafe" || tag == "diagonal" ? new Vector3(0, 2.2f, -10.5f) : new Vector3(-9f, 1.6f, 0.2f));
                 yield return null;
                 yield return Shot("mx_" + tag);
             }
             foreach (var r in rigs) { r.moving = false; r.Loop("Idle_Loop"); }
             yield return new WaitForSeconds(0.5f);
+            // a start from a stand and a 180 out of a run, where the style has them
+            Cam(new Vector3(-9f, 1.6f, 0.2f));
+            foreach (var r in rigs) if (r.Resolve("Run_Start") != null) r.Play("Run_Start", 1.5f, 0.08f, true);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("mx_runstart");
+            yield return new WaitForSeconds(0.5f);
+            foreach (var r in rigs) if (r.Resolve("Pivot_180") != null) r.Play("Pivot_180", 1.7f, 0.06f, true);
+            yield return new WaitForSeconds(0.2f);
+            yield return Shot("mx_pivot");
+            yield return new WaitForSeconds(0.6f);
             // a strike each, in its own style
-            Cam(new Vector3(0, 1.7f, -7.5f));
+            Cam(new Vector3(0, 2.2f, -10.5f));
             foreach (var r in rigs)
             {
                 string atk = r.style switch { "Shield" => "Sword_Heavy_A", "Magic" => "Spell_Simple_Shoot", "Axe" => "Sword_Regular_A", "Bow" => "Bow_Shoot", "Zombie" => "Zombie_Scratch", "Creature" => "Sword_Attack", _ => "Sword_Light_A" };
@@ -448,14 +507,61 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.42f);
             yield return Shot("mx_strike");
             yield return new WaitForSeconds(1.2f);
-            foreach (var r in rigs) r.Play("Hit_Chest", 1f, 0.05f, true);
-            yield return new WaitForSeconds(0.25f);
-            yield return Shot("mx_hit");
-            yield return new WaitForSeconds(0.8f);
-            foreach (var r in rigs) { r.dead = true; r.Hold("Death01"); }
-            yield return new WaitForSeconds(2.6f);
-            Cam(new Vector3(-6f, 2.4f, -4.5f));
-            yield return null;
+            // swinging while running: legs keep running, hips stay with the run
+            Cam(new Vector3(-9f, 1.6f, 0.2f));
+            bool shotRun = false;
+            for (float t = 0; t < 1.0f; t += Time.deltaTime)
+            {
+                foreach (var r in rigs) { r.moving = true; r.Locomote(CharacterRig.LocoSet.Human, r.transform.forward * 4f, "Idle_Loop"); }
+                if (t < Time.deltaTime * 1.5f)
+                    foreach (var r in rigs)
+                    {
+                        string atk = r.style switch { "Shield" => "Sword_Heavy_A", "Magic" => "Spell_Simple_Shoot", "Axe" => "Sword_Regular_A", "Bow" => "Bow_Shoot", "Zombie" => "Zombie_Scratch", "Creature" => "Sword_Attack", _ => "Sword_Light_A" };
+                        r.PlayStrike(atk, 0.4f);
+                    }
+                if (!shotRun && t >= 0.38f) { shotRun = true; yield return Shot("mx_runstrike"); }
+                yield return null;
+            }
+            foreach (var r in rigs) { r.moving = false; r.Loop("Idle_Loop"); }
+            yield return new WaitForSeconds(0.6f);
+            // hits from the left (they reel to the right), then big ones from behind
+            Cam(new Vector3(0, 2.2f, -10.5f));
+            foreach (var r in rigs) r.Struck(r.transform.position - r.transform.right * 3f, false);
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("mx_hit_left");
+            yield return new WaitForSeconds(1.0f);
+            foreach (var r in rigs) r.Struck(r.transform.position - r.transform.forward * 3f, true);
+            yield return new WaitForSeconds(0.35f);
+            yield return Shot("mx_hit_back");
+            yield return new WaitForSeconds(1.2f);
+            // gear on the scanned heroes: gilded, blackened, warded, bone, spiked
+            var finishes = new[] { AMod.Gilded, AMod.Shadow, AMod.Warded, AMod.Bone, AMod.Spiked };
+            int fi = 0;
+            foreach (var r in rigs)
+                if (ClassDef.All.Any(c => c.mat == r.transform.parent.name.Substring(3)))
+                    r.ApplyGear(Gear.Weapon(WMod.Flame, Rarity.Epic), Gear.Armour(finishes[fi++ % finishes.Length], Rarity.Legendary), HeroClass.Knight);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("mx_gear");
+            // weapon grips up close: each armed body's hands
+            for (int gi = 0; gi < rigs.Count; gi++)
+            {
+                var r = rigs[gi];
+                if (!r.handR || entries[gi].Item2.set) continue;
+                var hand = r.handR.position;
+                g.cam.shotOverride = hand + r.transform.forward * 0.9f + r.transform.right * 0.5f + Vector3.up * 0.25f;
+                g.cam.shotRot = Quaternion.LookRotation(hand + Vector3.up * 0.1f - g.cam.shotOverride);
+                yield return null;
+                yield return Shot("mx_grip_" + r.transform.parent.name.Substring(3));
+            }
+            // dying away from the blow: front row hit from the front, back row from behind
+            Cam(new Vector3(-8f, 3.2f, -6.5f));
+            for (int k = 0; k < rigs.Count; k++)
+            {
+                var r = rigs[k];
+                r.dead = true;
+                r.Fall(r.transform.position + (k < perRow ? r.transform.forward : k % 2 == 0 ? -r.transform.forward : r.transform.right) * 3f);
+            }
+            yield return new WaitForSeconds(2.8f);
             yield return Shot("mx_death");
             g.cam.useShot = false;
             foreach (var r in rigs) if (r) Destroy(r.transform.parent.gameObject);

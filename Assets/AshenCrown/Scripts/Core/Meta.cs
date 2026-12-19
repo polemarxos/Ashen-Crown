@@ -87,9 +87,9 @@ namespace AshenCrown
         public static readonly FeatDef[] All =
         {
             new FeatDef { id = Feat.FirstBlood, name = "First Blood", desc = "Kill an enemy.", reward = "Hair colour: Auburn", counter = "kills", goal = 1 },
-            new FeatDef { id = Feat.Slayer, name = "Slayer", desc = "Kill 250 enemies.", reward = "Outfit dye: Crimson", counter = "kills", goal = 250 },
+            new FeatDef { id = Feat.Slayer, name = "Slayer", desc = "Kill 250 enemies.", reward = "Second hero armour + outfit dye: Crimson", counter = "kills", goal = 250 },
             new FeatDef { id = Feat.Butcher, name = "Butcher", desc = "Kill 1000 enemies.", reward = "Weapon finish: Bloodied", counter = "kills", goal = 1000 },
-            new FeatDef { id = Feat.CrownBreaker, name = "Crown Breaker", desc = "Break the Ashen Crown (win a run).", reward = "Weapon finish: Gilded" },
+            new FeatDef { id = Feat.CrownBreaker, name = "Crown Breaker", desc = "Break the Ashen Crown (win a run).", reward = "Third hero armour + weapon finish: Gilded" },
             new FeatDef { id = Feat.Veteran, name = "Veteran", desc = "Win a run on Hard.", reward = "Outfit dye: Royal" },
             new FeatDef { id = Feat.Tormented, name = "Tormented", desc = "Win a run on Torment III or higher.", reward = "Weapon finish: Ashen" },
             new FeatDef { id = Feat.Untouchable, name = "Untouchable", desc = "Clear a fight without taking a hit.", reward = "Relic in the pool: Glass Crown" },
@@ -307,6 +307,11 @@ namespace AshenCrown
             _ => true,
         };
 
+        /// <summary>Scanned heroes: the second and third armour are earned (Slayer, Crown Breaker).</summary>
+        public static bool SkinOpen(int skin) => skin == 0 || (skin == 1 && Feats.Has(Feat.Slayer)) || (skin == 2 && Feats.Has(Feat.CrownBreaker));
+        /// <summary>How many values a field can hold (the body field also picks among up to three scanned armours).</summary>
+        public static int Count(int field) => field == 0 ? 3 : Options(field).Length;
+
         public static string[] Options(int field) => field switch { 0 => Bodies, 1 => Skins, 2 => Hairs, 3 => HairCols, 4 => Beards, 5 => Dyes, _ => Finishes };
         public static readonly string[] Fields = { "Body", "Skin", "Hair", "Hair colour", "Beard", "Outfit dye", "Weapon finish" };
 
@@ -328,7 +333,10 @@ namespace AshenCrown
             var d = Default(c);
             if (s.Length != 7) return d;
             var r = new Custom { set = true };
-            for (int i = 0; i < 7; i++) r.Put(i, (byte)Mathf.Clamp(s[i] - '0', 0, Options(i).Length - 1));
+            for (int i = 0; i < 7; i++) r.Put(i, (byte)Mathf.Clamp(s[i] - '0', 0, Count(i) - 1));
+            // an armour that isn't earned (yet) goes back to the class's own
+            string mat = ClassDef.Get(c).mat;
+            if (!SkinOpen(Mixamo.SkinIndex(mat, r))) r.body = d.body;
             return r;
         }
         public void Save(HeroClass c)
@@ -341,7 +349,7 @@ namespace AshenCrown
         public static Custom Read(Reader r)
         {
             var c = new Custom(); bool s = r.U8() == 1;
-            for (int i = 0; i < 7; i++) c.Put(i, (byte)Mathf.Clamp(r.U8(), 0, Options(i).Length - 1));
+            for (int i = 0; i < 7; i++) c.Put(i, (byte)Mathf.Clamp(r.U8(), 0, Count(i) - 1));
             c.set = s; return c;
         }
 

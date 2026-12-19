@@ -30,7 +30,7 @@ namespace AshenCrown
         }
         Mix baseMix, actMix, actUp;
         string baseClip, oneShot; int oneShotIdx = -1;
-        float oneShotEnd, fade = 0.12f, actWeight, exitFade = 0.2f, legs = 1f;
+        float oneShotEnd, fade = 0.12f, actWeight, exitFade = 0.2f, legs = 1f, upperOnly;
         bool oneShotFull, held;
         AvatarMask upperMask, fullMask;
         Transform rootBone; Vector3 rootBind;
@@ -80,6 +80,7 @@ namespace AshenCrown
             ["hand_r"] = HumanBodyBones.RightHand, ["thigh_r"] = HumanBodyBones.RightUpperLeg, ["calf_r"] = HumanBodyBones.RightLowerLeg,
             ["foot_r"] = HumanBodyBones.RightFoot, ["ball_r"] = HumanBodyBones.RightToes, ["index_01_r"] = HumanBodyBones.RightIndexProximal,
             ["middle_01_r"] = HumanBodyBones.RightMiddleProximal, ["pinky_01_r"] = HumanBodyBones.RightLittleProximal, ["thumb_01_r"] = HumanBodyBones.RightThumbProximal,
+            ["eye_l"] = HumanBodyBones.LeftEye, ["eye_r"] = HumanBodyBones.RightEye,
         };
         // a missing humanoid bone stands in for the next one along (no upper chest -> chest -> spine...)
         static readonly Dictionary<HumanBodyBones, HumanBodyBones> NextBone = new Dictionary<HumanBodyBones, HumanBodyBones>
@@ -111,12 +112,13 @@ namespace AshenCrown
 
         Custom custom;
         public Mixamo.Body mx;          // the scanned body this character wears (null: UAL / Quaternius body)
+        public int clothVerts;          // vertices of its robes/coats that move as cloth (ScanCloth)
         public string style;            // its motion-capture style (Mixamo.Resolve)
         static readonly Color[] NpcHair = { new Color(0.22f, 0.17f, 0.13f), new Color(0.62f, 0.4f, 0.22f), new Color(0.3f, 0.24f, 0.2f), new Color(1.3f, 1.05f, 0.7f), new Color(0.95f, 0.95f, 0.95f) };
 
         void Build(string mat, float scale, string wR, string wL)
         {
-            mx = Mixamo.For(mat);
+            mx = Mixamo.For(mat, custom);
             look = mx == null ? Look.For(mat) : null;
             if (look != null && custom.set) look = look.With(custom, mat == "C_Knight");
             style = mx?.style;
@@ -166,7 +168,9 @@ namespace AshenCrown
 
             // normalise height using the skeleton (skinned bounds are unreliable)
             var headBone = Bone("neck_01") ?? head;
-            float raw = headBone ? (headBone.position.y - transform.position.y) + 0.24f : 1.8f;
+            // the head above the neck in proportion (some scans come with their skeleton at a tenth of the size)
+            float neckY = headBone ? headBone.position.y - transform.position.y : 1.56f;
+            float raw = neckY + 0.24f * Mathf.Abs(neckY) / 1.56f;
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;
@@ -204,6 +208,20 @@ namespace AshenCrown
             lastYaw = transform.eulerAngles.y;
             Loop("Idle_Loop");
             graph.Evaluate(0f);   // the first frame already in a pose (no T-pose flash on spawn)
+            // how high this body's ankles sit when standing (scanned feet differ): planted feet are found by it
+            if (footL && footR)
+            {
+                float a = (footL.position.y + footR.position.y) * 0.5f - transform.position.y;
+                if (a > 0.02f * scale && a < 0.25f * scale) ankle = a;
+            }
+            clothVerts = ScanCloth.Add(this);
+            // eyes (scanned faces): where they look at rest, in each eye's own space
+            if (mx != null && head)
+                foreach (var en in new[] { "eye_l", "eye_r" })
+                {
+                    var e = Bone(en);
+                    if (e && e != head) { eyes.Add(e); eyeRest.Add(Quaternion.Inverse(e.rotation) * transform.forward); }
+                }
 
             weaponRName = wR; weaponLName = wL;
             float ws = scale;
@@ -246,6 +264,38 @@ namespace AshenCrown
         Transform neck, chest, upperArmR;
 
         /// <summary>Head and eyes toward the look target; upper body toward the aim target while casting.</summary>
+        readonly List<Transform> eyes = new List<Transform>();
+        readonly List<Vector3> eyeRest = new List<Vector3>();
+        Vector3 eyeLook; float glanceT;
+
+        /// <summary>Eyes find the target before the head does; with nothing to watch they glance about now and then.</summary>
+        void Eyes()
+        {
+            if (eyes.Count == 0 || dead) return;
+            Vector3 want;
+            if (lookTarget.HasValue) want = lookTarget.Value;
+            else
+            {
+                glanceT -= Time.deltaTime;
+                if (glanceT <= 0)
+                {
+                    glanceT = Random.Range(0.6f, 2.4f);
+                    eyeLook = transform.InverseTransformDirection(Quaternion.Euler(Random.Range(-6f, 8f), Random.Range(-22f, 22f), 0) * transform.forward);
+                }
+                want = head.position + transform.TransformDirection(eyeLook) * 5f;
+            }
+            for (int i = 0; i < eyes.Count; i++)
+            {
+                var e = eyes[i];
+                var gaze = e.rotation * eyeRest[i];
+                var to = (want - e.position).normalized;
+                float ang = Vector3.Angle(gaze, to);
+                if (ang < 0.5f) continue;
+                var dir = Vector3.RotateTowards(gaze, to, Mathf.Min(ang, 28f) * Mathf.Deg2Rad, 0f);   // eyes turn up to 28°
+                e.rotation = Quaternion.FromToRotation(gaze, dir) * e.rotation;
+            }
+        }
+
         void LookAndAim()
         {
             if (dead || !head) return;
@@ -465,19 +515,27 @@ namespace AshenCrown
             animator.enabled = false;
             if (trail) trail.emitting = false;
             float sc = model.lossyScale.y;   // the bones carry the model's scale
+            // the bone each body part reaches toward (a bone's first child can be a leg, a twist or an end bone)
+            var next = new Dictionary<string, string>
+            {
+                ["pelvis"] = "spine_02", ["spine_02"] = "neck_01", ["upperarm_l"] = "lowerarm_l", ["upperarm_r"] = "lowerarm_r",
+                ["lowerarm_l"] = "hand_l", ["lowerarm_r"] = "hand_r", ["thigh_l"] = "calf_l", ["thigh_r"] = "calf_r",
+                ["calf_l"] = "foot_l", ["calf_r"] = "foot_r",
+            };
             Rigidbody Body(string bone, float mass, float radius, float lenFactor, Rigidbody parent, Vector3 swing)
             {
                 var t = Bone(bone);
                 if (!t) return null;
-                // collider along the bone toward its first child
-                Vector3 toChild = Vector3.up * 0.2f;
-                if (t.childCount > 0) toChild = t.InverseTransformPoint(t.GetChild(0).position);
+                // collider along the bone toward the next one (head: straight up)
+                Transform toward = next.TryGetValue(bone, out var nb) ? Bone(nb) : null;
+                Vector3 toChild = toward && toward != t ? t.InverseTransformPoint(toward.position)
+                                : t.InverseTransformVector(Vector3.up * 0.22f * sc);
                 var col = t.gameObject.AddComponent<CapsuleCollider>();
                 float len = toChild.magnitude * lenFactor;
                 var ax = toChild.normalized;
                 col.direction = Mathf.Abs(ax.x) > Mathf.Abs(ax.y) && Mathf.Abs(ax.x) > Mathf.Abs(ax.z) ? 0 : Mathf.Abs(ax.y) > Mathf.Abs(ax.z) ? 1 : 2;
                 col.center = toChild * 0.5f;
-                col.radius = radius / Mathf.Max(0.001f, sc);
+                col.radius = radius / Mathf.Max(0.0001f, t.lossyScale.x);   // world size, in the bone's own scale
                 col.height = Mathf.Max(len, col.radius * 2.2f);
                 t.gameObject.layer = Layers.Ragdoll;
                 var rb = t.gameObject.AddComponent<Rigidbody>();
@@ -569,6 +627,29 @@ namespace AshenCrown
         // ------------------------------------------------------------ foot IK
 
         /// <summary>
+        /// Swinging while running: the swing's upper-body pose also turns the hips (Humanoid masks can't split the
+        /// spine), which would swing the running legs sideways. Turn the hips back toward the run and give the turn
+        /// to the spine, so the legs keep running where the body goes and the torso still twists into the blow.
+        /// </summary>
+        void HipsWithRun()
+        {
+            if (upperOnly < 0.02f || dead || !pelvis || !thighL || !thighR) return;
+            var spineBase = Bone("spine_01");
+            if (!spineBase || spineBase == pelvis) return;
+            var right = thighR.position - thighL.position; right.y = 0;
+            if (right.sqrMagnitude < 1e-4f) return;
+            var hipsFwd = Vector3.Cross(right, Vector3.up);
+            var fwd = transform.forward; fwd.y = 0;
+            float yaw = Vector3.SignedAngle(fwd, hipsFwd, Vector3.up);
+            // the run's own hip swing stays; only the twist the swing adds is moved up the spine
+            float excess = Mathf.Sign(yaw) * Mathf.Max(0f, Mathf.Abs(yaw) - 12f);
+            excess = Mathf.Clamp(excess, -80f, 80f) * upperOnly;
+            if (Mathf.Abs(excess) < 0.5f) return;
+            pelvis.rotation = Quaternion.AngleAxis(-excess, Vector3.up) * pelvis.rotation;
+            spineBase.rotation = Quaternion.AngleAxis(excess, Vector3.up) * spineBase.rotation;
+        }
+
+        /// <summary>
         /// Puts each foot on the ground under it (props, slopes, raised floors) with a two-bone leg solve,
         /// lowers the hips when one foot needs to reach down, and tilts the feet to the surface.
         /// </summary>
@@ -622,6 +703,35 @@ namespace AshenCrown
             c.rotation = Quaternion.FromToRotation(Vector3.up, Vector3.Slerp(Vector3.up, normal, 0.8f)) * footRot;
         }
 
+        Transform bowTop, bowBot; readonly Transform[] bowString = new Transform[2]; float bowThick;
+
+        /// <summary>The bowstring: straight at rest, pulled to the right hand when it draws back behind the bow.</summary>
+        void BowString()
+        {
+            if (!bowTop || !bowString[0]) return;
+            Vector3 a = bowTop.position, b = bowBot.position, mid = (a + b) * 0.5f, nock = mid;
+            if (handR && !dead)
+            {
+                var hand = handR.position;
+                var along = (a - b).normalized;
+                var off = Vector3.ProjectOnPlane(hand - mid, along);
+                // drawing: the hand is near the string's middle height and pulled away from the bow toward the body
+                float h = Mathf.Abs(Vector3.Dot(hand - mid, along));
+                float pull = off.magnitude;
+                if (h < 0.25f * transform.lossyScale.y && pull < 0.8f * transform.lossyScale.y && Vector3.Dot(off, transform.forward) < 0)
+                    nock = mid + along * Vector3.Dot(hand - mid, along) + off;
+            }
+            Place(bowString[0], a, nock); Place(bowString[1], nock, b);
+            void Place(Transform t, Vector3 p, Vector3 q)
+            {
+                var d = q - p;
+                t.position = (p + q) * 0.5f;
+                t.rotation = Quaternion.FromToRotation(Vector3.up, d.sqrMagnitude > 1e-8f ? d : Vector3.up);
+                float ls = t.parent ? t.parent.lossyScale.x : 1f;
+                t.localScale = new Vector3(bowThick, d.magnitude * 0.5f / Mathf.Max(0.0001f, ls), bowThick);
+            }
+        }
+
         /// <summary>A longbow built from short segments: grip at the origin, limbs along +Y, belly toward -Z.</summary>
         Transform Bow(float s)
         {
@@ -640,8 +750,17 @@ namespace AshenCrown
                 seg.localRotation = Quaternion.FromToRotation(Vector3.up, p1 - p0);
             }
             var t0 = P(-span); var t1 = P(span);
-            var str = CastleView.Prim(PrimitiveType.Cylinder, root, (t0 + t1) / 2, new Vector3(0.004f * s, (t1 - t0).magnitude / 2, 0.004f * s), Art.Color(new Color(0.8f, 0.78f, 0.7f), 0.1f));
-            str.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // the string in two halves meeting at the nock, so the drawing hand can pull it back
+            bowTop = new GameObject("tip").transform; bowTop.SetParent(root, false); bowTop.localPosition = t1;
+            bowBot = new GameObject("tip").transform; bowBot.SetParent(root, false); bowBot.localPosition = t0;
+            var cord = Art.Color(new Color(0.8f, 0.78f, 0.7f), 0.1f);
+            for (int k = 0; k < 2; k++)
+            {
+                var str = CastleView.Prim(PrimitiveType.Cylinder, root, (t0 + t1) / 2, new Vector3(0.004f * s, (t1 - t0).magnitude / 4, 0.004f * s), cord);
+                str.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                bowString[k] = str;
+            }
+            bowThick = 0.004f * s;
             return root;
         }
 
@@ -715,8 +834,12 @@ namespace AshenCrown
             // turning on the spot: small side steps instead of sliding around
             if (!moving && turning != 0 && (clip.Contains("Idle") || clip == "Sword_Idle") && !dead)
             {
-                clip = turning > 0 ? "Walk_R_Loop" : "Walk_L_Loop";
-                speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
+                // a captured turn steps at the body's turning speed; otherwise small side steps
+                clip = turning > 0 ? "Turn_R_Loop" : "Turn_L_Loop";
+                var tc = Resolve(clip);
+                if (tc != null && MixamoStyles.TurnDeg.TryGetValue(tc, out var deg))
+                    speed = Mathf.Clamp(Mathf.Abs(yawRate) / (deg / Mathf.Max(0.2f, ClipInfo.Get(tc).length)), 0.6f, 2.2f);
+                else speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
             }
             clip = Resolve(clip) ?? Resolve("Idle_Loop");
             if (clip == null) return;
@@ -743,14 +866,14 @@ namespace AshenCrown
             { dirs[0] = fwd; dirs[1] = fr; dirs[2] = r; dirs[3] = br; dirs[4] = b; dirs[5] = bl; dirs[6] = l; dirs[7] = fl; }
 
             static string[] A(params string[] s) => s;
-            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
+            public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
             public static readonly LocoSet Walker = new LocoSet(A("Walk_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
             public static readonly LocoSet Crouch = new LocoSet(A("Crouch_Fwd_Loop", "Jog_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Zombie = new LocoSet(A("Zombie_Walk_Fwd_Loop", "Zombie_Run_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop", "Zombie_Run_Fwd_R_Loop"), A("Zombie_Walk_R_Loop", "Zombie_Run_R_Loop"), A("Zombie_Walk_Bwd_R_Loop", "Zombie_Run_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop", "Zombie_Run_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop", "Zombie_Run_Bwd_L_Loop"), A("Zombie_Walk_L_Loop", "Zombie_Run_L_Loop"), A("Zombie_Walk_Fwd_L_Loop", "Zombie_Run_Fwd_L_Loop"));
             public static readonly LocoSet ZombieWalk = new LocoSet(A("Zombie_Walk_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop"), A("Zombie_Walk_R_Loop"), A("Zombie_Walk_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop"), A("Zombie_Walk_L_Loop"), A("Zombie_Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop"));
+            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
@@ -835,6 +958,22 @@ namespace AshenCrown
         {
             if (w <= 0.001f) return;
             var gaits = set[d];
+            // a captured running diagonal with no walking one: below a jog it is still the two straight walks
+            if ((d & 1) == 1 && depth == 0 && gaits.Length > 0)
+            {
+                float sp0 = ClipInfo.Get(gaits[0]).speed * scale;
+                if (sp0 > 2.2f * scale)
+                {
+                    float k = Mathf.Clamp01((s - 0.6f * sp0) / (0.25f * sp0));
+                    if (k < 1f)
+                    {
+                        Dir(set, d - 1, w * (1 - k) * 0.5f, s * 0.7071f, scale, 1);
+                        Dir(set, (d + 1) % 8, w * (1 - k) * 0.5f, s * 0.7071f, scale, 1);
+                    }
+                    w *= k;
+                    if (w <= 0.001f) return;
+                }
+            }
             if (gaits.Length == 0)
             {
                 // no diagonal clip: half of each neighbouring straight one, each covering its share of the travel
@@ -999,6 +1138,82 @@ namespace AshenCrown
 
         public void Flash() { flashT = 0.12f; }
 
+        /// <summary>Which side a point is on, as the rig faces: Front, Back, Left or Right.</summary>
+        public string SideOf(Vector3 from)
+        {
+            var d = from - transform.position; d.y = 0;
+            if (d.sqrMagnitude < 1e-4f) return "Front";
+            float a = Vector3.SignedAngle(transform.forward, d, Vector3.up);
+            return Mathf.Abs(a) <= 50f ? "Front" : Mathf.Abs(a) >= 130f ? "Back" : a > 0 ? "Right" : "Left";
+        }
+
+        /// <summary>A hit reaction away from where the blow came from (big ones knock the whole body).</summary>
+        public void Struck(Vector3 from, bool big, float speed = 1.4f, float fadeTime = 0.05f)
+        {
+            Play((big ? "HitBig_" : "Hit_") + SideOf(from), speed, fadeTime, big);
+        }
+
+        /// <summary>Fall dead away from the killing blow (two falls each way where the style has them).</summary>
+        public void Fall(Vector3 from)
+        {
+            string key = "Death_" + SideOf(from);
+            if ((key == "Death_Front" || key == "Death_Back") && Random.value < 0.5f && Resolve(key + "2") != null) key += "2";
+            if (Resolve(key) == null) key = "Death01";
+            Hold(key);
+        }
+
+        readonly List<Material> scanMats = new List<Material>();
+
+        /// <summary>
+        /// Armour gear on a scanned hero: the armour's metal takes the finish (gold, blackened, warded steel, bone),
+        /// leather kits take some of it everywhere; spikes ride the shoulders; rarer pieces shine more.
+        /// </summary>
+        void GearOnScan(Gear a)
+        {
+            if (scanMats.Count == 0)
+                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    var ms = r.sharedMaterials;
+                    for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].HasProperty("_GearAmount")) { ms[i] = new Material(ms[i]); scanMats.Add(ms[i]); }
+                    r.sharedMaterials = ms;
+                }
+            Color tint = Color.white; float amount = 0f, glow = 0f;
+            if (a.valid)
+            {
+                switch (a.A)
+                {
+                    case AMod.Gilded: tint = new Color(1.0f, 0.74f, 0.32f, 0.95f); amount = 0.85f; break;
+                    case AMod.Shadow: tint = new Color(0.10f, 0.09f, 0.12f, 0.55f); amount = 0.8f; break;
+                    case AMod.Warded: tint = new Color(0.55f, 0.72f, 1.0f, 0.85f); amount = 0.7f; glow = 0.35f; break;
+                    case AMod.Bone: tint = new Color(0.86f, 0.80f, 0.66f, 0.05f); amount = 0.8f; break;
+                    case AMod.Spiked: tint = new Color(0.42f, 0.30f, 0.22f, 0.7f); amount = 0.45f; break;
+                    default: tint = new Color(0.75f, 0.76f, 0.78f, 0.9f); amount = 0.25f + 0.1f * (int)a.rarity; break;
+                }
+                glow += a.rarity == Rarity.Legendary ? 0.25f : a.rarity == Rarity.Epic ? 0.1f : 0f;
+            }
+            float all = mx.slug == "ErikaArcher" ? 0.22f : mx.slug == "KnightDPelegrini" ? 0.18f : 0f;   // leather kits: a hint of the finish, not paint
+            foreach (var m in scanMats)
+            {
+                m.SetColor("_GearTint", tint); m.SetFloat("_GearAmount", amount);
+                m.SetFloat("_GearAll", all); m.SetFloat("_GearGlow", glow);
+            }
+            if (a.valid && a.A == AMod.Spiked)
+                foreach (var side in new[] { "upperarm_l", "upperarm_r" })
+                {
+                    var arm = Bone(side);
+                    if (!arm) continue;
+                    float sc = transform.lossyScale.y;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var sp = CastleView.Prim(PrimitiveType.Capsule, arm, Vector3.zero, Vector3.one, Art.Mat("C_Rust"));
+                        sp.position = arm.position + Vector3.up * 0.1f * sc + transform.forward * (i - 1) * 0.05f * sc;
+                        sp.rotation = Quaternion.AngleAxis((side.EndsWith("l") ? 1 : -1) * 20f, transform.forward) * Quaternion.AngleAxis((i - 1) * 20f, transform.right);
+                        sp.localScale = new Vector3(0.025f, 0.07f, 0.025f) * sc / Mathf.Max(0.0001f, arm.lossyScale.x);
+                        gearFx.Add(sp.gameObject);
+                    }
+                }
+        }
+
         static readonly string[] MxSwings = { "_Slash", "_Attack", "_Leap", "_Horizontal", "_Backhand", "_Downward", "_Spin", "_Combo", "_Swipe", "_Punch", "_JumpAttack" };
         static bool MxSwing(string c)
         {
@@ -1056,6 +1271,7 @@ namespace AshenCrown
             float aw = actWeight * actWeight * (3f - 2f * actWeight);   // ease in and out
             layers.SetInputWeight(1, aw * legs);
             layers.SetInputWeight(2, aw);
+            upperOnly = aw * (1f - legs);
 
             if (flashT > 0)
             {
@@ -1103,10 +1319,12 @@ namespace AshenCrown
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
             if (ragdolled) return;
             TrackTurn();
+            HipsWithRun();
             if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
             Lean();
             LookAndAim();
+            Eyes();
             Breathe();
             Warning();
             GetUp();
@@ -1124,6 +1342,7 @@ namespace AshenCrown
                 else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.4f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
                 else Grip(weaponL, handL, i, p, mid, weaponLName);
             }
+            BowString();
         }
 
         /// <summary>
@@ -1244,6 +1463,7 @@ namespace AshenCrown
                 }
             }
 
+            if (mx != null) GearOnScan(a);
             // armour: remember the kit's own materials once, then re-skin
             foreach (var rr in model.GetComponentsInChildren<Renderer>())
                 if (rr.name.StartsWith("armor ") && !armourBase.ContainsKey(rr)) armourBase[rr] = rr.sharedMaterial;

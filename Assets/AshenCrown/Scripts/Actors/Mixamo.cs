@@ -14,7 +14,8 @@ namespace AshenCrown
         {
             public string slug, style;
             public bool female;
-            public Body(string slug, string style, bool female = false) { this.slug = slug; this.style = style; this.female = female; }
+            public string[] hide;     // meshes of the scan left out (props the game gives its own weapon for)
+            public Body(string slug, string style, bool female = false, params string[] hide) { this.slug = slug; this.style = style; this.female = female; this.hide = hide; }
         }
 
         /// <summary>Character material (Data) -> Mixamo body and motion style.</summary>
@@ -33,7 +34,45 @@ namespace AshenCrown
             ["C_Boss"] = new Body("MawJLaygo", "Creature"),
             ["K_Skeleton"] = new Body("SkeletonzombieTAvelange", "Bow"),
             ["K_Abbot"] = new Body("VampireALusth", "Magic"),
+            // area regulars and bosses
+            ["K_Soldier"] = new Body("CastleGuard02", "Shield"),
+            ["K_Bandit"] = new Body("SurvivorALusth", "Rogue"),
+            ["K_Wraith"] = new Body("GanfaulMAure", "Magic"),
+            ["K_Golem"] = new Body("PumpkinhulkLShaw", "Creature"),
+            ["K_Captain"] = new Body("DreyarByMAure", "Shield"),
+            ["K_Hunt"] = new Body("HerakliosByADizon", "Axe"),
+            ["K_BogMother"] = new Body("Ch30Nonpbr", "Creature"),
+            ["K_Rime"] = new Body("DemonTWiezzorek", "Axe"),
+            ["K_Forgemaster"] = new Body("Brute", "Axe", false, "BattleAxe_GEO"),
         };
+
+        /// <summary>
+        /// Scanned armours a hero can wear instead (Custom.body picks one; the first is the class's own). The second
+        /// and third are earned through feats (Custom.SkinOpen).
+        /// </summary>
+        public static readonly Dictionary<string, Body[]> Skins = new Dictionary<string, Body[]>
+        {
+            ["C_Knight"] = new[] { ByMat["C_Knight"], new Body("MariaJJOng", "Shield", true), new Body("UrielAPlotexia", "Shield", true) },
+            ["C_Pyro"] = new[] { ByMat["C_Pyro"], new Body("EveByJGonzales", "Magic", true), new Body("MedeaByMArrebola", "Magic", true) },
+            ["C_Rogue"] = new[] { ByMat["C_Rogue"], new Body("Arissa", "Rogue", true, "arissa:Weapons_Geo"), new Body("KachujinGRosales", "Rogue", true) },
+            ["C_Warden"] = new[] { ByMat["C_Warden"], new Body("PeasantMan", "Axe") },
+        };
+        public static readonly Dictionary<string, string[]> SkinNames = new Dictionary<string, string[]>
+        {
+            ["C_Knight"] = new[] { "Paladin's plate", "Valkyrie", "Gilded champion" },
+            ["C_Pyro"] = new[] { "Battle-mage", "Corsair", "Witch of the Pyre" },
+            ["C_Rogue"] = new[] { "Huntress", "Cloaked blade", "Shadow dancer" },
+            ["C_Warden"] = new[] { "Castle warden", "Hedge warden" },
+        };
+        /// <summary>Which of the class's armours a look picks (the class's default look is the first).</summary>
+        public static int SkinIndex(string mat, Custom c)
+        {
+            if (!c.set || !Skins.TryGetValue(mat, out var arr)) return 0;
+            int d = mat == "C_Rogue" ? 1 : 0;   // the Rogue's default look is the female body
+            int i = (c.body - d + 3) % 3;
+            return i < arr.Length ? i : 0;
+        }
+        public static byte SkinBody(string mat, int skin) => (byte)((skin + (mat == "C_Rogue" ? 1 : 0)) % 3);
 
         /// <summary>Clip names the game uses that exist only as Mixamo moves: what UAL bodies play instead.</summary>
         static readonly Dictionary<string, string> Alias = new Dictionary<string, string>
@@ -41,6 +80,11 @@ namespace AshenCrown
             ["Guard_Loop"] = "Idle_Shield_Loop",
             ["Flourish_Knight"] = "Shield_OneShot",
             ["Flourish_Pyro"] = "Spell_Simple_Shoot",
+            ["Hit_Front"] = "Hit_Chest", ["Hit_Back"] = "Hit_Knockback", ["Hit_Left"] = "Hit_Head", ["Hit_Right"] = "Hit_Head",
+            ["HitBig_Front"] = "Hit_Knockback", ["HitBig_Back"] = "Hit_Knockback", ["HitBig_Left"] = "Hit_Knockback", ["HitBig_Right"] = "Hit_Knockback",
+            ["Death_Front"] = "Death01", ["Death_Front2"] = "Death01", ["Death_Back"] = "Death01", ["Death_Back2"] = "Death01",
+            ["Death_Left"] = "Death01", ["Death_Right"] = "Death01",
+            ["Turn_L_Loop"] = "Walk_L_Loop", ["Turn_R_Loop"] = "Walk_R_Loop", ["Dodge_Back"] = "Walk_Bwd_Loop",
         };
 
         public static bool Off;   // autotest / fallback switch: everyone on the old bodies
@@ -49,6 +93,15 @@ namespace AshenCrown
         {
             if (Off || mat == null || !ByMat.TryGetValue(mat, out var b)) return null;
             return Has(b.slug) ? b : null;
+        }
+
+        /// <summary>A hero's body: the armour its look picks, if that scan is there.</summary>
+        public static Body For(string mat, Custom look)
+        {
+            var b = For(mat);
+            if (b == null || !Skins.TryGetValue(mat, out var arr)) return b;
+            var s = arr[SkinIndex(mat, look)];
+            return Has(s.slug) ? s : b;
         }
 
         static readonly Dictionary<string, GameObject> assets = new Dictionary<string, GameObject>();
@@ -82,6 +135,7 @@ namespace AshenCrown
                     mats[i] = (mn != null ? Art.Mat(mn) : null) ?? Art.Mat("C_Joints");
                 }
                 r.sharedMaterials = mats;
+                if (b.hide != null && System.Array.IndexOf(b.hide, r.name) >= 0) { r.enabled = false; continue; }
                 r.updateWhenOffscreen = true;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             }

@@ -320,13 +320,14 @@ namespace AshenCrown
             {
                 case 0: // melee
                     {
-                        string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[Random.Range(0, def.attacks.Length)] : def.id switch
+                        string clip = rig.mx != null && StyleMove("Attack_") is string sm ? sm
+                            : def.attacks != null && def.attacks.Length > 0 ? def.attacks[Random.Range(0, def.attacks.Length)] : def.id switch
                         {
                             EnemyType.Ghoul => Random.value < 0.5f ? "Zombie_Scratch" : "Zombie_Bite",
                             EnemyType.Hollow => Random.value < 0.5f ? "Sword_Regular_A" : "Sword_Regular_B",
                             _ => "Sword_Attack",
                         };
-                        if (!Art.HasClip(clip)) clip = "Sword_Attack";
+                        if (rig.Resolve(clip) == null) clip = "Sword_Attack";
                         // the wind-up is held as long as the attack needs; the blow itself lands at its own speed, on time
                         rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, 0.12f);
                         Fx.Telegraph(aim, radius, windup, red);
@@ -337,6 +338,7 @@ namespace AshenCrown
                 case 1: // bolt
                     {
                         string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[0] : "Spell_Simple_Shoot";
+                        if (rig.mx != null && clip == "Spell_Simple_Shoot" && StyleMove("Cast_") is string sc) clip = sc;   // casters vary their spells
                         var cl = Art.Clip(rig.Resolve(clip) ?? clip);
                         float at = (cl ? cl.length : 0.8f) * (clip == "Bow_Shoot" ? 0.35f : clip == "OverhandThrow" ? 0.45f : 0.6f);
                         if (ClipInfo.Get(rig.Resolve(clip) ?? clip).contact > 0) rig.PlayStrike(clip, windup, false, 1f, 0.12f);
@@ -450,6 +452,19 @@ namespace AshenCrown
                 if (Time.time >= pending[i].t) { var a = pending[i].a; pending.RemoveAt(i); if (state != 5) a(); }
         }
 
+        string lastMove;
+        /// <summary>One of the body's captured moves of a kind (Attack_A.., Cast_A..), not the same one twice running.</summary>
+        string StyleMove(string kind)
+        {
+            var opts = new System.Collections.Generic.List<string>();
+            foreach (var x in new[] { "A", "B", "C", "D" }) if (rig.Resolve(kind + x) != null && kind + x != lastMove) opts.Add(kind + x);
+            if (opts.Count == 0) return null;
+            // the long grab (D) is rarer
+            string pick = opts[Random.Range(0, opts.Count)];
+            if (pick.EndsWith("D") && Random.value < 0.6f && opts.Count > 1) pick = opts[0];
+            return lastMove = pick;
+        }
+
         public void ShowDamage(int amount, int flags, Vector3 from)
         {
             lastHitFrom = from; lastHitAmount = amount;
@@ -512,8 +527,7 @@ namespace AshenCrown
                 // react to where the blow came from: from the front they reel back, from behind they stumble forward
                 var toFrom = Hero.Flat(from - transform.position).normalized;
                 bool front = Vector3.Dot(transform.forward, toFrom) > 0.2f;
-                string clip = amount >= 35 ? "Hit_Knockback" : front ? (Random.value < 0.5f ? "Hit_Chest" : "Hit_Head") : "Hit_Knockback";
-                rig.Play(clip, front ? 1.5f : 1.9f, 0.04f, amount >= 35);
+                rig.Struck(from, amount >= 35, front ? 1.5f : 1.9f, 0.04f);
             }
             if (Game.I.IsHost == false) hp = Mathf.Max(0, hp - amount);
         }
@@ -544,7 +558,7 @@ namespace AshenCrown
             if (def.boss) Game.I.BossFell(this);
             pending.Clear();
             // ordinary enemies fall as ragdolls, pushed away from the last blow; bosses keep their death animation
-            if (def.boss) rig.Hold("Death01");
+            if (def.boss) rig.Fall(lastHitFrom);
             else
             {
                 var push = transform.position - lastHitFrom; push.y = 0;

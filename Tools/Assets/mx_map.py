@@ -7,7 +7,7 @@ packs, proj, anims_json = sys.argv[1], sys.argv[2], sys.argv[3]
 meas = json.load(open(anims_json))
 P = {'SS': 'Pro Sword and Shield Pack', 'GS': 'Great Sword Pack', 'AX': 'Pro Melee Axe Pack', 'MG': 'Pro Magic Pack',
      'BW': 'Pro Longbow Pack', 'ZS': 'Scary Zombie Pack', 'ZN': 'Not So Scary Zombie Pack', 'CR': 'Creature Pack',
-     'IN': 'Male Injured Pack'}
+     'IN': 'Male Injured Pack', 'EX': 'Extra'}
 
 # short name -> (pack, file stem, loop)
 C = {
@@ -19,6 +19,49 @@ C = {
     'MX_DeathBack': ('MG', 'Standing React Death Backward', 0),
     'MX_DiveRoll': ('BW', 'standing dive forward', 0),
     'MX_DodgeBack': ('BW', 'standing dodge backward', 0),
+    'MX_HitBack': ('MG', 'Standing React Small From Back', 0),
+    'MX_HitRight': ('MG', 'Standing React Small From Right', 0),
+    'MX_BigBack': ('MG', 'Standing React Large From Back', 0),
+    'MX_BigLeft': ('MG', 'Standing React Large From Left', 0),
+    'MX_BigRight': ('MG', 'Standing React Large From Right', 0),
+    'MX_DeathFwd': ('MG', 'Standing React Death Forward', 0),
+    'MX_DeathFwd2': ('BW', 'standing death forward 01', 0),
+    'MX_DeathLeft': ('MG', 'Standing React Death Left', 0),
+    'MX_DeathRight': ('MG', 'Standing React Death Right', 0),
+    'MX_SS_Death2': ('SS', 'sword and shield death (2)', 0),
+    'MX_ZB_Dying': ('ZS', 'zombie dying', 0),
+    # stepping in place while the game turns the body (rotation left out of the pose: see UNBAKED)
+    'MX_TurnL': ('MG', 'Standing Turn Left 90', 1),
+    'MX_TurnR': ('MG', 'Standing Turn Right 90', 1),
+    'MX_SS_TurnL': ('SS', 'sword and shield turn (2)', 1),
+    'MX_SS_TurnR': ('SS', 'sword and shield turn', 1),
+    'MX_AX_TurnL': ('AX', 'standing turn left 90', 1),
+    'MX_AX_TurnR': ('AX', 'standing turn right 90', 1),
+    'MX_ZB_TurnR': ('ZN', 'zombie turn', 1),
+    'MX_CR_TurnL': ('CR', 'left turn 45', 1),
+    'MX_CR_TurnR': ('CR', 'mutant right turn 90', 1),
+    'MX_SS_Pivot': ('SS', 'sword and shield 180 turn', 0),
+    'MX_RunStop': ('BW', 'standing run forward stop', 0),
+    'MX_DodgeL': ('BW', 'standing dodge left', 0),
+    'MX_DodgeR': ('BW', 'standing dodge right', 0),
+    # more enemy blows and spells
+    'MX_ZB_Kick': ('ZN', 'zombie kicking', 0),
+    'MX_ZB_Bite': ('ZS', 'zombie neck bite', 0),
+    'MX_MG_Atk1H2': ('MG', 'Standing 1H Magic Attack 02', 0),
+    'MX_MG_Atk1H3': ('MG', 'Standing 1H Magic Attack 03', 0),
+    'MX_CR_Leap': ('CR', 'jump attack', 0),
+    # single downloads (Extra): dagger work, running diagonals, a start from a stand and a 180 out of a run
+    'MX_DG_Idle': ('EX', 'knife idle', 1),
+    'MX_DG_Stab1': ('EX', 'stabbing', 0),
+    'MX_DG_Stab2': ('EX', 'stabbing (1)', 0),
+    'MX_DG_Stab3': ('EX', 'stabbing (2)', 0),
+    'MX_DG_Double': ('EX', 'double dagger stab', 0),
+    'MX_JogFL': ('EX', 'jog forward diagonal (2)', 1),
+    'MX_JogFR': ('EX', 'jog forward diagonal', 1),
+    'MX_JogBL': ('EX', 'jog backward diagonal (2)', 1),
+    'MX_JogBR': ('EX', 'jog backward diagonal', 1),
+    'MX_RunStart': ('EX', 'idle to sprint', 0),
+    'MX_RunPivot': ('EX', 'running turn 180', 0),
     'MX_CrouchIdle': ('MG', 'Crouch Idle', 1),
     'MX_CrouchWalk': ('MG', 'Crouch Walk Forward', 1),
     # sword and shield
@@ -120,6 +163,13 @@ C = {
 H = {
     'Hit_Chest': 'MX_ReactFront', 'Hit_Head': 'MX_ReactHead', 'Hit_Knockback': 'MX_ReactLarge',
     'Death01': 'MX_DeathBack', 'Roll': 'MX_DiveRoll', 'Crouch_Idle_Loop': 'MX_CrouchIdle', 'Crouch_Fwd_Loop': 'MX_CrouchWalk',
+    # by where the blow came from (CharacterRig.Struck / Fall): pushed away from it, falling away from it
+    'Hit_Front': 'MX_ReactFront', 'Hit_Back': 'MX_HitBack', 'Hit_Left': 'MX_ReactLeft', 'Hit_Right': 'MX_HitRight',
+    'HitBig_Front': 'MX_ReactLarge', 'HitBig_Back': 'MX_BigBack', 'HitBig_Left': 'MX_BigLeft', 'HitBig_Right': 'MX_BigRight',
+    'Death_Front': 'MX_DeathBack', 'Death_Front2': 'MX_BW_Death', 'Death_Back': 'MX_DeathFwd', 'Death_Back2': 'MX_DeathFwd2',
+    'Death_Left': 'MX_DeathRight', 'Death_Right': 'MX_DeathLeft',
+    'Turn_L_Loop': 'MX_TurnL', 'Turn_R_Loop': 'MX_TurnR', 'Run_Stop': 'MX_RunStop',
+    'Dodge_Back': 'MX_DodgeBack', 'Dodge_Left': 'MX_DodgeL', 'Dodge_Right': 'MX_DodgeR',
 }
 MG_LOCO = {
     'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
@@ -127,8 +177,12 @@ MG_LOCO = {
     'Jog_Fwd_Loop': 'MX_MG_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_MG_Run', 'Walk_Formal_Loop': 'MX_MG_Walk',
     'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
 }
+# running diagonals (the walking ones stay a blend of the two straight walks), a start from a stand, a 180 out of a run
+DIAG = {'Run_Fwd_L_Loop': 'MX_JogFL', 'Run_Fwd_R_Loop': 'MX_JogFR', 'Run_Bwd_L_Loop': 'MX_JogBL', 'Run_Bwd_R_Loop': 'MX_JogBR',
+        'Run_Start': 'MX_RunStart', 'Pivot_180': 'MX_RunPivot'}
+H2 = dict(H, **DIAG)
 S = {
-    'Shield': dict(H, **{
+    'Shield': dict(H2, **{
         'Idle_Loop': 'MX_SS_Idle', 'Sword_Idle': 'MX_SS_Idle', 'Idle_Shield_Loop': 'MX_SS_IdleCalm', 'Guard_Loop': 'MX_SS_BlockIdle',
         'Walk_Fwd_Loop': 'MX_SS_Walk', 'Walk_Bwd_Loop': 'MX_SS_WalkBack', 'Walk_L_Loop': 'MX_SS_StrafeL', 'Walk_R_Loop': 'MX_SS_StrafeR',
         'Run_L_Loop': 'MX_SS_RunL', 'Run_R_Loop': 'MX_SS_RunR', 'Run_Bwd_Loop': 'MX_SS_RunBack',
@@ -137,17 +191,19 @@ S = {
         'Sword_Heavy_A': 'MX_SS_Slash', 'Sword_Heavy_B': 'MX_SS_Slash3', 'Sword_Heavy_C': 'MX_SS_Slash5', 'Sword_Attack': 'MX_SS_Attack4',
         'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Sword_Block': 'MX_SS_Block', 'Flourish_Knight': 'MX_SS_PowerUp',
         'Hit_Chest': 'MX_SS_Impact', 'Hit_Head': 'MX_SS_Impact2', 'Hit_Knockback': 'MX_SS_Impact3', 'Death01': 'MX_SS_Death',
-        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle',
+        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle', 'Turn_L_Loop': 'MX_SS_TurnL', 'Turn_R_Loop': 'MX_SS_TurnR', 'Pivot_180': 'MX_SS_Pivot', 'Hit_Front': 'MX_SS_Impact', 'Death_Front': 'MX_SS_Death', 'Death_Back2': 'MX_SS_Death2',
     }),
-    'Magic': dict(H, **MG_LOCO, **{
+    'Magic': dict(H2, **MG_LOCO, **{
         'Idle_Loop': 'MX_MG_Idle', 'Sword_Idle': 'MX_MG_Idle', 'Spell_Simple_Idle_Loop': 'MX_MG_Idle2', 'Idle_Shield_Loop': 'MX_MG_Idle',
         'Spell_Simple_Shoot': 'MX_MG_Cast1H', 'OverhandThrow': 'MX_MG_Cast2H', 'Flourish_Pyro': 'MX_MG_Area',
+        'Cast_A': 'MX_MG_Cast1H', 'Cast_B': 'MX_MG_Atk1H2', 'Cast_C': 'MX_MG_Atk1H3',
         'Hit_Head': 'MX_ReactLeft',
     }),
-    'Rogue': dict(H, **MG_LOCO, **{
-        'Idle_Loop': 'MX_BW_Idle', 'Hit_Head': 'MX_ReactLeft',
+    'Rogue': dict(H2, **MG_LOCO, **{
+        'Idle_Loop': 'MX_DG_Idle', 'Sword_Idle': 'MX_DG_Idle', 'Hit_Head': 'MX_ReactLeft',
+        'Sword_Light_A': 'MX_DG_Stab1', 'Sword_Light_B': 'MX_DG_Stab2', 'Sword_Light_C': 'MX_DG_Stab3', 'Sword_Light_D': 'MX_DG_Double',
     }),
-    'Axe': dict(H, **{
+    'Axe': dict(H2, **{
         'Idle_Loop': 'MX_AX_Idle', 'Sword_Idle': 'MX_AX_Idle',
         'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
         'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
@@ -156,15 +212,17 @@ S = {
         'Sword_Regular_A': 'MX_AX_Horizontal', 'Sword_Regular_B': 'MX_AX_Backhand', 'Sword_Regular_C': 'MX_AX_Downward',
         'Sword_Heavy_D': 'MX_AX_Spin', 'Sword_Heavy_B': 'MX_AX_Combo', 'Sword_Attack': 'MX_AX_Horizontal', 'Idle_Rail_Call': 'MX_AX_Battlecry',
         'Hit_Chest': 'MX_AX_Gut', 'Hit_Head': 'MX_AX_ReactL', 'Hit_Knockback': 'MX_AX_ReactR', 'Crouch_Idle_Loop': 'MX_AX_CrouchIdle',
+        'Hit_Front': 'MX_AX_Gut', 'Hit_Left': 'MX_AX_ReactL', 'Hit_Right': 'MX_AX_ReactR',
+        'Turn_L_Loop': 'MX_AX_TurnL', 'Turn_R_Loop': 'MX_AX_TurnR',
     }),
-    'Bow': dict(H, **{
+    'Bow': dict(H2, **{
         'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
         'Walk_Fwd_Loop': 'MX_BW_Walk', 'Walk_Bwd_Loop': 'MX_BW_WalkBack', 'Walk_L_Loop': 'MX_BW_WalkL', 'Walk_R_Loop': 'MX_BW_WalkR',
         'Run_Bwd_Loop': 'MX_BW_RunBack', 'Run_L_Loop': 'MX_BW_RunL', 'Run_R_Loop': 'MX_BW_RunR',
         'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_BW_Run', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
         'Zombie_Walk_Fwd_Loop': 'MX_BW_Walk', 'Zombie_Run_Fwd_Loop': 'MX_BW_Run',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
-        'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead',
+        'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead', 'Death_Front': 'MX_BW_Death', 'Death_Front2': 'MX_DeathBack',
     }),
     'Zombie': dict(H, **{
         'Zombie_Idle_Loop': 'MX_ZB_Idle', 'Idle_Loop': 'MX_ZB_Idle', 'Sword_Idle': 'MX_ZB_Idle', 'Idle_Shield_Loop': 'MX_ZB_Idle',
@@ -174,6 +232,12 @@ S = {
         'Zombie_Scratch': 'MX_ZB_Attack', 'Zombie_Bite': 'MX_ZB_Punch', 'Sword_Regular_A': 'MX_ZB_Attack', 'Sword_Regular_B': 'MX_ZB_Punch',
         'Sword_Attack': 'MX_ZB_Attack', 'Zombie_Spawn': 'MX_ZB_StandUp', 'MonsterTransformation': 'MX_ZB_Scream',
         'Hit_Chest': 'MX_ZB_Hit', 'Hit_Head': 'MX_ZB_Hit', 'Hit_Knockback': 'MX_ZB_Hit2', 'Death01': 'MX_ZB_Death', 'Roll': '',
+        'Hit_Front': 'MX_ZB_Hit', 'Hit_Back': 'MX_ZB_Hit', 'Hit_Left': 'MX_ZB_Hit', 'Hit_Right': 'MX_ZB_Hit',
+        'HitBig_Front': 'MX_ZB_Hit2', 'HitBig_Back': 'MX_ZB_Hit2', 'HitBig_Left': 'MX_ZB_Hit2', 'HitBig_Right': 'MX_ZB_Hit2',
+        'Death_Front': 'MX_ZB_Death', 'Death_Front2': 'MX_ZB_Death', 'Death_Back': 'MX_ZB_Dying', 'Death_Back2': 'MX_ZB_Dying',
+        'Death_Left': 'MX_ZB_Death', 'Death_Right': 'MX_ZB_Dying',
+        'Attack_A': 'MX_ZB_Attack', 'Attack_B': 'MX_ZB_Punch', 'Attack_C': 'MX_ZB_Kick', 'Attack_D': 'MX_ZB_Bite',
+        'Turn_R_Loop': 'MX_ZB_TurnR', 'Turn_L_Loop': '', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
     }),
     'Creature': dict(H, **{
         'Idle_Loop': 'MX_CR_Idle', 'Sword_Idle': 'MX_CR_Breath', 'Idle_Shield_Loop': 'MX_CR_Breath', 'Zombie_Idle_Loop': 'MX_CR_Breath',
@@ -182,6 +246,10 @@ S = {
         'Jog_Fwd_Loop': 'MX_CR_Run', 'Sprint_Loop': 'MX_CR_Run', 'Sprint_Shield_Loop': 'MX_CR_Run', 'Zombie_Run_Fwd_Loop': 'MX_CR_Run',
         'Sword_Attack': 'MX_CR_Swipe', 'Sword_Regular_A': 'MX_CR_Swipe', 'Sword_Regular_B': 'MX_CR_Punch', 'Sword_Heavy_Combo': 'MX_CR_Punch',
         'Sword_GroundPound': 'MX_CR_JumpAttack', 'MonsterTransformation': 'MX_CR_Roar', 'Death01': 'MX_CR_Death', 'Roll': '',
+        'Death_Front': 'MX_CR_Death', 'Death_Front2': 'MX_CR_Death', 'Death_Back': 'MX_CR_Death', 'Death_Back2': 'MX_CR_Death',
+        'Death_Left': 'MX_CR_Death', 'Death_Right': 'MX_CR_Death',
+        'Attack_A': 'MX_CR_Swipe', 'Attack_B': 'MX_CR_Punch', 'Attack_C': 'MX_CR_Leap',
+        'Turn_L_Loop': 'MX_CR_TurnL', 'Turn_R_Loop': 'MX_CR_TurnR', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
     }),
 }
 
@@ -224,8 +292,25 @@ out += ['        };', '']
 sp = []
 for name, (pk, stem, loop) in C.items():
     m = meas.get(P[pk] + '/' + stem + '.fbx', {})
-    if loop and m.get('speed', 0) > 0.3:
-        sp.append((name, m['speed']))
+    spd = m.get('speed', 0)
+    if m.get('hip0') and m['hip0'] < 0.3: spd = round(spd * 0.95 / m['hip0'], 2)
+    if loop and spd > 0.3:
+        sp.append((name, spd))
+UNBAKED = ['MX_TurnL', 'MX_TurnR', 'MX_SS_TurnL', 'MX_SS_TurnR', 'MX_AX_TurnL', 'MX_AX_TurnR', 'MX_ZB_TurnR', 'MX_CR_TurnL', 'MX_CR_TurnR', 'MX_SS_Pivot', 'MX_RunStop', 'MX_RunStart', 'MX_RunPivot']
+out.append('        /// <summary>Clips whose turning is left out of the pose (the game turns the body; the clip gives the footwork).</summary>')
+out.append('        public static readonly HashSet<string> Unbaked = new HashSet<string> { ' + ', '.join(cs(x) for x in UNBAKED) + ' };')
+out.append('')
+out.append('        /// <summary>How far each turning clip turns (degrees), to step at the body\'s turning speed.</summary>')
+out.append('        public static readonly Dictionary<string, float> TurnDeg = new Dictionary<string, float>')
+out.append('        {')
+tl = []
+for name in UNBAKED:
+    pk, stem, loop = C[name]
+    m = meas.get(P[pk] + '/' + stem + '.fbx', {})
+    tl.append(f'[{cs(name)}] = {max(30, abs(m.get("turn", 90)))}f,')
+for i in range(0, len(tl), 4): out.append('            ' + ' '.join(tl[i:i + 4]))
+out.append('        };')
+out.append('')
 out.append('        public static readonly Dictionary<string, float> Speed = new Dictionary<string, float>')
 out.append('        {')
 for i in range(0, len(sp), 4):
