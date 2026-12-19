@@ -398,9 +398,13 @@ namespace AshenCrown
             if (Button(new Rect(px, py, 135 * k, 48 * k), "Camp")) campOpen = true;
             int pts = Skills.Points(g.me.cls);
             if (Button(new Rect(px + 142 * k, py, 135 * k, 48 * k), pts > 0 ? $"Skills ({pts})" : "Skills")) { skillsOpen = true; skillView = g.me.cls; }
-            if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), solo ? "Back" : "Leave")) g.Leave();
-            if (g.InCamp && Button(new Rect(px, py + 112 * k, 420 * k, 44 * k), "Back to the camp")) { partyMenu = false; CloseCampPanels(); }
-            if (solo && !g.InCamp) GUI.Label(new Rect(px, py + 114 * k, 420 * k, 80 * k), "Pick a hero on the right, change their looks, spend skill points, then begin. Each hero levels up on its own.", new GUIStyle(small) { wordWrap = true });
+            if (Button(new Rect(px + 284 * k, py, 136 * k, 48 * k), "Main Menu")) g.Leave();
+            float qy = py + 112 * k;
+            if (g.InCamp && Button(new Rect(px, qy, 420 * k, 44 * k), "Back to the camp")) { partyMenu = false; CloseCampPanels(); }
+            if (g.InCamp) qy += 52 * k;
+            if (Button(new Rect(px, qy, 420 * k, 44 * k), "Quit Game")) Application.Quit();
+            qy += 52 * k;
+            if (solo && !g.InCamp) GUI.Label(new Rect(px, qy + 2 * k, 420 * k, 80 * k), "Pick a hero on the right, change their looks, spend skill points, then begin. Each hero levels up on its own.", new GUIStyle(small) { wordWrap = true });
             if (Button(new Rect(px, py + 56 * k, 135 * k, 48 * k), "Looks")) OpenCustomize(g);
             if (Button(new Rect(px + 142 * k, py + 56 * k, 135 * k, 48 * k), "Feats")) featsOpen = true;
             if (Button(new Rect(px + 284 * k, py + 56 * k, 136 * k, 48 * k), "Journal")) journalOpen = true;
