@@ -146,7 +146,7 @@ namespace AshenCrown
             }
             else if (def.boss)
             {
-                e.rig.Play("MonsterTransformation", 1f, 0.05f, true);
+                e.rig.Play("Boss_Roar", 1f, 0.05f, true);
                 Game.I.cam.BossIntro(e, 3f);
             }
             Sfx.Play("boom", pos, 0.25f);
@@ -357,7 +357,7 @@ namespace AshenCrown
                     }
                 case 2: // slam around a point
                     {
-                        rig.PlayStrike("Sword_GroundPound", windup, true, 0.9f, 0.15f);
+                        rig.PlayStrike("Boss_Slam", windup, true, 0.9f, 0.15f);
                         Fx.Telegraph(aim, radius, windup, red);
                         WindupCues(windup);
                         Pending(windup, () =>
@@ -371,7 +371,7 @@ namespace AshenCrown
                     }
                 case 3: // ember rain mark
                     {
-                        if (state != 2) rig.Play("Spell_Simple_Shoot", 0.6f, 0.1f);
+                        if (state != 2) rig.Play("Boss_Cast", 0.6f, 0.1f, def.boss);
                         var rc = def.rainColor;
                         Fx.Telegraph(aim, radius, windup, new Color(rc.r, rc.g, rc.b, 0.8f));
                         Pending(windup, () =>
@@ -412,7 +412,7 @@ namespace AshenCrown
                     }
                 case 7: // enrage
                     {
-                        rig.Play("MonsterTransformation", 1.3f, 0.06f, true);
+                        rig.Play("Boss_Roar", 1.3f, 0.06f, true);
                         Sfx.Play("roar", transform.position, 1f, 0.4f);
                         Fx.Ring(transform.position, radius, new Color(1f, 0.25f, 0.1f, 0.7f), 0.8f, true);
                         Vfx.Explosion(transform.position, radius * 0.6f, Elem.Fire, 1.2f);
@@ -430,13 +430,14 @@ namespace AshenCrown
                             _ => "Sword_GroundPound",
                         };
                         if (!Art.HasClip(clip)) clip = "MonsterTransformation";
+                        if (rig.mx != null && rig.Resolve("Boss_Move") != null) clip = "Boss_Move";   // scanned bosses: their captured signature move
                         rig.Play(clip, 0.9f, 0.06f, true);
                         Sfx.Play("roar", transform.position, 0.7f, 0.6f);
                         Fx.Burst(transform.position + Vector3.up * rig.height * 0.7f, def.rainColor, 1.2f * def.scale, 30, windup, 0.3f);
                         break;
                     }
                 case 5: // summon
-                    rig.Play("MonsterTransformation", 1.2f, 0.1f, true);
+                    rig.Play("Boss_Roar", 1.2f, 0.1f, true);
                     Sfx.Play("roar", transform.position, 0.8f, 0.5f);
                     break;
             }
@@ -508,7 +509,7 @@ namespace AshenCrown
                 if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
                 Sfx.Play(body, transform.position, 0.6f);
                 if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
-                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : "pain", transform.position, 0.35f, 0.18f, 1f, 3f);
+                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : rig.Voice("pain"), transform.position, 0.35f, 0.18f, 1f, 3f);
             }
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
@@ -566,7 +567,7 @@ namespace AshenCrown
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
             if (def.boss) Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
-            else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
+            else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : rig.Female ? "f_death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
             // your blow killed it: a beat of weight
             var mh = Game.I.me?.hero;
             if (mh && !mh.down && mh.LastSwingAge < 0.6f && Hero.Flat(mh.Pos - transform.position).magnitude < 5f)

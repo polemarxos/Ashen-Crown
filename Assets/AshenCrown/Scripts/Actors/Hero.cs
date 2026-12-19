@@ -77,6 +77,13 @@ namespace AshenCrown
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
         public Vector3 Pos => transform.position;
+        bool EnemyNear(float r)
+        {
+            var g = Game.I;
+            if (!g) return false;
+            foreach (var e in g.enemies.Values) if (e && e.Alive && (e.transform.position - Pos).sqrMagnitude < r * r) return true;
+            return false;
+        }
 
         public static Hero Spawn(PlayerInfo p, Vector3 pos)
         {
@@ -263,11 +270,48 @@ namespace AshenCrown
                     else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
                     { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
                 }
+                // letting go at a walk: the captured walking stop (cut short as soon as you move again)
+                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
+                         && target.sqrMagnitude < 0.01f && rig.Resolve("Walk_Stop") != null)
+                { rig.Play("Walk_Stop", 1.6f, 0.12f, true); footworkAt = Time.time + 1.2f; stopEnd = Time.time + 1.1f; }
+                if (stopEnd > Time.time && target.sqrMagnitude > 0.01f) { rig.Clear(); stopEnd = 0; }
                 // pushing off from a stand into a run: the first strides lean in
                 if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
                     && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
                 { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
+                // standing about with nothing to fight: now and then look round or check the weapon
+                if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
+                if (local && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
+                {
+                    string fk = Random.value < 0.5f ? "Idle_Fidget_A" : "Idle_Fidget_B";
+                    var real = rig.Resolve(fk);
+                    if (real != null)
+                    {
+                        rig.Play(fk, 1f, 0.35f, true);
+                        var cl = Art.Clip(real);
+                        fidgetEnd = Time.time + (cl ? cl.length : 6f);
+                    }
+                    standT = 0; fidgetWait = Random.Range(9f, 16f);
+                }
+                // landing from a drop (ledges, hill edges): the knees take it
+                float dy = transform.position.y - lastY;
+                // a sudden step in the ground (stairs, ledges) while moving, not a smooth slope: step up or down onto it
+                if (local && !rig.Busy && curVel.magnitude > 1f && Mathf.Abs(dy) > 0.15f && Mathf.Abs(dy) < 0.7f)
+                {
+                    bool run = curVel.magnitude > 3.6f;
+                    if (dy > 0) rig.Play("Step_Up", run ? 1.4f : 1.0f, 0.06f, true);
+                    else rig.Play(run ? "Step_Down_Run" : "Step_Down", run ? 1.3f : 1.2f, 0.06f, true);
+                }
+                if (dy < -1.5f || dy > 1.5f) fallDist = 0;   // teleported, not fallen
+                else if (dy < -0.015f) fallDist -= dy;
+                else
+                {
+                    if (local && fallDist > 0.7f && !rig.Busy)
+                        rig.Play(curVel.magnitude > 2f ? "Land_Run" : "Land_Idle", 1.3f, 0.06f, true);
+                    fallDist = 0;
+                }
+                lastY = transform.position.y;
                 curVel = Vector3.MoveTowards(curVel, target, accel * dt);
                 vel = curVel;
                 rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
@@ -350,7 +394,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
-        float standT, footworkAt;
+        float standT, footworkAt, stopEnd, fidgetEnd, fidgetWait = 10f, lastY, fallDist;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;
@@ -800,7 +844,7 @@ namespace AshenCrown
                         if (!rig.HasWeapon) Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.35f));
                         string wh = def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing";
                         var hp = pos; bool grunt = variant >= 2;
-                        Game.I.After(Mathf.Max(0f, strikeIn), () => { Sfx.Play(wh, hp, 0.7f); if (grunt) Sfx.Voice("grunt", hp, 0.45f, 0.7f, 0.8f, 2.5f); });
+                        Game.I.After(Mathf.Max(0f, strikeIn), () => { Sfx.Play(wh, hp, 0.7f); if (grunt) Sfx.Voice(rig.Voice("grunt"), hp, 0.45f, 0.7f, 0.8f, 2.5f); });
                     }
                     break;
                 case Eff.Bolt:
@@ -971,7 +1015,7 @@ namespace AshenCrown
             rig.Flash();
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
             if (guardT <= 0) Vfx.Impact(Pos + Vector3.up * 1.2f, Flat(Pos - from), ImpactKind.Blood, dmg);
-            if (guardT > 0) Sfx.Play("hit_metal", Pos, 0.8f); else if (dmg >= 12) Sfx.Voice("pain", Pos, 0.55f, 0.5f, 0.8f, 2.5f);
+            if (guardT > 0) Sfx.Play("hit_metal", Pos, 0.8f); else if (dmg >= 12) Sfx.Voice(rig.Voice("pain"), Pos, 0.55f, 0.5f, 0.8f, 2.5f);
             if (guardT <= 0) Sfx.Play(def.id == HeroClass.Knight || def.id == HeroClass.Warden ? "hit_metal" : "hit_flesh", Pos, 0.45f);
             if (guardT > 0)
             {
@@ -1022,7 +1066,7 @@ namespace AshenCrown
             hp = 0; down = true;
             if (local) RunStats.falls++;
             rig.Fall(lastFrom);
-            Sfx.Play("death", Pos, 0.9f);
+            Sfx.Play(rig.Voice("death"), Pos, 0.9f);
             if (Lv(Up.SecondLife) > 0 && !info.secondLifeUsed)
             {
                 info.secondLifeUsed = true;
@@ -1063,7 +1107,7 @@ namespace AshenCrown
             hp = h; maxHp = Mathf.Max(1, mh); remoteFlags = f;
             bool wasDown = down;
             down = (f & 8) != 0;
-            if (down && !wasDown) { rig.Fall(pos + rig.transform.forward); Sfx.Play("death", pos, 0.8f); }
+            if (down && !wasDown) { rig.Fall(pos + rig.transform.forward); Sfx.Play(rig.Voice("death"), pos, 0.8f); }
             if (!down && wasDown) { rig.Clear(); Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.6f), 1.5f, 40, 1f, 0.4f); }
             snaps.Add(new Snap { t = t, pos = pos, yaw = y, anim = a });
             if (snaps.Count > 30) snaps.RemoveAt(0);

@@ -1,5 +1,6 @@
 // Ashen Crown characters and armour: Standard lighting plus a soft rim light (so figures read against dark
-// scenes) and a global wetness that darkens cloth and makes metal glossy in rain.
+// scenes) and a global wetness that darkens cloth and makes metal glossy in rain. Skin (found by its colour, never
+// on metal) lets light wrap round and scatter red at the shadow edge; hair cards let light through the same way.
 Shader "AshenCrown/Character"
 {
     Properties
@@ -24,14 +25,42 @@ Shader "AshenCrown/Character"
         _GearAmount ("Armour gear strength", Range(0,1)) = 0
         _GearAll ("Gear on non-metal parts", Range(0,1)) = 0
         _GearGlow ("Gear glow", Range(0,2)) = 0
+        _SkinScatter ("Skin light scatter", Range(0,1)) = 1
     }
     SubShader
     {
         Tags { "RenderType" = "Opaque" }
         LOD 300
         CGPROGRAM
-        #pragma surface surf Standard fullforwardshadows addshadow
+        #pragma surface surf Skin fullforwardshadows addshadow
         #pragma target 3.0
+        #include "UnityPBSLighting.cginc"
+        half _SkinScatter;
+        struct SurfaceOutputSkin
+        {
+            fixed3 Albedo; float3 Normal; half3 Emission; half Metallic; half Smoothness; half Occlusion; fixed Alpha;
+            half Skin;   // 0 cloth/metal .. 1 skin (or hair): how much light wraps round and scatters
+        };
+        inline SurfaceOutputStandard ToStd (SurfaceOutputSkin s)
+        {
+            SurfaceOutputStandard o;
+            o.Albedo = s.Albedo; o.Normal = s.Normal; o.Emission = s.Emission; o.Metallic = s.Metallic;
+            o.Smoothness = s.Smoothness; o.Occlusion = s.Occlusion; o.Alpha = s.Alpha;
+            return o;
+        }
+        inline half4 LightingSkin (SurfaceOutputSkin s, float3 viewDir, UnityGI gi)
+        {
+            half4 c = LightingStandard(ToStd(s), viewDir, gi);
+            half ndl = dot(s.Normal, gi.light.dir);
+            // light that went in where it was bright comes out a little past the shadow line, reddened
+            half wrapped = saturate((ndl + 0.55) / 1.55) - saturate(ndl);
+            c.rgb += s.Skin * _SkinScatter * max(0, wrapped) * gi.light.color * s.Albedo * half3(1.0, 0.38, 0.24) * 1.1;
+            return c;
+        }
+        inline void LightingSkin_GI (SurfaceOutputSkin s, UnityGIInput data, inout UnityGI gi)
+        {
+            LightingStandard_GI(ToStd(s), data, gi);
+        }
         sampler2D _MainTex, _BumpMap, _MetallicGlossMap, _EmissionMap;
         fixed4 _Color, _RimColor, _EmissionColor, _GearTint;
         half _BumpScale, _GlossMapScale, _HasMS, _Metallic, _Glossiness, _Rim, _Cutoff, _GearAmount, _GearAll, _GearGlow;
@@ -46,8 +75,9 @@ Shader "AshenCrown/Character"
         }
         struct Input { float2 uv_MainTex; float3 viewDir; float3 worldPos; };
 
-        void surf (Input IN, inout SurfaceOutputStandard o)
+        void surf (Input IN, inout SurfaceOutputSkin o)
         {
+            o.Occlusion = 1; o.Alpha = 1;
             fixed4 c = tex2D(_MainTex, IN.uv_MainTex) * _Color;
             if (_Cutoff > 0) clip(c.a - _Cutoff);   // hair cards, lashes, torn cloth
             fixed4 ms = tex2D(_MetallicGlossMap, IN.uv_MainTex);
@@ -77,6 +107,12 @@ Shader "AshenCrown/Character"
                 o.Albedo += scratch * 0.35;
                 smooth = lerp(smooth, 0.55, blood * 0.5);
             }
+            // skin by colour: warm, red above green above blue, not too dark or pale, never metal; hair cards count too
+            float3 a = c.rgb;
+            float warm = saturate((a.r - a.b) * 4 - 0.25) * saturate(1.6 - (a.r - a.b) * 3) * step(a.b, a.g + 0.02) * step(a.g, a.r);
+            float skin = warm * saturate((a.r - 0.18) * 5) * saturate((0.97 - a.r) * 8) * saturate(1 - metal * 5);
+            o.Skin = max(skin * (1 - gear), _Cutoff > 0 ? 0.6 : 0);
+            smooth = lerp(smooth, max(smooth, 0.38), o.Skin * 0.5);   // a faint sheen on skin and hair
             o.Normal = n;
             o.Metallic = metal;
             o.Smoothness = lerp(smooth, max(smooth, 0.78), wet * 0.8);

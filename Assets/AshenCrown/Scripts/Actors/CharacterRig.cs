@@ -47,6 +47,9 @@ namespace AshenCrown
         MaterialPropertyBlock mpb;
         public float height = 1.8f;
         Look look;
+        /// <summary>A woman's body (scan or base body): her own voice for grunts, pain and death.</summary>
+        public bool Female => mx != null ? mx.female : look != null && look.female;
+        public string Voice(string kind) => Female ? "f_" + kind : kind;
         public bool RealBody => look != null;
         float weaponLen = 0.8f;
 
@@ -229,6 +232,8 @@ namespace AshenCrown
             {
                 weaponLen = (wR.Contains("dagger") ? 0.4f : wR.Contains("axe") ? 0.8f : 0.78f) * ws;
                 weaponR = Art.Weapon(wR, weaponLen, transform, wR.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
+                // a scan holding its own weapon: ours stays in the hand unseen (trails, glints and reach still use it)
+                if (mx != null && mx.ownWeapon) foreach (var r in weaponR.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true;
             }
             if (wL != null && handL)
             {
@@ -1034,7 +1039,7 @@ namespace AshenCrown
         // ------------------------------------------------------------ action layer
 
         // a timed action: the wind-up is stretched or held so the strike lands at a chosen moment
-        bool timed; float tStart, tW, tContact, tStrike, tStrikeReal, tRec, tLen;
+        bool timed; float tStart, tW, tContact, tStrike, tStrikeReal, tRec, tLen, tLead;
         bool strikeHold, released; float relFrom, relT, relDur, lastCt;
         public bool StrikeHeld => timed && strikeHold && !released && oneShot != null;
 
@@ -1083,6 +1088,10 @@ namespace AshenCrown
             tContact = info.contact; tLen = info.length; tRec = Mathf.Clamp(recovery, 0.5f, 2.5f);
             tStrike = Mathf.Min(info.contact * 0.45f, 0.18f);              // the fast part of the swing, in clip time
             tStrikeReal = Mathf.Min(tStrike / 1.05f, tW * 0.6f);            // played near its own speed
+            // captured swings often stand still for a second before they lift: start late enough that the lift is
+            // played at no more than ~1.6x its own speed
+            tLead = Mathf.Max(0f, tContact - tStrike - Mathf.Max(0.35f, (tW - tStrikeReal) * 1.6f));
+            ActTime(i, tLead);
             oneShotEnd = hold ? float.MaxValue : tStart + tW + (tLen * 0.92f - tContact) / tRec;
             lastSpeed = tRec;
             return Mathf.Max(0f, tW - tStrikeReal - 0.03f);
@@ -1245,7 +1254,7 @@ namespace AshenCrown
                 {
                     // lift quickly, then slow into the top of the wind-up: a held, readable threat
                     float u = Mathf.Clamp01(e / Mathf.Max(0.01f, holdEnd));
-                    ct = (tContact - tStrike) * (1f - Mathf.Pow(1f - u, 2.2f));
+                    ct = tLead + (tContact - tStrike - tLead) * (1f - Mathf.Pow(1f - u, 2.2f));
                 }
                 else if (strikeHold) ct = tContact - tStrike;
                 else if (e < tW) ct = tContact - tStrike + tStrike * (e - holdEnd) / Mathf.Max(0.01f, tStrikeReal);

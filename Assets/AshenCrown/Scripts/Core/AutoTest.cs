@@ -72,6 +72,17 @@ namespace AshenCrown
                 yield break;
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
+            if (scenario == "lineup")
+            {
+                // only the scanned bodies (quick check): every body, armour, move, cloth and face
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                yield return MixamoLineup(g, g.castle.rooms[0].Center);
+                Finish(); yield break;
+            }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
             if (scenario.StartsWith("glow")) { yield return GlowHunt(g, int.Parse(scenario.Substring(4))); Finish(); yield break; }
             yield return Shot("menu");
@@ -449,7 +460,38 @@ namespace AshenCrown
                 g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.95f - g.cam.shotOverride);
                 yield return null; yield return null;
                 yield return Shot($"mx_body_{pi:00}_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+                // heroes' faces up close (skin shading)
+                if (Mixamo.Skins.ContainsKey(mats[pi]) && rigs[pi].head)
+                {
+                    var hp = rigs[pi].head.position;
+                    g.cam.shotOverride = hp - Vector3.forward * 0.75f + Vector3.right * 0.25f + Vector3.up * 0.05f;
+                    g.cam.shotRot = Quaternion.LookRotation(hp - g.cam.shotOverride);
+                    yield return null;
+                    yield return Shot($"mx_face_{rigs[pi].mx.slug}");
+                }
                 ht.position = home;
+            }
+            // cloth: each body with cloth runs on the stage (seen from the side)
+            for (int pi = 0; pi < rigs.Count; pi++)
+            {
+                var r = rigs[pi];
+                if (r.clothVerts == 0) continue;
+                var ht = r.transform.parent;
+                var home = ht.position;
+                ht.position = stage;
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
+                for (float t = 0; t < 0.9f; t += Time.deltaTime)
+                {
+                    r.moving = true;
+                    r.Locomote(CharacterRig.LocoSet.Human, r.transform.forward * 4.2f, "Idle_Loop");
+                    g.cam.shotOverride = stage + Vector3.right * 2.6f + Vector3.up * 1.0f;
+                    g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.8f - g.cam.shotOverride);
+                    yield return null;
+                }
+                yield return Shot($"mx_cloth_{r.mx.slug}");
+                r.moving = false; r.Loop("Idle_Loop");
+                ht.position = home;
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
             }
             // the heroes' other armours side by side on the stage
             var armours = Enumerable.Range(0, rigs.Count).Where(i => entries[i].Item2.set).ToList();
@@ -497,6 +539,18 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.2f);
             yield return Shot("mx_pivot");
             yield return new WaitForSeconds(0.6f);
+            // idle fidgets, then the boss moves (roar, slam, signature), each where the style has one
+            foreach (var (key, tag, at) in new[] { ("Idle_Fidget_A", "fidget", 1.6f), ("Boss_Roar", "boss_roar", 0.9f), ("Boss_Slam", "boss_slam", 0.7f), ("Boss_Move", "boss_move", 0.7f), ("Land_Run", "land", 0.25f), ("Step_Up", "step_up", 0.3f), ("Step_Down", "step_down", 0.4f), ("Walk_Stop", "walk_stop", 0.6f) })
+            {
+                Cam(new Vector3(0, 2.2f, -10.5f));
+                int n = 0;
+                foreach (var r in rigs) if (r.Resolve(key) != null) { r.Play(key, 1f, 0.1f, true); n++; }
+                Log($"{key}: {n} bodies have it");
+                yield return new WaitForSeconds(at);
+                yield return Shot("mx_" + tag);
+                foreach (var r in rigs) { r.Clear(); r.Loop("Idle_Loop"); }
+                yield return new WaitForSeconds(0.4f);
+            }
             // a strike each, in its own style
             Cam(new Vector3(0, 2.2f, -10.5f));
             foreach (var r in rigs)
@@ -926,12 +980,22 @@ namespace AshenCrown
                 var other = g.players.First(p => !p.local);
                 Log($"host: remote hero {(other.hero ? "present" : "MISSING")} at {other.hero?.Pos}, room state {g.roomState[room.index]}");
                 if (!other.hero) errors++;
+                // the client chose the third Pyromancer armour: the host must dress its hero in it
+                string worn = other.hero && other.hero.rig && other.hero.rig.mx != null ? other.hero.rig.mx.slug : "none";
+                Log($"host: remote hero wears {worn}");
+                if (worn != Mixamo.Skins["C_Pyro"][2].slug) { Log("ERROR: remote hero's armour not synced (" + worn + ")"); errors++; }
+                if (other.hero) { g.cam.Follow(other.hero); yield return new WaitForSeconds(0.5f); yield return Shot("host_sees_client"); g.cam.Follow(g.me.hero); }
                 yield return new WaitForSeconds(8f);
                 yield return Shot("host_end");
             }
             else
             {
                 Settings.cls = HeroClass.Pyromancer;
+                // wear the third Pyromancer armour (earned): the host must see it on this hero
+                bool af = AllowFeats; AllowFeats = true; Feats.Award(Feat.CrownBreaker); AllowFeats = af;
+                var look = Custom.Load(HeroClass.Pyromancer);
+                look.Put(0, Mixamo.SkinBody("C_Pyro", 2)); look.Save(HeroClass.Pyromancer);
+                Log($"client: wearing armour {Mixamo.SkinIndex("C_Pyro", Custom.Load(HeroClass.Pyromancer))}");
                 yield return new WaitForSeconds(4f);
                 g.JoinIp("127.0.0.1");
                 float t = 0;

@@ -18,6 +18,15 @@ Shader "Hidden/AshenCrown/Post"
     float4 _HFog;        // x density, y falloff per metre, z base height, w on
     float4 _HFogColor, _HFogSunDir, _HFogSunColor, _CamPos;   // _CamPos from C#: _WorldSpaceCameraPos is not reliable inside a blit
 
+    // a single broken pixel (NaN or infinity, e.g. from a degenerate normal) would spread through blur and bloom
+    // and black out the whole screen: every read of the frame drops such values (comparisons with NaN are false)
+    float4 SafeTex (sampler2D t, float2 uv)
+    {
+        float4 c = tex2D(t, uv);
+        bool ok = c.r >= 0 && c.g >= 0 && c.b >= 0 && c.r < 60000 && c.g < 60000 && c.b < 60000;
+        return ok ? c : float4(0, 0, 0, 1);
+    }
+
     float EyeDepth (float2 uv) { return LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv)); }
     float3 ViewPos (float2 uv, float d)
     {
@@ -62,7 +71,7 @@ Shader "Hidden/AshenCrown/Post"
             {
                 float2 uv = i.uv + float2(x, y) * _MainTex_TexelSize.xy;
                 float w = 1 / (1 + abs(EyeDepth(uv) - d0) * 4);
-                sum += tex2D(_MainTex, uv).r * w; wsum += w;
+                sum += SafeTex(_MainTex, uv).r * w; wsum += w;
             }
         float ao = sum / wsum;
         return half4(ao, ao, ao, 1);
@@ -72,7 +81,7 @@ Shader "Hidden/AshenCrown/Post"
     {
         float raw = SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv);
         float sky = Linear01Depth(raw) > 0.995 ? 1 : 0;
-        half3 c = tex2D(_MainTex, i.uv).rgb;
+        half3 c = SafeTex(_MainTex, i.uv).rgb;
         float2 d = (i.uv - _SunPos.xy); d.x *= _ScreenParams.x / _ScreenParams.y;
         float near = saturate(1 - length(d) * 1.4);
         return half4(c * sky * (0.35 + near * near * 1.5), 1);
@@ -82,13 +91,13 @@ Shader "Hidden/AshenCrown/Post"
         float2 delta = (_SunPos.xy - i.uv) / 24.0 * 0.9;
         float2 uv = i.uv;
         half3 acc = 0; float wgt = 1;
-        for (int k = 0; k < 24; k++) { acc += tex2D(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += delta; }
+        for (int k = 0; k < 24; k++) { acc += SafeTex(_MainTex, uv).rgb * wgt; wgt *= 0.93; uv += delta; }
         return half4(acc / 10.0, 1);
     }
     half3 Box (float2 uv, float d)
     {
         float4 o = _MainTex_TexelSize.xyxy * float2(-d, d).xxyy;
-        half3 s = tex2D(_MainTex, uv + o.xy).rgb + tex2D(_MainTex, uv + o.zy).rgb + tex2D(_MainTex, uv + o.xw).rgb + tex2D(_MainTex, uv + o.zw).rgb;
+        half3 s = SafeTex(_MainTex, uv + o.xy).rgb + SafeTex(_MainTex, uv + o.zy).rgb + SafeTex(_MainTex, uv + o.xw).rgb + SafeTex(_MainTex, uv + o.zw).rgb;
         return s * 0.25;
     }
     half4 fragPre (v2f i) : SV_Target
@@ -104,7 +113,7 @@ Shader "Hidden/AshenCrown/Post"
     half4 fragUp (v2f i) : SV_Target { return half4(Box(i.uv, 0.5), 1); }
     half4 fragFinal (v2f i) : SV_Target
     {
-        half4 c = tex2D(_MainTex, i.uv);
+        half4 c = SafeTex(_MainTex, i.uv);
         half ao = lerp(1, tex2D(_AO, i.uv).r, _AOOn);
 
         half3 col = c.rgb * ao;
@@ -151,16 +160,16 @@ Shader "Hidden/AshenCrown/Post"
         float4 pc = mul(_PrevVP, float4(wp, 1)); float4 cc = mul(_CurVP, float4(wp, 1));
         float2 v = (cc.xy / cc.w - pc.xy / pc.w) * 0.5 * _MBStrength;
         float len = length(v);
-        if (len < 0.0008) return tex2D(_MainTex, i.uv);
+        if (len < 0.0008) return SafeTex(_MainTex, i.uv);
         v *= min(1, 0.02 / len);                     // never smear more than 2% of the screen
         half4 acc = 0;
-        for (int k = 0; k < 8; k++) acc += tex2D(_MainTex, i.uv - v * (k / 7.0 - 0.5));
+        for (int k = 0; k < 8; k++) acc += SafeTex(_MainTex, i.uv - v * (k / 7.0 - 0.5));
         return acc / 8;
     }
     // depth of field: blur grows with distance from the focus plane (boss intros, photo mode, menus)
     half4 fragDof (v2f i) : SV_Target
     {
-        half4 c = tex2D(_MainTex, i.uv);
+        half4 c = SafeTex(_MainTex, i.uv);
         float d = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, i.uv));
         float coc = saturate(abs(d - _DofFocus) / _DofRange) * _DofOn;
         if (coc < 0.02) return c;
@@ -174,7 +183,7 @@ Shader "Hidden/AshenCrown/Post"
             float dd = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, uv));
             // sharp foreground must not bleed into a blurred background
             float w = dd < _DofFocus - _DofRange * 0.3 && d > dd ? 0.2 : 1;
-            acc += tex2D(_MainTex, uv) * w; wsum += w;
+            acc += SafeTex(_MainTex, uv) * w; wsum += w;
         }
         return acc / wsum;
     }
@@ -184,11 +193,11 @@ Shader "Hidden/AshenCrown/Post"
     half4 fragFXAA (v2f i) : SV_Target
     {
         float2 t = _MainTex_TexelSize.xy;
-        half4 cM = tex2D(_MainTex, i.uv);
-        half lNW = Luma(tex2D(_MainTex, i.uv + float2(-1, -1) * t).rgb);
-        half lNE = Luma(tex2D(_MainTex, i.uv + float2(1, -1) * t).rgb);
-        half lSW = Luma(tex2D(_MainTex, i.uv + float2(-1, 1) * t).rgb);
-        half lSE = Luma(tex2D(_MainTex, i.uv + float2(1, 1) * t).rgb);
+        half4 cM = SafeTex(_MainTex, i.uv);
+        half lNW = Luma(SafeTex(_MainTex, i.uv + float2(-1, -1) * t).rgb);
+        half lNE = Luma(SafeTex(_MainTex, i.uv + float2(1, -1) * t).rgb);
+        half lSW = Luma(SafeTex(_MainTex, i.uv + float2(-1, 1) * t).rgb);
+        half lSE = Luma(SafeTex(_MainTex, i.uv + float2(1, 1) * t).rgb);
         half lM = Luma(cM.rgb);
         half lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
         half lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
@@ -197,8 +206,8 @@ Shader "Hidden/AshenCrown/Post"
         float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0);
         float rcpMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
         dir = clamp(dir * rcpMin, -8, 8) * t;
-        half3 a = 0.5 * (tex2D(_MainTex, i.uv + dir * (1.0 / 3.0 - 0.5)).rgb + tex2D(_MainTex, i.uv + dir * (2.0 / 3.0 - 0.5)).rgb);
-        half3 b = a * 0.5 + 0.25 * (tex2D(_MainTex, i.uv - dir * 0.5).rgb + tex2D(_MainTex, i.uv + dir * 0.5).rgb);
+        half3 a = 0.5 * (SafeTex(_MainTex, i.uv + dir * (1.0 / 3.0 - 0.5)).rgb + SafeTex(_MainTex, i.uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+        half3 b = a * 0.5 + 0.25 * (SafeTex(_MainTex, i.uv - dir * 0.5).rgb + SafeTex(_MainTex, i.uv + dir * 0.5).rgb);
         half lB = Luma(b);
         return half4((lB < lMin || lB > lMax) ? a : b, cM.a);
     }

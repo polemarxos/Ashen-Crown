@@ -35,7 +35,7 @@ for key, c in man.items():
     for mname, t in c['materials'].items():
         mk = f"MX_{slug}_{clean(mname)}"
         info = {'cutout': False, 'emit': False, 'ms': False, 'nor': False}
-        diff = t.get('diffuse')
+        diff = t.get('diffuse') or next((v for k, v in t.items() if k.startswith('other:') and 'dif' in k and not k.endswith('_socket')), None)
         cut = diff and 'Alpha' in t.get('diffuse_socket', [])
         if t.get('opacity'):
             diff = diff or t['opacity']; cut = True
