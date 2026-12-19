@@ -28,6 +28,7 @@ namespace AshenCrown
         public bool autoSprint, autoCharge;
         public Custom builtLook;
         public Vector3? testAim;
+        public bool testDodge;   // autotest: dodge now (toward autoMove, or a backstep when it is zero)
         public int swingsTotal, heavyTotal, abilityUses;   // tutorial
         public void TestSwing(int variant) => TryCast(0, variant);
         public void TestInteract() => TryInteract();
@@ -205,7 +206,11 @@ namespace AshenCrown
             if (input)
             {
                 move = Controls.Move(g.cam.Yaw);
-                if (Controls.Dodge && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
+            }
+            if (autoMove.HasValue && testDodge) move = autoMove.Value;
+            if (input || testDodge)
+            {
+                if ((Controls.Dodge && input || testDodge) && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
                 {
                     // roll toward the stick / keys (relative to the camera); standing still = a quick backstep
                     backstep = move.sqrMagnitude < 0.01f;
@@ -218,7 +223,11 @@ namespace AshenCrown
                     Sfx.Play("roll", Pos, 0.6f);
                     castLock = 0;
                     IFrameFx();
+                    testDodge = false;
                 }
+            }
+            if (input)
+            {
                 if (rollT <= 0)
                 {
                     // tap: combo swings · hold: charge a heavy blow, released on let-go
