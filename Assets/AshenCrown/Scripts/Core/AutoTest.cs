@@ -85,7 +85,7 @@ namespace AshenCrown
                 int fr0 = Time.captureFramerate;
                 Time.captureFramerate = 30;
                 Hero H() => g.me.hero;
-                foreach (var cls in new[] { HeroClass.Knight, HeroClass.Rogue })
+                foreach (var cls in new[] { HeroClass.Knight, HeroClass.Rogue, HeroClass.Warden })
                 {
                     string n = cls.ToString().ToLowerInvariant();
                     SwapClass(g, cls);
@@ -96,6 +96,8 @@ namespace AshenCrown
                     yield return Rec($"mv_{n}_roll", 45, i => { H().autoMove = i < 30 ? Vector3.right : Vector3.zero; if (i == 10) H().testDodge = true; }, () => H().Pos);
                     yield return Rec($"mv_{n}_backstep", 30, i => { H().autoMove = Vector3.zero; if (i == 6) H().testDodge = true; }, () => H().Pos);
                     yield return Rec($"mv_{n}_turn_in_place", 45, i => { H().autoMove = i == 5 ? Vector3.back * 0.05f : Vector3.zero; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_attack", 60, i => { H().autoMove = Vector3.zero; H().testAim = H().Pos + Vector3.right * 4f; if (i == 4 || i == 24 || i == 44) H().TestSwing(i / 20); }, () => H().Pos, 2.6f);
+                    H().testAim = null;
                 }
                 H().autoMove = null;
                 // enemies: walk up and swing at a standing hero, seen from the side
