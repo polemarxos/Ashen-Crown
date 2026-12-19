@@ -625,10 +625,6 @@ namespace AshenCrown
         // ------------------------------------------------------------ foot IK
 
         /// <summary>
-        /// Puts each foot on the ground under it (props, slopes, raised floors) with a two-bone leg solve,
-        /// lowers the hips when one foot needs to reach down, and tilts the feet to the surface.
-        /// </summary>
-        /// <summary>
         /// Swinging while running: the swing's upper-body pose also turns the hips (Humanoid masks can't split the
         /// spine), which would swing the running legs sideways. Turn the hips back toward the run and give the turn
         /// to the spine, so the legs keep running where the body goes and the torso still twists into the blow.
@@ -651,6 +647,10 @@ namespace AshenCrown
             spineBase.rotation = Quaternion.AngleAxis(excess, Vector3.up) * spineBase.rotation;
         }
 
+        /// <summary>
+        /// Puts each foot on the ground under it (props, slopes, raised floors) with a two-bone leg solve,
+        /// lowers the hips when one foot needs to reach down, and tilts the feet to the surface.
+        /// </summary>
         void FeetOnGround()
         {
             if (!thighL || !calfL || !footL || !thighR || !calfR || !footR || !pelvis) return;
@@ -832,8 +832,12 @@ namespace AshenCrown
             // turning on the spot: small side steps instead of sliding around
             if (!moving && turning != 0 && (clip.Contains("Idle") || clip == "Sword_Idle") && !dead)
             {
-                clip = turning > 0 ? "Walk_R_Loop" : "Walk_L_Loop";
-                speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
+                // a captured turn steps at the body's turning speed; otherwise small side steps
+                clip = turning > 0 ? "Turn_R_Loop" : "Turn_L_Loop";
+                var tc = Resolve(clip);
+                if (tc != null && MixamoStyles.TurnDeg.TryGetValue(tc, out var deg))
+                    speed = Mathf.Clamp(Mathf.Abs(yawRate) / (deg / Mathf.Max(0.2f, ClipInfo.Get(tc).length)), 0.6f, 2.2f);
+                else speed = Mathf.Clamp(Mathf.Abs(yawRate) / 160f, 0.6f, 1.3f);
             }
             clip = Resolve(clip) ?? Resolve("Idle_Loop");
             if (clip == null) return;

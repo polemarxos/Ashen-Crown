@@ -320,13 +320,14 @@ namespace AshenCrown
             {
                 case 0: // melee
                     {
-                        string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[Random.Range(0, def.attacks.Length)] : def.id switch
+                        string clip = rig.mx != null && StyleMove("Attack_") is string sm ? sm
+                            : def.attacks != null && def.attacks.Length > 0 ? def.attacks[Random.Range(0, def.attacks.Length)] : def.id switch
                         {
                             EnemyType.Ghoul => Random.value < 0.5f ? "Zombie_Scratch" : "Zombie_Bite",
                             EnemyType.Hollow => Random.value < 0.5f ? "Sword_Regular_A" : "Sword_Regular_B",
                             _ => "Sword_Attack",
                         };
-                        if (!Art.HasClip(clip)) clip = "Sword_Attack";
+                        if (rig.Resolve(clip) == null) clip = "Sword_Attack";
                         // the wind-up is held as long as the attack needs; the blow itself lands at its own speed, on time
                         rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, 0.12f);
                         Fx.Telegraph(aim, radius, windup, red);
@@ -337,6 +338,7 @@ namespace AshenCrown
                 case 1: // bolt
                     {
                         string clip = def.attacks != null && def.attacks.Length > 0 ? def.attacks[0] : "Spell_Simple_Shoot";
+                        if (rig.mx != null && clip == "Spell_Simple_Shoot" && StyleMove("Cast_") is string sc) clip = sc;   // casters vary their spells
                         var cl = Art.Clip(rig.Resolve(clip) ?? clip);
                         float at = (cl ? cl.length : 0.8f) * (clip == "Bow_Shoot" ? 0.35f : clip == "OverhandThrow" ? 0.45f : 0.6f);
                         if (ClipInfo.Get(rig.Resolve(clip) ?? clip).contact > 0) rig.PlayStrike(clip, windup, false, 1f, 0.12f);
@@ -448,6 +450,19 @@ namespace AshenCrown
         {
             for (int i = pending.Count - 1; i >= 0; i--)
                 if (Time.time >= pending[i].t) { var a = pending[i].a; pending.RemoveAt(i); if (state != 5) a(); }
+        }
+
+        string lastMove;
+        /// <summary>One of the body's captured moves of a kind (Attack_A.., Cast_A..), not the same one twice running.</summary>
+        string StyleMove(string kind)
+        {
+            var opts = new System.Collections.Generic.List<string>();
+            foreach (var x in new[] { "A", "B", "C", "D" }) if (rig.Resolve(kind + x) != null && kind + x != lastMove) opts.Add(kind + x);
+            if (opts.Count == 0) return null;
+            // the long grab (D) is rarer
+            string pick = opts[Random.Range(0, opts.Count)];
+            if (pick.EndsWith("D") && Random.value < 0.6f && opts.Count > 1) pick = opts[0];
+            return lastMove = pick;
         }
 
         public void ShowDamage(int amount, int flags, Vector3 from)

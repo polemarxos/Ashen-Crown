@@ -45,6 +45,7 @@ namespace AshenCrown
             ["HitBig_Front"] = "Hit_Knockback", ["HitBig_Back"] = "Hit_Knockback", ["HitBig_Left"] = "Hit_Knockback", ["HitBig_Right"] = "Hit_Knockback",
             ["Death_Front"] = "Death01", ["Death_Front2"] = "Death01", ["Death_Back"] = "Death01", ["Death_Back2"] = "Death01",
             ["Death_Left"] = "Death01", ["Death_Right"] = "Death01",
+            ["Turn_L_Loop"] = "Walk_L_Loop", ["Turn_R_Loop"] = "Walk_R_Loop", ["Dodge_Back"] = "Walk_Bwd_Loop",
         };
 
         public static bool Off;   // autotest / fallback switch: everyone on the old bodies

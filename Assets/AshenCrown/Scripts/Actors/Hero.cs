@@ -207,7 +207,7 @@ namespace AshenCrown
                     stamina -= backstep ? DodgeCost * 0.6f : DodgeCost; staminaWait = 0.6f;
                     if (info.Has(R.ShadowCloak)) vanishT = Mathf.Max(vanishT, 1f);
                     if (!backstep) yaw = Mathf.Atan2(rollDir.x, rollDir.z) * Mathf.Rad2Deg;
-                    rig.Play(backstep ? "Walk_Bwd_Loop" : "Roll", backstep ? 2.2f : 1.25f, 0.05f, true);
+                    rig.Play(backstep ? "Dodge_Back" : "Roll", backstep ? 2.2f : 1.25f, 0.05f, true);
                     Sfx.Play("roll", Pos, 0.6f);
                     castLock = 0;
                     IFrameFx();
@@ -255,6 +255,14 @@ namespace AshenCrown
                 if (target.sqrMagnitude < curVel.sqrMagnitude) accel *= 1.4f;
                 if (Vector3.Dot(target, curVel) < 0) accel *= 1.8f;   // reversing: plant and push off
                 var prevVel = curVel;
+                // weight in the feet: a planted pivot when reversing out of a run, a braking stop when letting go
+                if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 3.6f)
+                {
+                    if (target.sqrMagnitude > 1f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Pivot_180") != null)
+                    { rig.Play("Pivot_180", 1.7f, 0.06f, true); footworkAt = Time.time + 0.9f; }
+                    else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
+                    { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
+                }
                 curVel = Vector3.MoveTowards(curVel, target, accel * dt);
                 vel = curVel;
                 rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
@@ -337,6 +345,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
+        float footworkAt;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;

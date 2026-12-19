@@ -7,7 +7,7 @@ namespace AshenCrown.EditorTools
     /// <summary>Import settings for everything under Resources/Art. Bump GetVersion when changing.</summary>
     public class ArtImport : AssetPostprocessor
     {
-        public override uint GetVersion() => 10;
+        public override uint GetVersion() => 11;
 
         static bool IsArt(string p) => p.Contains("/AshenCrown/Resources/Art/");
 
@@ -127,7 +127,9 @@ namespace AshenCrown.EditorTools
                 c.loopPose = loop;
                 // Humanoid root: turning and height stay in the pose (falls, crouches, spins), travel does not —
                 // the game moves the character and the clip plays in place
-                c.lockRootRotation = true;
+                // turns, pivots and stops give only their footwork: the game turns the body itself
+                bool unbaked = mx && AshenCrown.MixamoStyles.Unbaked.Contains(n);
+                c.lockRootRotation = !unbaked;
                 c.keepOriginalOrientation = true;
                 c.lockRootHeightY = true;
                 c.keepOriginalPositionY = true;
