@@ -397,12 +397,12 @@ namespace AshenCrown
                 for (int i = 1; i < kv.Value.Length; i++) entries.Add((kv.Key, new Custom { body = Mixamo.SkinBody(kv.Key, i), set = true }));
             var mats = entries.Select(e => e.Item1).ToArray();
             var rigs = new System.Collections.Generic.List<CharacterRig>();
-            int perRow = 10;
+            int perRow = 15;
             for (int k = 0; k < mats.Length; k++)
             {
                 var holder = new GameObject("MX " + mats[k]);
                 int row = k / perRow, col = k % perRow;
-                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f) * 1.3f, 0, 2.5f + row * 2.2f + (row >= 2 ? 2.5f : 0f));
+                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f + (row % 2) * 0.5f) * 1.0f, 0, 2.5f + row * 2.2f);
                 holder.transform.rotation = Quaternion.Euler(0, 180, 0);
                 // the weapons this body carries in the game
                 string wr = null, wl = null;
@@ -427,20 +427,44 @@ namespace AshenCrown
             Cam(new Vector3(0, 2.2f, -10.5f));
             yield return new WaitForSeconds(1.5f);
             yield return Shot("mx_lineup_front");
-            // the heroes' armours up close (the last row)
-            g.cam.shotOverride = c0 + new Vector3(1.3f, 1.5f, 9.4f - 4.4f);
-            g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(1.3f, 1.0f, 9.4f) - g.cam.shotOverride);
-            yield return new WaitForSeconds(0.2f);
-            yield return Shot("mx_skins");
-            // each body on its own, from the front
+            // standing still a moment: a body whose arms are still level with its shoulders isn't being animated
             for (int pi = 0; pi < rigs.Count; pi++)
             {
-                var rt = rigs[pi].transform;
-                g.cam.shotOverride = rt.position + rt.forward * 2.3f + Vector3.up * 1.25f;
-                g.cam.shotRot = Quaternion.LookRotation(rt.position + Vector3.up * 0.95f - g.cam.shotOverride);
-                yield return null;
-                yield return Shot($"mx_body_{pi:00}_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+                var r = rigs[pi];
+                var sh = r.Bone("upperarm_l"); var hd = r.Bone("hand_l");
+                if (!sh || !hd) continue;
+                float drop = (sh.position.y - hd.position.y) / Mathf.Max(0.3f, r.transform.lossyScale.y);
+                Log($"pose {mats[pi]} {(r.mx != null ? r.mx.slug : "-")}: hand {drop:0.00} m below the shoulder");
+                if (drop < 0.12f) { Log($"ERROR: {(r.mx != null ? r.mx.slug : mats[pi])} stands in its bind pose (not animated)"); errors++; }
             }
+            // each body on its own, on a stage in front of the rows
+            var stage = c0 + new Vector3(0, 0, 0.2f);
+            for (int pi = 0; pi < rigs.Count; pi++)
+            {
+                var ht = rigs[pi].transform.parent;
+                var home = ht.position;
+                ht.position = stage;
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
+                g.cam.shotOverride = stage - Vector3.forward * 2.4f + Vector3.up * 1.25f;
+                g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.95f - g.cam.shotOverride);
+                yield return null; yield return null;
+                yield return Shot($"mx_body_{pi:00}_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+                ht.position = home;
+            }
+            // the heroes' other armours side by side on the stage
+            var armours = Enumerable.Range(0, rigs.Count).Where(i => entries[i].Item2.set).ToList();
+            var homes = armours.Select(i => rigs[i].transform.parent.position).ToList();
+            for (int a = 0; a < armours.Count; a++)
+            {
+                var ht = rigs[armours[a]].transform.parent;
+                ht.position = stage + new Vector3((a - (armours.Count - 1) / 2f) * 1.15f, 0, 0);
+                foreach (var cl in ht.GetComponentsInChildren<Cloth>()) cl.ClearTransformMotion();
+            }
+            g.cam.shotOverride = stage - Vector3.forward * 5.2f + Vector3.up * 1.4f;
+            g.cam.shotRot = Quaternion.LookRotation(stage + Vector3.up * 0.95f - g.cam.shotOverride);
+            yield return null; yield return null;
+            yield return Shot("mx_skins");
+            for (int a = 0; a < armours.Count; a++) rigs[armours[a]].transform.parent.position = homes[a];
             Cam(new Vector3(-6f, 1.4f, -4.5f));
             yield return new WaitForSeconds(0.3f);
             yield return Shot("mx_lineup_angle");
