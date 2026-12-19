@@ -1173,7 +1173,7 @@ namespace AshenCrown
                 }
                 glow += a.rarity == Rarity.Legendary ? 0.25f : a.rarity == Rarity.Epic ? 0.1f : 0f;
             }
-            float all = mx.slug == "ErikaArcher" ? 0.55f : mx.slug == "KnightDPelegrini" ? 0.3f : 0f;
+            float all = mx.slug == "ErikaArcher" ? 0.22f : mx.slug == "KnightDPelegrini" ? 0.18f : 0f;   // leather kits: a hint of the finish, not paint
             foreach (var m in scanMats)
             {
                 m.SetColor("_GearTint", tint); m.SetFloat("_GearAmount", amount);
