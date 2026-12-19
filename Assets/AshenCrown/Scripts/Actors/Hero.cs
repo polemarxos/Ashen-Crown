@@ -878,21 +878,26 @@ namespace AshenCrown
                     break;
                 case Eff.Slam:
                     Vfx.Explosion(pos, ab.radius, ab.fire ? Elem.Fire : Elem.Earth, 1.2f);
+                    if (ab.radius > 4f) { Vfx.Shockwave(pos, ab.radius, def.id == HeroClass.Knight ? new Color(1f, 0.9f, 0.6f) : new Color(1f, 0.55f, 0.2f)); if (def.id == HeroClass.Knight) Vfx.Pillar(pos, new Color(1f, 0.9f, 0.6f), 2.2f, 0.8f); }
                     Sfx.Play("boom", pos, 1f);
                     if (local) { Game.I.cam.Shake(0.35f); Game.I.HitStop(0.09f); }
                     break;
                 case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
-                    Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
-                        ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), ab.fx == Eff.Meteor ? 0.15f : 0.3f, null);
+                    if (ab.fx != Eff.Meteor)
+                        Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
+                            ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), 0.3f, null);
                     if (ab.fx == Eff.Meteor)
                     {
+                        // the meteor is called down from the sky: hands raised, a glow above, then it falls
+                        Vfx.ElementBurst(pos + Vector3.up * 2.2f, Elem.Fire, 1.2f);
                         Fx.Telegraph(aim, ab.radius, 1f, new Color(1f, 0.4f, 0.1f, 0.8f));
+                        Vfx.Meteor(aim, ab.radius, 1f, aim - pos);
                         Game.I.After(1f, () =>
                         {
-                            Vfx.Explosion(aim, ab.radius, Elem.Fire, 2f);
                             Sfx.Play("boom", aim, 1f);
+                            Sfx.Play("boom", aim, 0.8f);
                             var mh = Game.I.me?.hero;
-                            if (mh && (mh.Pos - aim).magnitude < 18) Game.I.cam.Shake(0.5f);
+                            if (mh && (mh.Pos - aim).magnitude < 30) { Game.I.cam.Shake(0.8f); if (local) Game.I.HitStop(0.06f); }
                         });
                     }
                     Sfx.Play(ab.fx == Eff.OilZone ? "swing" : "fire", pos, 0.6f);
@@ -908,10 +913,13 @@ namespace AshenCrown
                 case Eff.Heal:
                     Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.35f), 0.8f, true);
                     Vfx.ElementBurst(pos + Vector3.up, Elem.Holy, 1.2f);
+                    Vfx.Sparks(pos + Vector3.up * 0.2f, new Color(1f, 0.95f, 0.7f), 2.5f, Quality.preset == 0 ? 14 : 30, -0.9f);   // motes rising
                     Sfx.Play("heal", pos, 0.8f);
                     break;
                 case Eff.Ward: case Eff.Sanctuary:
                     Sfx.Play("heal", pos, 0.8f);
+                    Vfx.Pillar(pos, new Color(1f, 0.9f, 0.55f), ab.radius * (ab.fx == Eff.Sanctuary ? 0.5f : 0.3f), ab.fx == Eff.Sanctuary ? 1.6f : 0.8f);
+                    Fx.Ring(new Vector3(pos.x, 0.04f, pos.z), ab.radius * 0.2f, new Color(1f, 0.9f, 0.55f, 0.5f), 0.7f).AddComponent<Grow>().Init(ab.radius, 0.4f);
                     break;
                 case Eff.Hook:
                     Projectile.Visual(pos + Vector3.up * 1.3f, dir, 40f, ab.range, new Color(0.7f, 0.7f, 0.75f), 0.12f, null);

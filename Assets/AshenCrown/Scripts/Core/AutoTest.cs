@@ -72,6 +72,43 @@ namespace AshenCrown
                 yield break;
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
+            if (scenario == "skills")
+            {
+                // every hero's abilities and ultimate, cast in an empty room and photographed from the side
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                var c0 = g.castle.rooms[0].Center;
+                foreach (var cls in new[] { HeroClass.Pyromancer, HeroClass.Knight, HeroClass.Rogue, HeroClass.Warden })
+                {
+                    SwapClass(g, cls);
+                    var h = g.me.hero;
+                    h.Teleport(c0 + new Vector3(-4f, 0, -3f)); h.yaw = 45f; h.transform.rotation = Quaternion.Euler(0, 45f, 0);
+                    h.testAim = c0 + new Vector3(2f, 0, 3f);
+                    g.cam.useShot = true;
+                    g.cam.shotOverride = c0 + new Vector3(-9f, 6f, -9f);
+                    g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(0, 1f, 0) - g.cam.shotOverride);
+                    for (int slot = 1; slot <= 4; slot++)
+                    {
+                        h.cd[slot] = 0;
+                        h.AutoCast(slot);
+                        Log($"skill {cls} {slot}");
+                        float[] at = slot == 4 && cls == HeroClass.Pyromancer ? new[] { 0.35f, 0.75f, 1.05f, 1.6f, 3.5f } : new[] { 0.25f, 0.7f };
+                        float prev = 0;
+                        for (int k = 0; k < at.Length; k++)
+                        {
+                            yield return new WaitForSeconds(at[k] - prev); prev = at[k];
+                            yield return Shot($"skill_{cls}_{slot}_{k}");
+                        }
+                        yield return new WaitForSeconds(1.5f);
+                    }
+                    h.testAim = null;
+                }
+                g.cam.useShot = false;
+                Finish(); yield break;
+            }
             if (scenario == "lineup")
             {
                 // only the scanned bodies (quick check): every body, armour, move, cloth and face
