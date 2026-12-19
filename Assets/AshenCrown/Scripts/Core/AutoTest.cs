@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace AshenCrown
 {
@@ -165,6 +166,15 @@ namespace AshenCrown
                 g.StartRun();
                 yield return new WaitForSeconds(2f);
                 yield return MixamoLineup(g, g.castle.rooms[0].Center);
+                Finish(); yield break;
+            }
+            if (scenario == "pose")
+            {
+                // every clip on every body measured (arms, torso, neck, retarget error), then the camp up close
+                yield return PoseAudit();
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(2f);
+                yield return CampCloseups(g);
                 Finish(); yield break;
             }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
@@ -484,6 +494,149 @@ namespace AshenCrown
         }
 
         /// <summary>Every scanned body side by side: standing, walking, running, striking and falling.</summary>
+        // ------------------------------------------------------------ pose audit
+
+        struct Pose { public Vector3 uaL, uaR, faL, faR, spine, neck; }
+
+        static Pose Measure(Animator a, Transform root)
+        {
+            Vector3 D(HumanBodyBones x, HumanBodyBones y)
+            {
+                var b1 = a.GetBoneTransform(x); var b2 = a.GetBoneTransform(y);
+                return b1 && b2 ? root.InverseTransformDirection(b2.position - b1.position).normalized : Vector3.zero;
+            }
+            var neck = a.GetBoneTransform(HumanBodyBones.Neck) ? HumanBodyBones.Neck : HumanBodyBones.Head;
+            var chest = a.GetBoneTransform(HumanBodyBones.UpperChest) ? HumanBodyBones.UpperChest : HumanBodyBones.Chest;
+            return new Pose
+            {
+                uaL = D(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm), uaR = D(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm),
+                faL = D(HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand), faR = D(HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand),
+                spine = D(HumanBodyBones.Hips, neck), neck = D(chest, HumanBodyBones.Head),
+            };
+        }
+
+        static Pose[] Sample(GameObject body, AnimationClip clip, int n)
+        {
+            var a = body.GetComponent<Animator>();
+            var graph = UnityEngine.Playables.PlayableGraph.Create("audit");
+            graph.SetTimeUpdateMode(UnityEngine.Playables.DirectorUpdateMode.Manual);
+            var outp = UnityEngine.Animations.AnimationPlayableOutput.Create(graph, "o", a);
+            var p = UnityEngine.Animations.AnimationClipPlayable.Create(graph, clip);
+            p.SetApplyFootIK(false);
+            outp.SetSourcePlayable(p);
+            var res = new Pose[n];
+            for (int i = 0; i < n; i++)
+            {
+                p.SetTime(clip.length * (i + 0.5f) / n);
+                graph.Evaluate(0f);
+                res[i] = Measure(a, body.transform);
+            }
+            graph.Destroy();
+            return res;
+        }
+
+        static float Ang(Vector3 a, Vector3 b) => a == Vector3.zero || b == Vector3.zero ? 0f : Vector3.Angle(a, b);
+
+        IEnumerator PoseAudit()
+        {
+            var keys = new System.Collections.Generic.HashSet<string>(Art.UalClipNames());
+            foreach (var m in MixamoStyles.Map.Values) foreach (var k in m.Keys) keys.Add(k);
+            foreach (var k in Mixamo.Alias.Keys) keys.Add(k);
+            var bodies = new System.Collections.Generic.List<Mixamo.Body>();
+            foreach (var b in Mixamo.ByMat.Values) if (!bodies.Contains(b)) bodies.Add(b);
+            foreach (var arr in Mixamo.Skins.Values) foreach (var b in arr) if (!bodies.Contains(b)) bodies.Add(b);
+            var ual = Art.Character(); ual.transform.position = new Vector3(0, -500, 0);
+            if (!ual.GetComponent<Animator>()) ual.AddComponent<Animator>();
+            var refPose = new System.Collections.Generic.Dictionary<string, Pose[]>();
+            const int N = 8;
+            int bad = 0;
+            foreach (var b in bodies)
+            {
+                if (!Mixamo.Has(b.slug)) continue;
+                var go = Mixamo.Spawn(b); go.transform.position = new Vector3(0, -500, 0);
+                var an = go.GetComponent<Animator>(); an.applyRootMotion = false;
+                var done = new System.Collections.Generic.HashSet<string>();
+                int nUal = 0;
+                foreach (var key in keys.OrderBy(k => k))
+                {
+                    var real = Mixamo.Resolve(b.style, key);
+                    if (real == null || !done.Add(real)) continue;
+                    var clip = Art.Clip(real);
+                    if (!clip) continue;
+                    var ps = Sample(go, clip, N);
+                    bool isUal = !real.StartsWith("MX_");
+                    float armL = ps.Max(q => Ang(q.uaL, Vector3.down)), armR = ps.Max(q => Ang(q.uaR, Vector3.down));
+                    float lean = ps.Max(q => Ang(q.spine, Vector3.up)), neck = ps.Max(q => Ang(q.neck, q.spine));
+                    string rt = "";
+                    if (isUal)
+                    {
+                        nUal++;
+                        if (!refPose.TryGetValue(real, out var rp)) refPose[real] = rp = Sample(ual, clip, N);
+                        float d = 0;
+                        for (int i = 0; i < N; i++)
+                            d = Mathf.Max(d, Ang(ps[i].uaL, rp[i].uaL), Ang(ps[i].uaR, rp[i].uaR), Ang(ps[i].faL, rp[i].faL), Ang(ps[i].faR, rp[i].faR), Ang(ps[i].spine, rp[i].spine), Ang(ps[i].neck, rp[i].neck));
+                        rt = $" retarget {d:0}";
+                        if (d > 25f) bad++;
+                    }
+                    Log($"pose {b.slug} {b.style} {key} -> {real} {(isUal ? "UAL" : "MX")} armL {armL:0} armR {armR:0} lean {lean:0} neck {neck:0}{rt}");
+                }
+                Log($"pose {b.slug}: {done.Count} clips, {nUal} UAL clips retargeted");
+                Destroy(go);
+                yield return null;
+            }
+            // the UAL clips on their own body, for reference
+            foreach (var kv in refPose)
+            {
+                var ps = kv.Value;
+                Log($"pose UAL-ref {kv.Key} armL {ps.Max(q => Ang(q.uaL, Vector3.down)):0} armR {ps.Max(q => Ang(q.uaR, Vector3.down)):0} lean {ps.Max(q => Ang(q.spine, Vector3.up)):0} neck {ps.Max(q => Ang(q.neck, q.spine)):0}");
+            }
+            Log($"pose audit: {bad} retargeted clips off by more than 25 degrees");
+            Destroy(ual);
+        }
+
+        IEnumerator CampCloseups(Game g)
+        {
+            if (!g.InCamp) { Log("ERROR: not in the camp"); errors++; yield break; }
+            g.cam.useShot = true;
+            // the banner heroes (the player's own class steps aside, so switch to each class in turn)
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                var other = cls == HeroClass.Knight ? HeroClass.Rogue : HeroClass.Knight;
+                g.SetClass(other);
+                yield return new WaitForSeconds(0.5f);
+                var holder = GameObject.Find("BannerHero " + cls);
+                if (!holder) { Log("ERROR: no banner hero " + cls); errors++; continue; }
+                var t = holder.transform;
+                for (int i = 0; i < 24; i++)
+                {
+                    float a = i < 12 ? 0f : (i < 18 ? 70f : -70f);
+                    var dir = Quaternion.Euler(0, a, 0) * t.forward;
+                    g.cam.shotOverride = t.position + dir * 2.6f + Vector3.up * 1.3f;
+                    g.cam.shotRot = Quaternion.LookRotation(t.position + Vector3.up * 1.0f - g.cam.shotOverride);
+                    yield return new WaitForSeconds(0.5f);
+                    if (i % 2 == 0) yield return Shot($"pose_banner_{cls}_{i:00}");
+                }
+            }
+            // each class as the player, standing in the camp out of a fight
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(0.6f);
+                var h = g.me.hero;
+                h.Teleport(g.camp.center + new Vector3(2f, 0, 3f)); h.yaw = 180f;
+                for (int i = 0; i < 20; i++)
+                {
+                    float a = i < 10 ? 0f : 90f;
+                    var dir = Quaternion.Euler(0, a, 0) * h.transform.forward;
+                    g.cam.shotOverride = h.Pos + dir * 2.6f + Vector3.up * 1.3f;
+                    g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * 1.0f - g.cam.shotOverride);
+                    yield return new WaitForSeconds(0.7f);
+                    if (i % 2 == 0) yield return Shot($"pose_player_{cls}_{i:00}");
+                }
+            }
+            g.cam.useShot = false;
+        }
+
         IEnumerator MixamoLineup(Game g, Vector3 c0)
         {
             // every body the game dresses in a scan, then the heroes' other armours (Custom.body picks them)

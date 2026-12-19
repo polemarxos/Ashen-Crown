@@ -76,7 +76,7 @@ namespace AshenCrown
         public static byte SkinBody(string mat, int skin) => (byte)((skin + (mat == "C_Rogue" ? 1 : 0)) % 3);
 
         /// <summary>Clip names the game uses that exist only as Mixamo moves: what UAL bodies play instead.</summary>
-        static readonly Dictionary<string, string> Alias = new Dictionary<string, string>
+        public static readonly Dictionary<string, string> Alias = new Dictionary<string, string>
         {
             ["Guard_Loop"] = "Idle_Shield_Loop",
             ["Flourish_Knight"] = "Shield_OneShot",
