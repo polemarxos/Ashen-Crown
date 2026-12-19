@@ -36,7 +36,8 @@ namespace AshenCrown.EditorTools
             PlayerSettings.usePlayerLog = true;
             PlayerSettings.SetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
-            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.OpenGLCore, GraphicsDeviceType.Vulkan });
+            // HDRP needs Vulkan on Linux (no OpenGL) and DirectX on Windows
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan });
 
             for (int q = 0; q < QualitySettings.names.Length; q++)
             {
@@ -47,7 +48,9 @@ namespace AshenCrown.EditorTools
             }
             QualitySettings.SetQualityLevel(QualitySettings.names.Length - 1, true);
 
+            HdrpSetup.SkyCubes();
             ArtSetup.Run();
+            HdrpSetup.Run();
             EnsureScene();
         }
 

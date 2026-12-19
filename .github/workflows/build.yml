@@ -1,16 +1,14 @@
 name: Build Windows
 
+# HDRP branch: a preview build to try on your PC (run by hand; never a release, never pushed to players)
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'Tools/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-windows
+  group: build-windows-hdrp
   cancel-in-progress: false
 
 jobs:
@@ -28,8 +26,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: Library
-          key: Library-win-${{ hashFiles('Assets/**/*.fbx', 'Assets/**/*.png', 'Assets/**/*.jpg', 'Packages/**', 'ProjectSettings/**') }}
-          restore-keys: Library-win-
+          key: Library-win-hdrp-${{ hashFiles('Assets/**/*.fbx', 'Assets/**/*.png', 'Assets/**/*.jpg', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: Library-win-hdrp-
 
       - name: Version
         id: ver
@@ -60,10 +58,7 @@ jobs:
           zip -qr ../../AshenCrown-Windows.zip .
           ls -la ../..
 
-      - uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@v4
         with:
-          tag_name: v${{ steps.ver.outputs.v }}
-          name: Ashen Crown ${{ steps.ver.outputs.v }}
-          body: Windows build ${{ steps.ver.outputs.v }} from ${{ github.sha }}. Unzip and run AshenCrown.exe (Steam must be running for invites).
-          files: AshenCrown-Windows.zip
-          make_latest: true
+          name: AshenCrown-Windows-HDRP-preview
+          path: AshenCrown-Windows.zip

@@ -1559,7 +1559,7 @@ namespace AshenCrown
                     if (c == null && legWet <= 0.01f && wound <= 0.01f) { r.SetPropertyBlock(null, i); continue; }
                     mpb.Clear();
                     var b = ms[i] ? ms[i].color : Color.white;
-                    if (c != null) mpb.SetColor("_Color", Color.Lerp(b, c.Value, k));
+                    if (c != null) { mpb.SetColor("_Color", Color.Lerp(b, c.Value, k)); mpb.SetColor("_BaseColor", Color.Lerp(b, c.Value, k)); }
                     if (legWet > 0.01f) mpb.SetFloat("_LegWet", legWet);
                     if (wound > 0.01f) mpb.SetFloat("_Wound", wound);
                     r.SetPropertyBlock(mpb, i);

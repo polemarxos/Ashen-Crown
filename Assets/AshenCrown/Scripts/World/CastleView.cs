@@ -206,6 +206,8 @@ namespace AshenCrown
             m = new Material(m);
             m.SetFloat("_GlossMapScale", Mathf.Min(1f, m.GetFloat("_GlossMapScale") + d));
             m.SetFloat("_Glossiness", Mathf.Min(1f, m.GetFloat("_Glossiness") + d));
+            if (m.HasProperty("_SmoothnessRemapMax")) m.SetFloat("_SmoothnessRemapMax", Mathf.Min(1f, m.GetFloat("_SmoothnessRemapMax") + d));
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Mathf.Min(1f, m.GetFloat("_Smoothness") + d));
             return m;
         }
 

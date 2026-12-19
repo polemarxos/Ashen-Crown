@@ -178,7 +178,7 @@ namespace AshenCrown
 
             var src = Art.Mat("Base_Ground");
             Material gm;
-            if (src && src.shader && src.shader.isSupported)
+            if (src && src.shader && src.shader.name == "AshenCrown/Ground" && src.shader.isSupported)
             {
                 gm = new Material(src);
                 void Layer(string pre, string matName)
@@ -193,7 +193,12 @@ namespace AshenCrown
                 gm.SetVector("_Scale", new Vector4(3.5f, 5f, 3f, 0));
                 gm.SetFloat("_Wet", b.wet);
             }
-            else gm = Art.Mat(b.floor);
+            else
+            {
+                // HDRP branch: the floor surface laid on from above, in world metres
+                gm = new Material(Art.Mat(b.floor));
+                gm.SetFloat("_UVBase", 2); gm.SetFloat("_TexWorldScale", 1f / 3.5f); gm.EnableKeyword("_MAPPING_PLANAR");
+            }
             var go = MeshB.Make("Ground", mesh, gm, transform);
             go.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.TwoSided;
             go.layer = 0;

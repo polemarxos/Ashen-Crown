@@ -31,7 +31,7 @@ namespace AshenCrown
             string key = $"c{c}{smooth}{metal}";
             if (tinted.TryGetValue(key, out var m)) return m;
             m = new Material(Mat(metal > 0.3f ? "Base_Metal" : "Base_Std"));
-            m.SetColor("_Color", c); m.SetFloat("_Glossiness", smooth); m.SetFloat("_Metallic", metal);
+            m.SetColor("_Color", c); m.SetColor("_BaseColor", c); m.SetFloat("_Glossiness", smooth); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
             tinted[key] = m;
             return m;
         }
@@ -41,8 +41,8 @@ namespace AshenCrown
             string key = $"g{c}{intensity}";
             if (tinted.TryGetValue(key, out var m)) return m;
             m = new Material(Mat("Base_StdEmit"));
-            m.SetColor("_Color", UnityEngine.Color.black);
-            m.SetColor("_EmissionColor", c * intensity);
+            m.SetColor("_Color", UnityEngine.Color.black); m.SetColor("_BaseColor", UnityEngine.Color.black);
+            m.SetColor("_EmissionColor", c * intensity); m.SetColor("_EmissiveColor", c * intensity);
             tinted[key] = m;
             return m;
         }
@@ -56,11 +56,12 @@ namespace AshenCrown
             {
                 m.mainTexture = ground.mainTexture;
                 m.SetTexture("_EmissionMap", ground.mainTexture);
+                m.SetTexture("_EmissiveColorMap", ground.mainTexture); m.EnableKeyword("_EMISSIVE_COLOR_MAP");
             }
             m.mainTextureScale = Vector2.one * tiles;
             m.color = new Color(0.12f, 0.05f, 0.03f);
-            m.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 3.2f);
-            m.SetFloat("_Glossiness", 0.5f);
+            m.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 3.2f); m.SetColor("_EmissiveColor", new Color(1f, 0.3f, 0.04f) * 3.2f);
+            m.SetFloat("_Glossiness", 0.5f); m.SetFloat("_Smoothness", 0.5f);
             return m;
         }
 

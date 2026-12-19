@@ -171,7 +171,7 @@ namespace AshenCrown.EditorTools
                 var tex = AssetDatabase.LoadAssetAtPath<Texture>(hdr.Replace('\\', '/'));
                 if (!tex) continue;
                 var m = Load("Sky_" + n, Shader.Find("Skybox/Panoramic"));
-                m.SetTexture("_MainTex", tex);
+                if (tex is Texture2D) m.SetTexture("_MainTex", tex);   // HDRP branch: the HDRIs are cubemaps (HdrpBridge)
                 m.SetFloat("_Mapping", 1f);       // latitude-longitude
                 m.SetFloat("_ImageType", 0f);     // 360 degrees
                 m.SetFloat("_Exposure", 1f);

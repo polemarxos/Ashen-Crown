@@ -22,6 +22,7 @@ namespace AshenCrown
         public static void Begin(MonoBehaviour host)
         {
             if (Application.platform != RuntimePlatform.WindowsPlayer) return;
+            return;   // HDRP preview build: never replaces itself with the released (built-in pipeline) game
             foreach (var a in Environment.GetCommandLineArgs()) if (a == "-noupdate" || a == "-autotest") return;
             host.gameObject.AddComponent<Updater>();
         }

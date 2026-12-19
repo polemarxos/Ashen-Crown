@@ -22,6 +22,7 @@ namespace AshenCrown
             cam.allowHDR = true; cam.allowMSAA = true;
             gameObject.AddComponent<AudioListener>();
             gameObject.AddComponent<PostFx>();
+            gameObject.AddComponent<HdrpBridge>();
             gameObject.tag = "MainCamera";
         }
 
