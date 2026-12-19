@@ -78,6 +78,10 @@ C = {
     'MX_GS_Cast': ('GS', 'great sword casting', 0),
     'MX_LandRun': ('BW', 'fall a land to run forward', 0),
     'MX_LandIdle': ('BW', 'fall a land to standing idle 01', 0),
+    'MX_StepDown': ('EX', 'descending stairs', 0),
+    'MX_StepDownRun': ('EX', 'descending stairs run', 0),
+    'MX_StepUp': ('EX', 'running up stairs', 0),
+    'MX_WalkStop': ('EX', 'stop walking', 0),
     'MX_CrouchIdle': ('MG', 'Crouch Idle', 1),
     'MX_CrouchWalk': ('MG', 'Crouch Walk Forward', 1),
     # sword and shield
@@ -196,7 +200,8 @@ MG_LOCO = {
 # running diagonals (the walking ones stay a blend of the two straight walks), a start from a stand, a 180 out of a run
 DIAG = {'Run_Fwd_L_Loop': 'MX_JogFL', 'Run_Fwd_R_Loop': 'MX_JogFR', 'Run_Bwd_L_Loop': 'MX_JogBL', 'Run_Bwd_R_Loop': 'MX_JogBR',
         'Run_Start': 'MX_RunStart', 'Pivot_180': 'MX_RunPivot'}
-DIAG.update({'Land_Run': 'MX_LandRun', 'Land_Idle': 'MX_LandIdle'})
+DIAG.update({'Land_Run': 'MX_LandRun', 'Land_Idle': 'MX_LandIdle', 'Step_Up': 'MX_StepUp', 'Step_Down': 'MX_StepDown',
+             'Step_Down_Run': 'MX_StepDownRun', 'Walk_Stop': 'MX_WalkStop'})
 H2 = dict(H, **DIAG)
 UNF = {'Idle_Fidget_A': 'MX_UN_Fidget1', 'Idle_Fidget_B': 'MX_UN_Fidget2'}
 S = {

@@ -270,6 +270,11 @@ namespace AshenCrown
                     else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
                     { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
                 }
+                // letting go at a walk: the captured walking stop (cut short as soon as you move again)
+                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
+                         && target.sqrMagnitude < 0.01f && rig.Resolve("Walk_Stop") != null)
+                { rig.Play("Walk_Stop", 1.6f, 0.12f, true); footworkAt = Time.time + 1.2f; stopEnd = Time.time + 1.1f; }
+                if (stopEnd > Time.time && target.sqrMagnitude > 0.01f) { rig.Clear(); stopEnd = 0; }
                 // pushing off from a stand into a run: the first strides lean in
                 if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
                     && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
@@ -291,6 +296,13 @@ namespace AshenCrown
                 }
                 // landing from a drop (ledges, hill edges): the knees take it
                 float dy = transform.position.y - lastY;
+                // a sudden step in the ground (stairs, ledges) while moving, not a smooth slope: step up or down onto it
+                if (local && !rig.Busy && curVel.magnitude > 1f && Mathf.Abs(dy) > 0.15f && Mathf.Abs(dy) < 0.7f)
+                {
+                    bool run = curVel.magnitude > 3.6f;
+                    if (dy > 0) rig.Play("Step_Up", run ? 1.4f : 1.0f, 0.06f, true);
+                    else rig.Play(run ? "Step_Down_Run" : "Step_Down", run ? 1.3f : 1.2f, 0.06f, true);
+                }
                 if (dy < -1.5f || dy > 1.5f) fallDist = 0;   // teleported, not fallen
                 else if (dy < -0.015f) fallDist -= dy;
                 else
@@ -382,7 +394,7 @@ namespace AshenCrown
         }
 
         public bool sprinting, backstep;
-        float standT, footworkAt, fidgetEnd, fidgetWait = 10f, lastY, fallDist;
+        float standT, footworkAt, stopEnd, fidgetEnd, fidgetWait = 10f, lastY, fallDist;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
         Vector3 curVel; float skidFxAt;

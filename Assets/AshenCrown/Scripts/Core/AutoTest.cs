@@ -540,7 +540,7 @@ namespace AshenCrown
             yield return Shot("mx_pivot");
             yield return new WaitForSeconds(0.6f);
             // idle fidgets, then the boss moves (roar, slam, signature), each where the style has one
-            foreach (var (key, tag, at) in new[] { ("Idle_Fidget_A", "fidget", 1.6f), ("Boss_Roar", "boss_roar", 0.9f), ("Boss_Slam", "boss_slam", 0.7f), ("Boss_Move", "boss_move", 0.7f), ("Land_Run", "land", 0.25f) })
+            foreach (var (key, tag, at) in new[] { ("Idle_Fidget_A", "fidget", 1.6f), ("Boss_Roar", "boss_roar", 0.9f), ("Boss_Slam", "boss_slam", 0.7f), ("Boss_Move", "boss_move", 0.7f), ("Land_Run", "land", 0.25f), ("Step_Up", "step_up", 0.3f), ("Step_Down", "step_down", 0.4f), ("Walk_Stop", "walk_stop", 0.6f) })
             {
                 Cam(new Vector3(0, 2.2f, -10.5f));
                 int n = 0;
