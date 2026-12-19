@@ -402,7 +402,7 @@ namespace AshenCrown
             {
                 var holder = new GameObject("MX " + mats[k]);
                 int row = k / perRow, col = k % perRow;
-                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f) * 1.3f, 0, 2.5f + row * 2.2f);
+                holder.transform.position = c0 + new Vector3((col - (perRow - 1) / 2f) * 1.3f, 0, 2.5f + row * 2.2f + (row >= 2 ? 2.5f : 0f));
                 holder.transform.rotation = Quaternion.Euler(0, 180, 0);
                 // the weapons this body carries in the game
                 string wr = null, wl = null;
@@ -428,10 +428,19 @@ namespace AshenCrown
             yield return new WaitForSeconds(1.5f);
             yield return Shot("mx_lineup_front");
             // the heroes' armours up close (the last row)
-            g.cam.shotOverride = c0 + new Vector3(-0.6f, 1.5f, 2.5f + 2 * 2.2f - 4.2f);
-            g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(-0.6f, 1.0f, 2.5f + 2 * 2.2f) - g.cam.shotOverride);
+            g.cam.shotOverride = c0 + new Vector3(1.3f, 1.5f, 9.4f - 4.4f);
+            g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(1.3f, 1.0f, 9.4f) - g.cam.shotOverride);
             yield return new WaitForSeconds(0.2f);
             yield return Shot("mx_skins");
+            // each body on its own, from the front
+            for (int pi = 0; pi < rigs.Count; pi++)
+            {
+                var rt = rigs[pi].transform;
+                g.cam.shotOverride = rt.position + rt.forward * 2.3f + Vector3.up * 1.25f;
+                g.cam.shotRot = Quaternion.LookRotation(rt.position + Vector3.up * 0.95f - g.cam.shotOverride);
+                yield return null;
+                yield return Shot($"mx_body_{pi:00}_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+            }
             Cam(new Vector3(-6f, 1.4f, -4.5f));
             yield return new WaitForSeconds(0.3f);
             yield return Shot("mx_lineup_angle");
