@@ -60,6 +60,8 @@ C = {
     'MX_JogFR': ('EX', 'jog forward diagonal', 1),
     'MX_JogBL': ('EX', 'jog backward diagonal (2)', 1),
     'MX_JogBR': ('EX', 'jog backward diagonal', 1),
+    'MX_JogL': ('EX', 'jog strafe left', 1),
+    'MX_JogR': ('EX', 'jog strafe right', 1),
     'MX_RunStart': ('EX', 'idle to sprint', 0),
     'MX_RunPivot': ('EX', 'running turn 180', 0),
     # standing-still fidgets (looking about, checking the weapon), boss roars, slams and spells, landing from a drop
@@ -82,6 +84,14 @@ C = {
     'MX_StepDownRun': ('EX', 'descending stairs run', 0),
     'MX_StepUp': ('EX', 'running up stairs', 0),
     'MX_WalkStop': ('EX', 'stop walking', 0),
+    'MX_Roll': ('EX', 'sprinting forward roll', 0),
+    'MX_Throw': ('EX', 'throw', 0),
+    'MX_CastThrow': ('EX', 'casting spell', 0),
+    'MX_Heal': ('EX', 'magic heal', 0),
+    'MX_Summon': ('EX', 'spell casting', 0),
+    'MX_WideCast': ('EX', 'wide arm spell casting', 0),
+    'MX_MG_Area2': ('EX', 'standing 2h magic area attack 02', 0),
+    'MX_MG_Clap': ('EX', 'standing 2h magic attack 05', 0),
     'MX_CrouchIdle': ('MG', 'Crouch Idle', 1),
     'MX_CrouchWalk': ('MG', 'Crouch Walk Forward', 1),
     # sword and shield
@@ -199,11 +209,21 @@ MG_LOCO = {
 }
 # running diagonals (the walking ones stay a blend of the two straight walks), a start from a stand, a 180 out of a run
 DIAG = {'Run_Fwd_L_Loop': 'MX_JogFL', 'Run_Fwd_R_Loop': 'MX_JogFR', 'Run_Bwd_L_Loop': 'MX_JogBL', 'Run_Bwd_R_Loop': 'MX_JogBR',
-        'Run_Start': 'MX_RunStart', 'Pivot_180': 'MX_RunPivot'}
+        'Run_Start': 'MX_RunStart'}
 DIAG.update({'Land_Run': 'MX_LandRun', 'Land_Idle': 'MX_LandIdle', 'Step_Up': 'MX_StepUp', 'Step_Down': 'MX_StepDown',
-             'Step_Down_Run': 'MX_StepDownRun', 'Walk_Stop': 'MX_WalkStop'})
+             'Step_Down_Run': 'MX_StepDownRun', 'Walk_Stop': 'MX_WalkStop',
+             # a real combat roll, throws and captured spell casts for the skills
+             'Roll': 'MX_Roll', 'OverhandThrow': 'MX_Throw', 'Cast_Fireball': 'MX_CastThrow', 'Cast_Ground': 'MX_MG_Area2',
+             'Cast_Meteor': 'MX_MG_Clap', 'Cast_Heal': 'MX_Heal', 'Cast_Ward': 'MX_WideCast', 'Cast_Summon': 'MX_Summon'})
 H2 = dict(H, **DIAG)
 UNF = {'Idle_Fidget_A': 'MX_UN_Fidget1', 'Idle_Fidget_B': 'MX_UN_Fidget2'}
+# one-handed weapon held low (axe pack): daggers walk and run like this too (the magic pack's walks raise a spell hand)
+AX_LOCO = {
+    'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
+    'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
+    'Walk_Formal_Loop': 'MX_AX_Walk', 'Run_L_Loop': 'MX_JogL', 'Run_R_Loop': 'MX_JogR',
+    'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+}
 S = {
     'Shield': dict(H2, **{
         'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
@@ -224,7 +244,7 @@ S = {
         'Cast_A': 'MX_MG_Cast1H', 'Cast_B': 'MX_MG_Atk1H2', 'Cast_C': 'MX_MG_Atk1H3',
         'Hit_Head': 'MX_ReactLeft',
     }),
-    'Rogue': dict(H2, **MG_LOCO, **{
+    'Rogue': dict(H2, **AX_LOCO, **{
         **UNF,
         'Idle_Loop': 'MX_DG_Idle', 'Sword_Idle': 'MX_DG_Idle', 'Hit_Head': 'MX_ReactLeft',
         'Sword_Light_A': 'MX_DG_Stab1', 'Sword_Light_B': 'MX_DG_Stab2', 'Sword_Light_C': 'MX_DG_Stab3', 'Sword_Light_D': 'MX_DG_Double',
@@ -329,6 +349,11 @@ for name, (pk, stem, loop) in C.items():
 UNBAKED = ['MX_TurnL', 'MX_TurnR', 'MX_SS_TurnL', 'MX_SS_TurnR', 'MX_AX_TurnL', 'MX_AX_TurnR', 'MX_ZB_TurnR', 'MX_CR_TurnL', 'MX_CR_TurnR', 'MX_SS_Pivot', 'MX_RunStop', 'MX_RunStart', 'MX_RunPivot']
 out.append('        /// <summary>Clips whose turning is left out of the pose (the game turns the body; the clip gives the footwork).</summary>')
 out.append('        public static readonly HashSet<string> Unbaked = new HashSet<string> { ' + ', '.join(cs(x) for x in UNBAKED) + ' };')
+out.append('')
+START = {'MX_Roll': 0.38, 'MX_CastThrow': 0.64, 'MX_Heal': 0.53, 'MX_WideCast': 0.04, 'MX_Summon': 0.09, 'MX_MG_Area2': 0.40,
+         'MX_MG_Clap': 0.45, 'MX_Throw': 0.19}
+out.append('        /// <summary>Where (0..1 of the clip) a one-shot starts: the roll itself, the cast gesture, not the lead-in.</summary>')
+out.append('        public static readonly Dictionary<string, float> Start = new Dictionary<string, float> { ' + ', '.join(f'[{cs(k)}] = {v}f' for k, v in START.items()) + ' };')
 out.append('')
 out.append('        /// <summary>How far each turning clip turns (degrees), to step at the body\'s turning speed.</summary>')
 out.append('        public static readonly Dictionary<string, float> TurnDeg = new Dictionary<string, float>')

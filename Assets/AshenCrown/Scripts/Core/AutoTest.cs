@@ -72,6 +72,88 @@ namespace AshenCrown
                 yield break;
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
+            if (scenario == "moves")
+            {
+                // every hero and enemy move filmed from the side at 30 fps (screens/anim): starts, stops, turns,
+                // rolls, backsteps, walking, running, strafing, attacking
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                var c0 = g.castle.rooms[0].Center;
+                int fr0 = Time.captureFramerate;
+                Time.captureFramerate = 30;
+                Hero H() => g.me.hero;
+                foreach (var cls in new[] { HeroClass.Knight, HeroClass.Rogue })
+                {
+                    string n = cls.ToString().ToLowerInvariant();
+                    SwapClass(g, cls);
+                    H().Teleport(c0 + new Vector3(-7f, 0, -1f)); H().yaw = 90f; H().transform.rotation = Quaternion.Euler(0, 90f, 0);
+                    yield return Rec($"mv_{n}_walk_start_stop", 75, i => { H().autoMove = i < 8 || i >= 55 ? Vector3.zero : Vector3.right * 0.4f; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_run_start_stop", 75, i => { H().autoMove = i < 8 || i >= 50 ? Vector3.zero : Vector3.right; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_reverse", 60, i => { H().autoMove = i < 25 ? Vector3.left : Vector3.right; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_roll", 45, i => { H().autoMove = i < 30 ? Vector3.right : Vector3.zero; if (i == 10) H().testDodge = true; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_backstep", 30, i => { H().autoMove = Vector3.zero; if (i == 6) H().testDodge = true; }, () => H().Pos);
+                    yield return Rec($"mv_{n}_turn_in_place", 45, i => { H().autoMove = i == 5 ? Vector3.back * 0.05f : Vector3.zero; }, () => H().Pos);
+                }
+                H().autoMove = null;
+                // enemies: walk up and swing at a standing hero, seen from the side
+                var fightRoom = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Combat || r.type == RoomType.Elite);
+                if (fightRoom != null)
+                {
+                    SwapClass(g, HeroClass.Knight);
+                    var door = fightRoom.doors.OrderBy(d => (d.pos - H().Pos).sqrMagnitude).First();
+                    H().Teleport(door.pos - door.outward * 2.5f);
+                    g.cam.Follow(H());
+                    Time.captureFramerate = fr0;
+                    float t = 0;
+                    while (t < 8f && !g.enemies.Values.Any(e => e && e.Alive && e.state != 0 && (e.transform.position - H().Pos).magnitude < 6f))
+                    { t += Time.deltaTime; H().autoMove = Hero.Flat(fightRoom.Center - H().Pos).normalized * 0.6f; yield return null; }
+                    H().autoMove = Vector3.zero;
+                    Time.captureFramerate = 30;
+                    yield return Rec("mv_enemies", 150, i => { H().autoMove = Vector3.zero; }, () => H().Pos, 5.5f);
+                }
+                Time.captureFramerate = fr0;
+                Finish(); yield break;
+            }
+            if (scenario == "skills")
+            {
+                // every hero's abilities and ultimate, cast in an empty room and photographed from the side
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                var c0 = g.castle.rooms[0].Center;
+                foreach (var cls in new[] { HeroClass.Pyromancer, HeroClass.Knight, HeroClass.Rogue, HeroClass.Warden })
+                {
+                    SwapClass(g, cls);
+                    var h = g.me.hero;
+                    h.Teleport(c0 + new Vector3(-2.5f, 0, -2f)); h.yaw = 45f; h.transform.rotation = Quaternion.Euler(0, 45f, 0);
+                    h.testAim = c0 + new Vector3(2.5f, 0, 3f);
+                    g.cam.useShot = true;
+                    g.cam.shotOverride = c0 + new Vector3(-6.5f, 3.4f, -4f);
+                    g.cam.shotRot = Quaternion.LookRotation(c0 + new Vector3(0.5f, 1.6f, 1f) - g.cam.shotOverride);
+                    for (int slot = 1; slot <= 4; slot++)
+                    {
+                        h.cd[slot] = 0;
+                        h.AutoCast(slot);
+                        Log($"skill {cls} {slot}");
+                        float[] at = slot == 4 && cls == HeroClass.Pyromancer ? new[] { 0.35f, 0.75f, 1.05f, 1.6f, 3.5f } : new[] { 0.25f, 0.7f };
+                        float prev = 0;
+                        for (int k = 0; k < at.Length; k++)
+                        {
+                            yield return new WaitForSeconds(at[k] - prev); prev = at[k];
+                            yield return Shot($"skill_{cls}_{slot}_{k}");
+                        }
+                        yield return new WaitForSeconds(1.5f);
+                    }
+                    h.testAim = null;
+                }
+                g.cam.useShot = false;
+                Finish(); yield break;
+            }
             if (scenario == "lineup")
             {
                 // only the scanned bodies (quick check): every body, armour, move, cloth and face

@@ -200,6 +200,58 @@ namespace AshenCrown
             Fx.Light(pos + Vector3.up * 1.2f, c, 6f + radius * 3f, 2.5f + power * 1.5f, 0.35f);
         }
 
+        /// <summary>
+        /// A meteor: a burning rock streaks down from high in the sky (over the caster's shoulder) onto `aim` in `fall`
+        /// seconds, trailing fire, smoke and embers and lighting the ground as it comes; it lands in a fire blast with a
+        /// crater, a shockwave and flying rock, and stays half-buried, glowing, as it cools.
+        /// </summary>
+        public static void Meteor(Vector3 aim, float radius, float fall, Vector3 from)
+        {
+            var go = new GameObject("Meteor");
+            var f = Hero.Flat(from).sqrMagnitude > 0.01f ? Hero.Flat(from).normalized : Vector3.forward;
+            go.transform.position = aim + Vector3.up * 42f - f * 24f;
+            float size = Mathf.Clamp(radius * 0.3f, 1.0f, 2.2f);
+            GameObject rock = null;
+            foreach (var model in new[] { "namaqualand_boulder_04", "rock_09" })
+                if (!rock && Art.HasModel(model)) rock = Art.Prop(model, size, go.transform, go.transform.position, Random.Range(0f, 360f));
+            if (!rock)
+            {
+                rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Object.Destroy(rock.GetComponent<Collider>());
+                rock.transform.SetParent(go.transform, false);
+                rock.transform.localScale = new Vector3(1f, 0.85f, 0.95f) * size;
+            }
+            foreach (var c in rock.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            var molten = Art.Lava(1.5f);
+            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 1.8f);
+            foreach (var r in rock.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = molten; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
+            rock.transform.localPosition = Vector3.zero;
+            go.AddComponent<MeteorFall>().Init(go.transform.position, aim, fall, radius, size, rock, molten);
+        }
+
+        /// <summary>Expanding shockwave rings, a crack in the ground and rock thrown up (ground slams, landings).</summary>
+        public static void Shockwave(Vector3 pos, float radius, Color c)
+        {
+            var g = new Vector3(pos.x, 0.04f, pos.z);
+            for (int i = 0; i < 3; i++)
+            {
+                float d = i * 0.09f, r = radius * (1.1f + i * 0.35f);
+                var col = new Color(c.r, c.g, c.b, 0.65f - i * 0.15f);
+                Game.I.After(d, () => Fx.Ring(g, r * 0.15f, col, 0.5f + 0.1f * i).AddComponent<Grow>().Init(r, 0.35f));
+            }
+            Debris(pos, new Color(0.3f, 0.26f, 0.22f), radius, Quality.preset == 0 ? 10 : 22);
+            Mist(pos, new Color(0.5f, 0.45f, 0.38f, 0.22f), radius * 1.2f, 1.4f);
+            if (pos.y < 2f) Decals.Add(DecalKind.Crack, pos, radius * 1.5f);
+        }
+
+        /// <summary>A pillar of light rising from the ground (sanctuaries, holy ultimates).</summary>
+        public static void Pillar(Vector3 pos, Color c, float radius, float life)
+        {
+            Beam(pos, c, radius * 0.45f, life);
+            Sparks(pos + Vector3.up * 0.3f, Color.Lerp(c, Color.white, 0.5f), 3f, Quality.preset == 0 ? 16 : 36, -0.8f);
+            Fx.Light(pos + Vector3.up * 2f, c, radius * 3f, 3f, Mathf.Min(life, 1.5f));
+        }
+
         /// <summary>A smaller burst of an element (casting, blinking, healing) without the blast.</summary>
         public static void ElementBurst(Vector3 pos, Elem e, float radius)
         {
@@ -327,6 +379,77 @@ namespace AshenCrown
                     Mist(pos - Vector3.up * 0.4f, new Color(0.5f, 0.45f, 0.38f, 0.16f), 0.7f, 0.8f);
                     break;
             }
+        }
+    }
+
+    /// <summary>Moves a meteor down its path and makes its landing (Vfx.Meteor).</summary>
+    public class MeteorFall : MonoBehaviour
+    {
+        Vector3 from, to; float fall, radius, size, t; GameObject rock; Material molten;
+        ParticleSystem[] trails; Light glow; Vector3 spin;
+        bool landed; float cool;
+
+        public void Init(Vector3 from, Vector3 to, float fall, float radius, float size, GameObject rock, Material molten)
+        {
+            this.from = from; this.to = to; this.fall = Mathf.Max(0.3f, fall); this.radius = radius; this.size = size; this.rock = rock; this.molten = molten;
+            spin = Random.onUnitSphere * 280f;
+            var list = new System.Collections.Generic.List<ParticleSystem>
+            {
+                Fx.Flame(transform, Vector3.zero, size * 1.6f, new Color(1f, 0.55f, 0.18f)),
+                Fx.Smoke(transform, Vector3.zero, size * 1.3f),
+                Fx.Embers(transform, Vector3.zero, size * 0.8f, new Color(1f, 0.6f, 0.2f)),
+                Vfx.Trail(transform, Elem.Fire, size * 1.2f, new Color(1f, 0.5f, 0.15f)),
+            };
+            list.RemoveAll(x => !x);
+            foreach (var ps in list) { var m = ps.main; m.simulationSpace = ParticleSystemSimulationSpace.World; }
+            trails = list.ToArray();
+            glow = new GameObject("MeteorLight").AddComponent<Light>();
+            glow.transform.SetParent(transform, false);
+            glow.type = LightType.Point; glow.color = new Color(1f, 0.5f, 0.2f); glow.range = 16f; glow.intensity = 0.8f;
+            Sfx.Play("fire", to, 1f);
+        }
+
+        void Update()
+        {
+            if (!landed)
+            {
+                t += Time.deltaTime / fall;
+                float k = Mathf.Clamp01(t);
+                transform.position = Vector3.LerpUnclamped(from, to, k * k * (0.6f + 0.4f * k));   // speeding up
+                rock.transform.Rotate(spin * Time.deltaTime, Space.World);
+                if (glow) glow.intensity = Mathf.Lerp(0.8f, 2.4f, k);
+                if (k >= 1f) Land();
+                return;
+            }
+            // half-buried, glowing, cooling, then sinking away
+            cool += Time.deltaTime;
+            if (molten && molten.HasProperty("_EmissionColor"))
+                molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * Mathf.Lerp(1.8f, 0.1f, Mathf.Clamp01(cool / 7f)));
+            if (glow) glow.intensity = Mathf.Lerp(1.6f, 0f, Mathf.Clamp01(cool / 5f));
+            if (cool > 9f) transform.position += Vector3.down * Time.deltaTime * size * 0.6f;
+            if (cool > 12f) Destroy(gameObject);
+        }
+
+        void Land()
+        {
+            landed = true;
+            transform.position = to + Vector3.down * size * 0.45f;
+            rock.transform.rotation = Quaternion.Euler(Random.Range(-25f, 25f), Random.Range(0f, 360f), Random.Range(-25f, 25f));
+            foreach (var ps in trails)
+            {
+                if (!ps) continue;
+                ps.transform.SetParent(null, true);
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                Destroy(ps.gameObject, 4f);
+            }
+            Vfx.Explosion(to, radius, Elem.Fire, 1.7f);
+            Vfx.Shockwave(to, radius, new Color(1f, 0.55f, 0.2f));
+            Vfx.Sparks(to + Vector3.up * 0.5f, new Color(1f, 0.65f, 0.25f), 14f, Quality.preset == 0 ? 30 : 70, 1.4f);
+            Fx.Light(to + Vector3.up * 3f, new Color(1f, 0.6f, 0.3f), radius * 3f, 3f, 0.4f);
+            if (to.y < 2f) Decals.Add(DecalKind.Scorch, to, radius * 2.2f);
+            // the rock still burns a while where it landed
+            Fx.Flame(transform, Vector3.up * size * 0.3f, size * 0.8f, new Color(1f, 0.5f, 0.15f));
+            Fx.Smoke(transform, Vector3.up * size * 0.5f, size);
         }
     }
 }

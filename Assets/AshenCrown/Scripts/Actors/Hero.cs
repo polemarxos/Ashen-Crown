@@ -28,6 +28,7 @@ namespace AshenCrown
         public bool autoSprint, autoCharge;
         public Custom builtLook;
         public Vector3? testAim;
+        public bool testDodge;   // autotest: dodge now (toward autoMove, or a backstep when it is zero)
         public int swingsTotal, heavyTotal, abilityUses;   // tutorial
         public void TestSwing(int variant) => TryCast(0, variant);
         public void TestInteract() => TryInteract();
@@ -205,7 +206,11 @@ namespace AshenCrown
             if (input)
             {
                 move = Controls.Move(g.cam.Yaw);
-                if (Controls.Dodge && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
+            }
+            if (autoMove.HasValue && testDodge) move = autoMove.Value;
+            if (input || testDodge)
+            {
+                if ((Controls.Dodge && input || testDodge) && rollT <= 0 && stamina >= DodgeCost && dashT <= 0)
                 {
                     // roll toward the stick / keys (relative to the camera); standing still = a quick backstep
                     backstep = move.sqrMagnitude < 0.01f;
@@ -218,7 +223,11 @@ namespace AshenCrown
                     Sfx.Play("roll", Pos, 0.6f);
                     castLock = 0;
                     IFrameFx();
+                    testDodge = false;
                 }
+            }
+            if (input)
+            {
                 if (rollT <= 0)
                 {
                     // tap: combo swings · hold: charge a heavy blow, released on let-go
@@ -854,12 +863,29 @@ namespace AshenCrown
                     break;
                 case Eff.Fireball:
                     foreach (var d in SplitDirs(Flat(aim - pos).normalized))
-                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.6f,
-                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1f); Sfx.Play("boom", p, 0.8f); });
+                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.8f,
+                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1.35f); Vfx.Shockwave(p, ab.radius * 0.7f, new Color(1f, 0.55f, 0.2f)); Sfx.Play("boom", p, 0.8f); });
+                    if (rig.handR) Vfx.ElementBurst(rig.handR.position, Elem.Fire, 0.6f);   // the flame gathers in the hand as it is thrown
                     Sfx.Play("fire", pos, 0.7f);
                     break;
                 case Eff.Dash:
                     Fx.Burst(pos + Vector3.up, col * 0.8f, 1f, 20, 0.4f);
+                    {
+                        var end = pos + Flat(dir).normalized * ab.range * 0.85f;
+                        if (def.id == HeroClass.Rogue)
+                        {
+                            // shadow step: gone in smoke, back out of smoke, a dark streak between
+                            Vfx.ElementBurst(pos + Vector3.up, Elem.Shadow, 1.4f);
+                            for (int k = 1; k <= 4; k++) { var at = Vector3.Lerp(pos, end, k / 5f); Game.I.After(0.05f * k, () => Vfx.ElementBurst(at + Vector3.up, Elem.Shadow, 0.7f)); }
+                            Game.I.After(0.28f, () => Vfx.ElementBurst(end + Vector3.up, Elem.Shadow, 1.4f));
+                        }
+                        else
+                        {
+                            // shield bash: dust kicked up along the charge, a ringing impact at the end
+                            Vfx.Impact(pos + Vector3.up * 0.2f, -Flat(dir), ImpactKind.Dust, 10);
+                            Game.I.After(0.3f, () => { Vfx.Shockwave(end, 2.2f, new Color(0.9f, 0.85f, 0.7f)); Vfx.Sparks(end + Vector3.up * 1.1f, new Color(1f, 0.85f, 0.5f), 7f, 24); });
+                        }
+                    }
                     Sfx.Play(def.id == HeroClass.Knight ? "metal" : "roll", pos, 0.7f);
                     break;
                 case Eff.Blink:
@@ -878,21 +904,26 @@ namespace AshenCrown
                     break;
                 case Eff.Slam:
                     Vfx.Explosion(pos, ab.radius, ab.fire ? Elem.Fire : Elem.Earth, 1.2f);
+                    if (ab.radius > 4f) { Vfx.Shockwave(pos, ab.radius, def.id == HeroClass.Knight ? new Color(1f, 0.9f, 0.6f) : new Color(1f, 0.55f, 0.2f)); if (def.id == HeroClass.Knight) Vfx.Pillar(pos, new Color(1f, 0.9f, 0.6f), 2.2f, 0.8f); }
                     Sfx.Play("boom", pos, 1f);
                     if (local) { Game.I.cam.Shake(0.35f); Game.I.HitStop(0.09f); }
                     break;
                 case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
-                    Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
-                        ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), ab.fx == Eff.Meteor ? 0.15f : 0.3f, null);
+                    if (ab.fx != Eff.Meteor)
+                        Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
+                            ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), 0.3f, null);
                     if (ab.fx == Eff.Meteor)
                     {
+                        // the meteor is called down from the sky: hands raised, a glow above, then it falls
+                        Vfx.ElementBurst(pos + Vector3.up * 2.2f, Elem.Fire, 1.2f);
                         Fx.Telegraph(aim, ab.radius, 1f, new Color(1f, 0.4f, 0.1f, 0.8f));
+                        Vfx.Meteor(aim, ab.radius, 1f, aim - pos);
                         Game.I.After(1f, () =>
                         {
-                            Vfx.Explosion(aim, ab.radius, Elem.Fire, 2f);
                             Sfx.Play("boom", aim, 1f);
+                            Sfx.Play("boom", aim, 0.8f);
                             var mh = Game.I.me?.hero;
-                            if (mh && (mh.Pos - aim).magnitude < 18) Game.I.cam.Shake(0.5f);
+                            if (mh && (mh.Pos - aim).magnitude < 30) { Game.I.cam.Shake(0.8f); if (local) Game.I.HitStop(0.06f); }
                         });
                     }
                     Sfx.Play(ab.fx == Eff.OilZone ? "swing" : "fire", pos, 0.6f);
@@ -908,10 +939,13 @@ namespace AshenCrown
                 case Eff.Heal:
                     Fx.Ring(pos, ab.radius, new Color(1f, 0.9f, 0.5f, 0.35f), 0.8f, true);
                     Vfx.ElementBurst(pos + Vector3.up, Elem.Holy, 1.2f);
+                    Vfx.Sparks(pos + Vector3.up * 0.2f, new Color(1f, 0.95f, 0.7f), 2.5f, Quality.preset == 0 ? 14 : 30, -0.9f);   // motes rising
                     Sfx.Play("heal", pos, 0.8f);
                     break;
                 case Eff.Ward: case Eff.Sanctuary:
                     Sfx.Play("heal", pos, 0.8f);
+                    Vfx.Pillar(pos, new Color(1f, 0.9f, 0.55f), ab.radius * (ab.fx == Eff.Sanctuary ? 0.5f : 0.3f), ab.fx == Eff.Sanctuary ? 1.6f : 0.8f);
+                    Fx.Ring(new Vector3(pos.x, 0.04f, pos.z), ab.radius * 0.2f, new Color(1f, 0.9f, 0.55f, 0.5f), 0.7f).AddComponent<Grow>().Init(ab.radius, 0.4f);
                     break;
                 case Eff.Hook:
                     Projectile.Visual(pos + Vector3.up * 1.3f, dir, 40f, ab.range, new Color(0.7f, 0.7f, 0.75f), 0.12f, null);

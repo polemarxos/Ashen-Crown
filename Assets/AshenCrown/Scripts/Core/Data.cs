@@ -102,10 +102,10 @@ namespace AshenCrown
                 basic = new AbilityDef { name = "Firebolt", fx = Eff.Bolt, cooldown = 0.55f, damage = 13, range = 28, radius = 0.5f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.25f },
                 abilities = new[]
                 {
-                    new AbilityDef { name = "Fireball", desc = "Exploding fireball.", fx = Eff.Fireball, cooldown = 5, damage = 38, range = 30, radius = 3.2f, fire = true, anim = "Spell_Simple_Shoot" },
-                    new AbilityDef { name = "Burning Ground", desc = "Set the floor on fire for 5 s.", fx = Eff.BurnZone, cooldown = 12, damage = 14, range = 16, radius = 3.2f, duration = 5, fire = true, anim = "OverhandThrow" },
+                    new AbilityDef { name = "Fireball", desc = "Exploding fireball.", fx = Eff.Fireball, cooldown = 5, damage = 38, range = 30, radius = 3.2f, fire = true, anim = "Cast_Fireball" },
+                    new AbilityDef { name = "Burning Ground", desc = "Set the floor on fire for 5 s.", fx = Eff.BurnZone, cooldown = 12, damage = 14, range = 16, radius = 3.2f, duration = 5, fire = true, anim = "Cast_Ground" },
                     new AbilityDef { name = "Blink", desc = "Teleport where you move, leaving a fire burst.", fx = Eff.Blink, cooldown = 9, damage = 18, range = 7.5f, radius = 3f, fire = true, anim = "Spell_Simple_Shoot", lockTime = 0.1f },
-                    new AbilityDef { name = "Meteor", desc = "Call down a meteor after 1 s.", fx = Eff.Meteor, cooldown = 50, damage = 160, range = 24, radius = 6, duration = 4, fire = true, anim = "Sword_UpperCut", lockTime = 0.7f },
+                    new AbilityDef { name = "Meteor", desc = "Call down a meteor after 1 s.", fx = Eff.Meteor, cooldown = 50, damage = 160, range = 24, radius = 6, duration = 4, fire = true, anim = "Cast_Meteor", lockTime = 0.7f },
                 },
             },
             new ClassDef
@@ -130,10 +130,10 @@ namespace AshenCrown
                 basic = new AbilityDef { name = "Axe", fx = Eff.Cone, cooldown = 0.7f, damage = 15, range = 2.7f, radius = 100, anims = new[] { "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C" } },
                 abilities = new[]
                 {
-                    new AbilityDef { name = "Mending Light", desc = "Heal allies around you.", fx = Eff.Heal, cooldown = 10, damage = 35, radius = 9, anim = "Spell_Simple_Shoot" },
-                    new AbilityDef { name = "Ward", desc = "Allies in the circle take 40% less damage for 6 s.", fx = Eff.Ward, cooldown = 16, radius = 4.5f, duration = 6, anim = "Spell_Simple_Shoot" },
+                    new AbilityDef { name = "Mending Light", desc = "Heal allies around you.", fx = Eff.Heal, cooldown = 10, damage = 35, radius = 9, anim = "Cast_Heal" },
+                    new AbilityDef { name = "Ward", desc = "Allies in the circle take 40% less damage for 6 s.", fx = Eff.Ward, cooldown = 16, radius = 4.5f, duration = 6, anim = "Cast_Ward" },
                     new AbilityDef { name = "Chain Hook", desc = "Pull an enemy to you and stun it.", fx = Eff.Hook, cooldown = 8, damage = 16, range = 14, radius = 1.2f, stun = 1f, anim = "OverhandThrow" },
-                    new AbilityDef { name = "Sanctuary", desc = "Holy ground for 6 s: heals allies, burns enemies.", fx = Eff.Sanctuary, cooldown = 50, damage = 12, radius = 9, duration = 6, anim = "Spell_Simple_Shoot", lockTime = 0.6f },
+                    new AbilityDef { name = "Sanctuary", desc = "Holy ground for 6 s: heals allies, burns enemies.", fx = Eff.Sanctuary, cooldown = 50, damage = 12, radius = 9, duration = 6, anim = "Cast_Summon", lockTime = 0.6f },
                 },
             },
         };
