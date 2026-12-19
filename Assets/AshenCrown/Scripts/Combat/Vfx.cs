@@ -442,7 +442,7 @@ namespace AshenCrown
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 Destroy(ps.gameObject, 4f);
             }
-            Vfx.Explosion(to, radius, Elem.Fire, 2.5f);
+            Vfx.Explosion(to, radius, Elem.Fire, 1.7f);
             Vfx.Shockwave(to, radius, new Color(1f, 0.55f, 0.2f));
             Vfx.Sparks(to + Vector3.up * 0.5f, new Color(1f, 0.65f, 0.25f), 14f, Quality.preset == 0 ? 30 : 70, 1.4f);
             Fx.Light(to + Vector3.up * 3f, new Color(1f, 0.6f, 0.3f), radius * 3f, 3f, 0.4f);

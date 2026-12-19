@@ -60,6 +60,8 @@ C = {
     'MX_JogFR': ('EX', 'jog forward diagonal', 1),
     'MX_JogBL': ('EX', 'jog backward diagonal (2)', 1),
     'MX_JogBR': ('EX', 'jog backward diagonal', 1),
+    'MX_JogL': ('EX', 'jog strafe left', 1),
+    'MX_JogR': ('EX', 'jog strafe right', 1),
     'MX_RunStart': ('EX', 'idle to sprint', 0),
     'MX_RunPivot': ('EX', 'running turn 180', 0),
     # standing-still fidgets (looking about, checking the weapon), boss roars, slams and spells, landing from a drop
@@ -207,7 +209,7 @@ MG_LOCO = {
 }
 # running diagonals (the walking ones stay a blend of the two straight walks), a start from a stand, a 180 out of a run
 DIAG = {'Run_Fwd_L_Loop': 'MX_JogFL', 'Run_Fwd_R_Loop': 'MX_JogFR', 'Run_Bwd_L_Loop': 'MX_JogBL', 'Run_Bwd_R_Loop': 'MX_JogBR',
-        'Run_Start': 'MX_RunStart', 'Pivot_180': 'MX_RunPivot'}
+        'Run_Start': 'MX_RunStart'}
 DIAG.update({'Land_Run': 'MX_LandRun', 'Land_Idle': 'MX_LandIdle', 'Step_Up': 'MX_StepUp', 'Step_Down': 'MX_StepDown',
              'Step_Down_Run': 'MX_StepDownRun', 'Walk_Stop': 'MX_WalkStop',
              # a real combat roll, throws and captured spell casts for the skills
@@ -215,6 +217,13 @@ DIAG.update({'Land_Run': 'MX_LandRun', 'Land_Idle': 'MX_LandIdle', 'Step_Up': 'M
              'Cast_Meteor': 'MX_MG_Clap', 'Cast_Heal': 'MX_Heal', 'Cast_Ward': 'MX_WideCast', 'Cast_Summon': 'MX_Summon'})
 H2 = dict(H, **DIAG)
 UNF = {'Idle_Fidget_A': 'MX_UN_Fidget1', 'Idle_Fidget_B': 'MX_UN_Fidget2'}
+# one-handed weapon held low (axe pack): daggers walk and run like this too (the magic pack's walks raise a spell hand)
+AX_LOCO = {
+    'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
+    'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
+    'Walk_Formal_Loop': 'MX_AX_Walk', 'Run_L_Loop': 'MX_JogL', 'Run_R_Loop': 'MX_JogR',
+    'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
+}
 S = {
     'Shield': dict(H2, **{
         'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
@@ -235,7 +244,7 @@ S = {
         'Cast_A': 'MX_MG_Cast1H', 'Cast_B': 'MX_MG_Atk1H2', 'Cast_C': 'MX_MG_Atk1H3',
         'Hit_Head': 'MX_ReactLeft',
     }),
-    'Rogue': dict(H2, **MG_LOCO, **{
+    'Rogue': dict(H2, **AX_LOCO, **{
         **UNF,
         'Idle_Loop': 'MX_DG_Idle', 'Sword_Idle': 'MX_DG_Idle', 'Hit_Head': 'MX_ReactLeft',
         'Sword_Light_A': 'MX_DG_Stab1', 'Sword_Light_B': 'MX_DG_Stab2', 'Sword_Light_C': 'MX_DG_Stab3', 'Sword_Light_D': 'MX_DG_Double',
