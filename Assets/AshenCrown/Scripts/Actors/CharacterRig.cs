@@ -168,7 +168,9 @@ namespace AshenCrown
 
             // normalise height using the skeleton (skinned bounds are unreliable)
             var headBone = Bone("neck_01") ?? head;
-            float raw = headBone ? (headBone.position.y - transform.position.y) + 0.24f : 1.8f;
+            // the head above the neck in proportion (some scans come with their skeleton at a tenth of the size)
+            float neckY = headBone ? headBone.position.y - transform.position.y : 1.56f;
+            float raw = neckY + 0.24f * Mathf.Abs(neckY) / 1.56f;
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
             height = 1.8f * scale;

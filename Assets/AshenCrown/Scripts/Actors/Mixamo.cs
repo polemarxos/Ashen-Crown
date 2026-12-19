@@ -59,7 +59,7 @@ namespace AshenCrown
         };
         public static readonly Dictionary<string, string[]> SkinNames = new Dictionary<string, string[]>
         {
-            ["C_Knight"] = new[] { "Paladin's plate", "Templar's mail", "Seraph's harness" },
+            ["C_Knight"] = new[] { "Paladin's plate", "Valkyrie", "Gilded champion" },
             ["C_Pyro"] = new[] { "Battle-mage", "Corsair", "Witch of the Pyre" },
             ["C_Rogue"] = new[] { "Huntress", "Cloaked blade", "Shadow dancer" },
             ["C_Warden"] = new[] { "Castle warden", "Hedge warden" },

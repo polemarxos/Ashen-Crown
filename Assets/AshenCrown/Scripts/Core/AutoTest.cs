@@ -432,7 +432,7 @@ namespace AshenCrown
             {
                 var r = rigs[pi];
                 var sh = r.Bone("upperarm_l"); var hd = r.Bone("hand_l");
-                if (!sh || !hd) continue;
+                if (!sh || !hd || r.style == "Creature") continue;   // the creature idles hold their arms out
                 float drop = (sh.position.y - hd.position.y) / Mathf.Max(0.3f, r.transform.lossyScale.y);
                 Log($"pose {mats[pi]} {(r.mx != null ? r.mx.slug : "-")}: hand {drop:0.00} m below the shoulder");
                 if (drop < 0.12f) { Log($"ERROR: {(r.mx != null ? r.mx.slug : mats[pi])} stands in its bind pose (not animated)"); errors++; }
