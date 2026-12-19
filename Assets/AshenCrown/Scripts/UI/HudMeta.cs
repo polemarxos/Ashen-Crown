@@ -121,6 +121,9 @@ namespace AshenCrown
         {
             customizeOpen = false;
             g.cam.useShot = false;
+            // an armour only being tried on (not earned yet) comes off again
+            var me = g.me;
+            if (me != null && !Custom.SkinOpen(Mixamo.SkinIndex(ClassDef.Get(me.cls).mat, me.look))) { me.look = Custom.Load(me.cls); g.RefreshMenuHero(); }
             for (int i = 0; i < 4; i++) { var t = g.MenuHeroOf((HeroClass)i); if (t) t.gameObject.SetActive(true); }
         }
 
@@ -158,9 +161,21 @@ namespace AshenCrown
                 int cur = Mixamo.SkinIndex(cmat, me.look), nxt = cur;
                 GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, 170 * k, 30 * k), "Armour", label);
                 if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) nxt = StepSkin(cur, -1, names.Length);
-                GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), names[Mathf.Min(cur, names.Length - 1)], new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = Gold } });
+                bool open = Custom.SkinOpen(cur);
+                GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), names[Mathf.Min(cur, names.Length - 1)], new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = open ? Gold : new Color(0.55f, 0.55f, 0.55f) } });
                 if (Button(new Rect(r.x + 494 * k, y, 44 * k, 40 * k), ">")) nxt = StepSkin(cur, 1, names.Length);
-                if (nxt != cur) { me.look.Put(0, Mixamo.SkinBody(cmat, nxt)); changed = true; }
+                if (nxt != cur)
+                {
+                    me.look.Put(0, Mixamo.SkinBody(cmat, nxt));
+                    // a locked armour is only tried on: shown on your hero, not saved or sent to the party
+                    if (Custom.SkinOpen(nxt)) changed = true; else { g.RefreshMenuHero(); Sfx.Ui("click"); }
+                }
+                if (!open)
+                {
+                    y += rowH * 0.55f;
+                    string how = cur == 1 ? "Locked: earn the Slayer feat (kill 250 enemies)" : "Locked: earn the Crown Breaker feat (win a run)";
+                    GUI.Label(new Rect(r.x + 24 * k, y, r.width - 48 * k, 30 * k), how, new GUIStyle(small) { wordWrap = true, normal = { textColor = new Color(0.75f, 0.6f, 0.45f) } });
+                }
                 y += rowH;
             }
             for (int fi = scanned ? 6 : 0; fi < 7; fi++)
@@ -192,15 +207,7 @@ namespace AshenCrown
             if (Button(new Rect(r.xMax - 264 * k, r.yMax - 70 * k, 240 * k, 52 * k), "Done")) CloseCustomize(g);
         }
 
-        static int StepSkin(int v, int dir, int n)
-        {
-            for (int i = 0; i < n; i++)
-            {
-                v = (v + dir + n) % n;
-                if (Custom.SkinOpen(v)) return v;
-            }
-            return v;
-        }
+        static int StepSkin(int v, int dir, int n) => (v + dir + n) % n;   // locked ones can be tried on
 
         static int Step(int field, int v, int dir, int n)
         {

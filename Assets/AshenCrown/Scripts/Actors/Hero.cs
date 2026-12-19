@@ -800,7 +800,7 @@ namespace AshenCrown
                         if (!rig.HasWeapon) Fx.Slash(pos, dir, ab.range + (info.Has(R.WideArc) ? 0.6f : 0f), ab.radius + (info.Has(R.WideArc) ? 40f : 0f), new Color(col.r, col.g, col.b, 0.35f));
                         string wh = def.id == HeroClass.Rogue && variant < 2 ? "whoosh_light" : def.id == HeroClass.Knight || def.id == HeroClass.Warden || variant >= 2 ? "whoosh_heavy" : "swing";
                         var hp = pos; bool grunt = variant >= 2;
-                        Game.I.After(Mathf.Max(0f, strikeIn), () => { Sfx.Play(wh, hp, 0.7f); if (grunt) Sfx.Voice("grunt", hp, 0.45f, 0.7f, 0.8f, 2.5f); });
+                        Game.I.After(Mathf.Max(0f, strikeIn), () => { Sfx.Play(wh, hp, 0.7f); if (grunt) Sfx.Voice(rig.Voice("grunt"), hp, 0.45f, 0.7f, 0.8f, 2.5f); });
                     }
                     break;
                 case Eff.Bolt:
@@ -971,7 +971,7 @@ namespace AshenCrown
             rig.Flash();
             Fx.Num(Pos + Vector3.up * 2.1f, dmg.ToString(), new Color(1f, 0.3f, 0.25f), 1f);
             if (guardT <= 0) Vfx.Impact(Pos + Vector3.up * 1.2f, Flat(Pos - from), ImpactKind.Blood, dmg);
-            if (guardT > 0) Sfx.Play("hit_metal", Pos, 0.8f); else if (dmg >= 12) Sfx.Voice("pain", Pos, 0.55f, 0.5f, 0.8f, 2.5f);
+            if (guardT > 0) Sfx.Play("hit_metal", Pos, 0.8f); else if (dmg >= 12) Sfx.Voice(rig.Voice("pain"), Pos, 0.55f, 0.5f, 0.8f, 2.5f);
             if (guardT <= 0) Sfx.Play(def.id == HeroClass.Knight || def.id == HeroClass.Warden ? "hit_metal" : "hit_flesh", Pos, 0.45f);
             if (guardT > 0)
             {
@@ -1022,7 +1022,7 @@ namespace AshenCrown
             hp = 0; down = true;
             if (local) RunStats.falls++;
             rig.Fall(lastFrom);
-            Sfx.Play("death", Pos, 0.9f);
+            Sfx.Play(rig.Voice("death"), Pos, 0.9f);
             if (Lv(Up.SecondLife) > 0 && !info.secondLifeUsed)
             {
                 info.secondLifeUsed = true;
@@ -1063,7 +1063,7 @@ namespace AshenCrown
             hp = h; maxHp = Mathf.Max(1, mh); remoteFlags = f;
             bool wasDown = down;
             down = (f & 8) != 0;
-            if (down && !wasDown) { rig.Fall(pos + rig.transform.forward); Sfx.Play("death", pos, 0.8f); }
+            if (down && !wasDown) { rig.Fall(pos + rig.transform.forward); Sfx.Play(rig.Voice("death"), pos, 0.8f); }
             if (!down && wasDown) { rig.Clear(); Fx.Burst(pos + Vector3.up, new Color(1f, 0.9f, 0.6f), 1.5f, 40, 1f, 0.4f); }
             snaps.Add(new Snap { t = t, pos = pos, yaw = y, anim = a });
             if (snaps.Count > 30) snaps.RemoveAt(0);

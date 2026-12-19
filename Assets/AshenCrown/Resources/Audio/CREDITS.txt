@@ -27,6 +27,16 @@ enemy_shout_1.ogg | "Middle Ages War Cry 3.wav" by joelcarrsound | https://frees
 enemy_shout_2.ogg | "Middle Ages War Cry.wav" by joelcarrsound | https://freesound.org/s/521830/ | CC0
 enemy_shout_3.ogg | "Middle Ages War Cry 2.wav" by joelcarrsound | https://freesound.org/s/521832/ | CC0
 enemy_shout_4.ogg | "soldier shouts &quot;germans!&quot; high" by JD_Brick_Productions | https://freesound.org/s/620472/ | CC0
+f_death_1.ogg | "burstscream.mp3" by doctorsex | https://freesound.org/s/699909/ | CC0
+f_grunt_1.ogg | "grunt.wav" by Reitanna | https://freesound.org/s/242623/ | CC0
+f_grunt_2.ogg | "grunt2.wav" by Reitanna | https://freesound.org/s/242622/ | CC0
+f_grunt_3.ogg | "GruntF.ogg" by egomassive | https://freesound.org/s/536750/ | CC0
+f_grunt_4.ogg | "FemaleGrunt3.wav" by BranndyBottle | https://freesound.org/s/464673/ | CC0
+f_grunt_5.ogg | "FemaleGrunt1.wav" by BranndyBottle | https://freesound.org/s/464675/ | CC0
+f_grunt_6.ogg | "EffortNoise.wav" by Keskaowl | https://freesound.org/s/507730/ | CC0
+f_pain_1.ogg | "Ouch !" by Legnalegna55 | https://freesound.org/s/547344/ | CC0
+f_pain_2.ogg | "female_hurt.wav" by thatbennyguy | https://freesound.org/s/203976/ | CC0
+f_pain_3.ogg | "Woman getting pain" by Guinamun | https://freesound.org/s/796094/ | CC0
 fire_1.ogg | "Sliding Trailer Woosh" by qubodup | https://freesound.org/s/171255/ | CC0
 fire_2.ogg | "Fire.wav" by danielpodlovics | https://freesound.org/s/530355/ | CC0
 fire_3.ogg | "ESE - WHOOSH - CALM - Fire Flame.wav" by EpicSoundEffects | https://freesound.org/s/475879/ | CC0

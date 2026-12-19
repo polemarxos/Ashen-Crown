@@ -47,6 +47,9 @@ namespace AshenCrown
         MaterialPropertyBlock mpb;
         public float height = 1.8f;
         Look look;
+        /// <summary>A woman's body (scan or base body): her own voice for grunts, pain and death.</summary>
+        public bool Female => mx != null ? mx.female : look != null && look.female;
+        public string Voice(string kind) => Female ? "f_" + kind : kind;
         public bool RealBody => look != null;
         float weaponLen = 0.8f;
 
@@ -229,6 +232,8 @@ namespace AshenCrown
             {
                 weaponLen = (wR.Contains("dagger") ? 0.4f : wR.Contains("axe") ? 0.8f : 0.78f) * ws;
                 weaponR = Art.Weapon(wR, weaponLen, transform, wR.Contains("dagger") ? Art.Grip.Blade : Art.Grip.Haft);
+                // a scan holding its own weapon: ours stays in the hand unseen (trails, glints and reach still use it)
+                if (mx != null && mx.ownWeapon) foreach (var r in weaponR.GetComponentsInChildren<Renderer>()) r.forceRenderingOff = true;
             }
             if (wL != null && handL)
             {

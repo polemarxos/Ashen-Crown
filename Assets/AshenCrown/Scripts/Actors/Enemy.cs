@@ -508,7 +508,7 @@ namespace AshenCrown
                 if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
                 Sfx.Play(body, transform.position, 0.6f);
                 if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
-                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : "pain", transform.position, 0.35f, 0.18f, 1f, 3f);
+                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : rig.Voice("pain"), transform.position, 0.35f, 0.18f, 1f, 3f);
             }
             // sparks where the blow lands, and a flinch when not mid-attack
             var at = transform.position + Vector3.up * rig.height * 0.6f;
@@ -566,7 +566,7 @@ namespace AshenCrown
                 rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
             }
             if (def.boss) Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
-            else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
+            else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : rig.Female ? "f_death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
             // your blow killed it: a beat of weight
             var mh = Game.I.me?.hero;
             if (mh && !mh.down && mh.LastSwingAge < 0.6f && Hero.Flat(mh.Pos - transform.position).magnitude < 5f)

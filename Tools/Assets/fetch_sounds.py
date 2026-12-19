@@ -41,6 +41,9 @@ SOUNDS = {
     "whoosh_heavy": ("whoosh", 5, 1.5),
     "whoosh_light": ("knife swish", 4, 1.0),
     # voices
+    "f_grunt":  ("female grunt effort", 6, 1.5),
+    "f_pain":   ("female pain hurt", 6, 1.5),
+    "f_death":  ("female death scream", 3, 3),
     "grunt":      ("grunt", 8, 1.5),
     "pain":       ("pain", 6, 2),
     "growl":      ("zombie growl", 5, 2.5),

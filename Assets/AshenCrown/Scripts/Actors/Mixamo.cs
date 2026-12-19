@@ -15,6 +15,7 @@ namespace AshenCrown
             public string slug, style;
             public bool female;
             public string[] hide;     // meshes of the scan left out (props the game gives its own weapon for)
+            public bool ownWeapon;    // the scan's own weapon is shown in the right hand (the game's one stays, unseen, for trails and hits)
             public Body(string slug, string style, bool female = false, params string[] hide) { this.slug = slug; this.style = style; this.female = female; this.hide = hide; }
         }
 
@@ -41,9 +42,9 @@ namespace AshenCrown
             ["K_Golem"] = new Body("PumpkinhulkLShaw", "Creature"),
             ["K_Captain"] = new Body("DreyarByMAure", "Shield"),
             ["K_Hunt"] = new Body("HerakliosByADizon", "Axe"),
-            ["K_BogMother"] = new Body("Ch30Nonpbr", "Creature"),
+            ["K_BogMother"] = new Body("Ch30Nonpbr", "Zombie"),
             ["K_Rime"] = new Body("DemonTWiezzorek", "Axe"),
-            ["K_Forgemaster"] = new Body("Brute", "Axe", false, "BattleAxe_GEO"),
+            ["K_Forgemaster"] = new Body("Brute", "Axe") { ownWeapon = true },
         };
 
         /// <summary>
@@ -54,7 +55,7 @@ namespace AshenCrown
         {
             ["C_Knight"] = new[] { ByMat["C_Knight"], new Body("MariaJJOng", "Shield", true), new Body("UrielAPlotexia", "Shield", true) },
             ["C_Pyro"] = new[] { ByMat["C_Pyro"], new Body("EveByJGonzales", "Magic", true), new Body("MedeaByMArrebola", "Magic", true) },
-            ["C_Rogue"] = new[] { ByMat["C_Rogue"], new Body("Arissa", "Rogue", true, "arissa:Weapons_Geo"), new Body("KachujinGRosales", "Rogue", true) },
+            ["C_Rogue"] = new[] { ByMat["C_Rogue"], new Body("Arissa", "Rogue", true), new Body("KachujinGRosales", "Rogue", true) },
             ["C_Warden"] = new[] { ByMat["C_Warden"], new Body("PeasantMan", "Axe") },
         };
         public static readonly Dictionary<string, string[]> SkinNames = new Dictionary<string, string[]>
