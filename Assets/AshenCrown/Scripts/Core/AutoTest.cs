@@ -553,6 +553,16 @@ namespace AshenCrown
                     yield return null;
                     yield return Shot($"mx_face_{rigs[pi].mx.slug}");
                 }
+                // the weapon hand up close, before any gear glows on it
+                if (rigs[pi].handR && rigs[pi].HasWeapon)
+                {
+                    var hp = rigs[pi].handR.position;
+                    var rt2 = rigs[pi].transform;
+                    g.cam.shotOverride = hp + rt2.forward * 1.05f + rt2.right * 0.35f + Vector3.up * 0.15f;
+                    g.cam.shotRot = Quaternion.LookRotation(hp - g.cam.shotOverride);
+                    yield return null;
+                    yield return Shot($"mx_hand_{(rigs[pi].mx != null ? rigs[pi].mx.slug : "none")}");
+                }
                 ht.position = home;
             }
             // cloth: each body with cloth runs on the stage (seen from the side)
