@@ -1113,7 +1113,10 @@ namespace AshenCrown
                 CharacterRig.SlideSpeed.TryGetValue(kv.Key, out var sp);
                 float n = Mathf.Max(1, sp.z);
                 Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples) at body speed {sp.x / n:0.00} m/s, stride correction x{sp.y / n:0.00}, drift along travel {(CharacterRig.SlideSign.TryGetValue(kv.Key, out var sg) ? sg / n : 0):+0.00;-0.00}");
-                if (kv.Value.y >= 30 && mean > 0.6f) { Log($"ERROR: feet skate: {kv.Key} {mean:0.00} m/s"); errors++; }
+                // skating is the planted foot drifting along the way of travel (the ankle itself rolls heel to toe)
+                float drift = CharacterRig.SlideSign.TryGetValue(kv.Key, out var sg2) ? sg2 / n : 0f;
+                if (kv.Value.y >= 30 && Mathf.Abs(drift) > 0.3f) { Log($"ERROR: feet skate: {kv.Key} planted foot drifts {drift:+0.00;-0.00} of body speed"); errors++; }
+
             }
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
