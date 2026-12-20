@@ -1396,6 +1396,8 @@ namespace AshenCrown
         // ---------------------------------------------------------------- foot-slide probe (tests only)
         /// <summary>Planted-foot slide per body and gait: x = summed m/s, y = samples, z = worst sample.</summary>
         public static readonly Dictionary<string, Vector3> SlideStats = new Dictionary<string, Vector3>();
+        /// <summary>Per key: summed body speed, summed gait phase rate, samples (to tell a stride mismatch from a probe error).</summary>
+        public static readonly Dictionary<string, Vector3> SlideSpeed = new Dictionary<string, Vector3>();
         Vector3 prevFL, prevFR, prevPos; bool slideInit;
         void ProbeSlide()
         {
@@ -1418,6 +1420,8 @@ namespace AshenCrown
                         string key = $"{(mx != null ? mx.slug : "UAL")} {(spd < 2.2f * sc ? "walk" : "run")}";
                         SlideStats.TryGetValue(key, out var st);
                         SlideStats[key] = new Vector3(st.x + slide, st.y + 1, Mathf.Max(st.z, slide));
+                        SlideSpeed.TryGetValue(key, out var sp);
+                        SlideSpeed[key] = new Vector3(sp.x + spd / sc, sp.y + phaseRate, sp.z + 1);
                     }
                 }
             }

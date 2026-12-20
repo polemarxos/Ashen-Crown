@@ -1104,7 +1104,9 @@ namespace AshenCrown
             foreach (var kv in CharacterRig.SlideStats.OrderByDescending(k => k.Value.x / Mathf.Max(1, k.Value.y)))
             {
                 float mean = kv.Value.x / Mathf.Max(1, kv.Value.y);
-                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples)");
+                CharacterRig.SlideSpeed.TryGetValue(kv.Key, out var sp);
+                float n = Mathf.Max(1, sp.z);
+                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples) at body speed {sp.x / n:0.00} m/s, gait rate {sp.y / n:0.00}/s");
                 if (kv.Value.y >= 30 && mean > 0.6f) { Log($"ERROR: feet skate: {kv.Key} {mean:0.00} m/s"); errors++; }
             }
             Log($"done, {errors} errors");
