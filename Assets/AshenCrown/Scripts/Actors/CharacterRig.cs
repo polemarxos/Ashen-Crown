@@ -408,6 +408,8 @@ namespace AshenCrown
         public void Knockdown(float down)
         {
             if (dead) return;
+            // scanned bodies have no captured fall-and-get-up: a big stagger back instead of a fake one
+            if (mx != null) { Play("HitBig_Back", 1f, 0.05f, true); return; }
             Play(Art.HasClip("LiftAir_Fall_Impact") ? "LiftAir_Fall_Impact" : "Hit_Knockback", 1f, 0.05f, true);
             knockUpAt = Time.time + Mathf.Max(0.4f, down);
         }
@@ -898,6 +900,7 @@ namespace AshenCrown
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
+        float walkTurn, bodyTurn;
 
         /// <summary>
         /// Walk, jog, run and strafe from the real velocity: the clips for the direction of travel are blended
@@ -913,6 +916,12 @@ namespace AshenCrown
             var gaitsOf = Resolved(set);
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             float ang = Vector3.SignedAngle(f, v / s, Vector3.up);       // 0 forward, + right
+            // a body that only walks forward (zombies, creatures) turns to walk where it goes instead of sliding sideways
+            if (mx != null && gaitsOf[2].Length == 0 && gaitsOf[6].Length == 0 && gaitsOf[4].Length == 0)
+            {
+                walkTurn = oneShot == null ? ang : 0f;
+                ang = 0f;
+            }
             float sector = Mathf.Repeat(ang, 360f) / 45f;
             int d0 = Mathf.FloorToInt(sector) % 8, d1 = (d0 + 1) % 8;
             float t = sector - Mathf.Floor(sector);
@@ -1297,6 +1306,13 @@ namespace AshenCrown
             if (oneShot == null) for (int k = 0; k < actMix.targets.Count; k++) actMix.targets[k] = 0f;
             Blend(baseMix, dt / Mathf.Max(0.01f, baseFade));
             Gait(dt);
+            // turn the body toward its travel (forward-only walkers), back to facing when it stops or acts
+            if (model && mx != null)
+            {
+                bodyTurn = Mathf.MoveTowardsAngle(bodyTurn, locoActive && oneShot == null ? walkTurn : 0f, 300f * dt);
+                model.localRotation = Quaternion.Euler(0, bodyTurn, 0);
+            }
+            walkTurn = 0f;
             float rate = dt / Mathf.Max(0.01f, oneShot != null ? fade : exitFade);
             Blend(actMix, rate);
             for (int k = 0; k < actUp.weights.Count; k++) actUp.mixer.SetInputWeight(k, actMix.mixer.GetInputWeight(k));
@@ -1366,6 +1382,8 @@ namespace AshenCrown
             GetUp();
             Trail();
             // a hand holding something closes round it (the captured clips were made with open, empty hands)
+            bool relaxed = !moving && oneShot == null && actWeight < 0.2f && baseClip != null && baseClip.StartsWith("MX_UN_Fidget");
+            relaxW = Mathf.MoveTowards(relaxW, relaxed ? 1f : 0f, Time.deltaTime * 2.5f);
             if (weaponR && handR) CloseHand(true);
             if (weaponL && handL) CloseHand(false);
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
@@ -1461,6 +1479,8 @@ namespace AshenCrown
             }
         }
 
+        float relaxW;   // 1 while standing about in a relaxed idle (weapons carried loosely, tipped down)
+
         void Grip(Transform w, Transform hand, Vector3 index, Vector3 pinky, Vector3 middle, string name)
         {
             // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
@@ -1471,6 +1491,8 @@ namespace AshenCrown
             bool right = hand == handR;
             var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
             var shaft = (across - fingers * 0.3f).normalized;
+            // standing relaxed, the weight of the head tips the weapon down: a loose carry, not a pointer
+            if (relaxW > 0.01f) shaft = Vector3.Slerp(shaft, (across + fingers * 1.1f).normalized, relaxW);
             var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
             w.rotation = Quaternion.LookRotation(fwd, shaft);
