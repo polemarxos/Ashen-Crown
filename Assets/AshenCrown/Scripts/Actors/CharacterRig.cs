@@ -1520,17 +1520,15 @@ namespace AshenCrown
             var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
             var shaft = (across - fingers * 0.3f).normalized;
             // standing relaxed, the weight of the head tips the weapon down: a loose carry, not a pointer
-            if (relaxW > 0.01f)
+            if (relaxW > 0.01f) shaft = Vector3.Slerp(shaft, (across + fingers * 0.9f).normalized, relaxW);
+            // a fist holds the shaft across it: never folded along the forearm (a cocked wrist reaches ~35°;
+            // a loose carry stays at 45°+), whatever the captured wrist does
+            var lower = right ? lowerArmR : lowerArmL;
+            if (lower)
             {
-                shaft = Vector3.Slerp(shaft, (across + fingers * 0.9f).normalized, relaxW);
-                // ...but still across the fist: never folded down along the forearm
-                var lower = right ? lowerArmR : lowerArmL;
-                if (lower)
-                {
-                    var fore = (hand.position - lower.position).normalized;
-                    float ang = Vector3.Angle(shaft, fore);
-                    if (ang < 45f) shaft = Vector3.RotateTowards(shaft, Vector3.ProjectOnPlane(shaft, fore).normalized, (45f - ang) * Mathf.Deg2Rad, 0f);
-                }
+                var fore = (hand.position - lower.position).normalized;
+                float min = Mathf.Lerp(35f, 45f, relaxW), ang = Vector3.Angle(shaft, fore);
+                if (ang < min) shaft = Vector3.RotateTowards(shaft, Vector3.ProjectOnPlane(shaft, fore).normalized, (min - ang) * Mathf.Deg2Rad, 0f);
             }
             var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
