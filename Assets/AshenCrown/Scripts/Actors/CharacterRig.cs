@@ -835,7 +835,16 @@ namespace AshenCrown
         float speedScale = 1f;
 
         /// <summary>The clip this body plays for one of the game's clip names (its Mixamo style first), or null.</summary>
-        public string Resolve(string key) => Mixamo.Resolve(style, key);
+        /// <summary>Clips a scanned body fell back to the UAL set for (style/key -> clip): the tests report them.</summary>
+        public static readonly HashSet<string> UalOnScan = new HashSet<string>();
+        public string Resolve(string key)
+        {
+            var r = Mixamo.Resolve(style, key);
+            // scanned bodies play motion capture only: a retargeted UAL clip on them is a missing style entry
+            if (mx != null && r != null && !r.StartsWith("MX_") && UalOnScan.Add($"{style}/{key} -> {r}"))
+                Debug.LogWarning($"[Rig] scanned body ({style}) plays UAL clip {r} for {key}");
+            return r;
+        }
 
         static bool Looping(string real) => real.Contains("Loop") || real == "Sword_Idle" || MixamoStyles.Loops.Contains(real);
 

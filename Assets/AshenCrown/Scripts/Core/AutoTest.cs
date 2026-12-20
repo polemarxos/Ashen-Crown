@@ -524,6 +524,7 @@ namespace AshenCrown
             var p = UnityEngine.Animations.AnimationClipPlayable.Create(graph, clip);
             p.SetApplyFootIK(false);
             outp.SetSourcePlayable(p);
+            graph.Play();
             var res = new Pose[n];
             for (int i = 0; i < n; i++)
             {
@@ -547,14 +548,19 @@ namespace AshenCrown
             foreach (var arr in Mixamo.Skins.Values) foreach (var b in arr) if (!bodies.Contains(b)) bodies.Add(b);
             var ual = Art.Character(); ual.transform.position = new Vector3(0, -500, 0);
             if (!ual.GetComponent<Animator>()) ual.AddComponent<Animator>();
+            ual.GetComponent<Animator>().cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            ual.GetComponent<Animator>().Rebind();
+            yield return null;
             var refPose = new System.Collections.Generic.Dictionary<string, Pose[]>();
             const int N = 8;
-            int bad = 0;
+            int bad = 0, moving = 0;
             foreach (var b in bodies)
             {
                 if (!Mixamo.Has(b.slug)) continue;
                 var go = Mixamo.Spawn(b); go.transform.position = new Vector3(0, -500, 0);
-                var an = go.GetComponent<Animator>(); an.applyRootMotion = false;
+                var an = go.GetComponent<Animator>(); an.applyRootMotion = false; an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                an.Rebind();
+                yield return null;   // a new Animator is set up on its first frame: before that it can't be posed
                 var done = new System.Collections.Generic.HashSet<string>();
                 int nUal = 0;
                 foreach (var key in keys.OrderBy(k => k))
@@ -579,6 +585,12 @@ namespace AshenCrown
                         if (d > 25f) bad++;
                     }
                     Log($"pose {b.slug} {b.style} {key} -> {real} {(isUal ? "UAL" : "MX")} armL {armL:0} armR {armR:0} lean {lean:0} neck {neck:0}{rt}");
+                    float moveL = ps.Max(q => Ang(q.uaL, ps[0].uaL)) + ps.Max(q => Ang(q.faR, ps[0].faR)) + ps.Max(q => Ang(q.spine, ps[0].spine));
+                    if (moveL > 0.5f) moving++;
+                    // standing about out of a fight: arms down, upright, head up
+                    bool human = b.style != "Zombie" && b.style != "Creature";
+                    if (key == "Calm_Idle_Loop" && human && (armL > 55f || armR > 55f || lean > 18f || neck > 35f))
+                    { Log($"ERROR: calm idle pose off on {b.slug}: {real} armL {armL:0} armR {armR:0} lean {lean:0} neck {neck:0}"); errors++; }
                 }
                 Log($"pose {b.slug}: {done.Count} clips, {nUal} UAL clips retargeted");
                 Destroy(go);
@@ -590,7 +602,8 @@ namespace AshenCrown
                 var ps = kv.Value;
                 Log($"pose UAL-ref {kv.Key} armL {ps.Max(q => Ang(q.uaL, Vector3.down)):0} armR {ps.Max(q => Ang(q.uaR, Vector3.down)):0} lean {ps.Max(q => Ang(q.spine, Vector3.up)):0} neck {ps.Max(q => Ang(q.neck, q.spine)):0}");
             }
-            Log($"pose audit: {bad} retargeted clips off by more than 25 degrees");
+            Log($"pose audit: {bad} retargeted clips off by more than 25 degrees, {moving} clips moved the body");
+            if (moving < 50) { Log("ERROR: pose audit: clips don't move the sampled bodies (audit broken)"); errors++; }
             Destroy(ual);
         }
 
@@ -975,6 +988,7 @@ namespace AshenCrown
         void Finish()
         {
             Log($"messages received: " + string.Join(", ", Enumerable.Range(0, 64).Where(i => Game.msgCount[i] > 0).Select(i => $"{(Msg)i}={Game.msgCount[i]}")));
+            foreach (var u in CharacterRig.UalOnScan) { Log("ERROR: scanned body played a UAL clip: " + u); errors++; }
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
             Application.Quit();

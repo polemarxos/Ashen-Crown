@@ -78,7 +78,7 @@ namespace AshenCrown
         /// <summary>Clip names the game uses that exist only as Mixamo moves: what UAL bodies play instead.</summary>
         public static readonly Dictionary<string, string> Alias = new Dictionary<string, string>
         {
-            ["Guard_Loop"] = "Idle_Shield_Loop",
+            ["Guard_Loop"] = "Idle_Shield_Loop", ["Calm_Idle_Loop"] = "Idle_Loop",
             ["Flourish_Knight"] = "Shield_OneShot",
             ["Flourish_Pyro"] = "Spell_Simple_Shoot",
             ["Hit_Front"] = "Hit_Chest", ["Hit_Back"] = "Hit_Knockback", ["Hit_Left"] = "Hit_Head", ["Hit_Right"] = "Hit_Head",
