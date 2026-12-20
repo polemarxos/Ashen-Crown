@@ -1118,6 +1118,9 @@ namespace AshenCrown
                 if (kv.Value.y >= 30 && Mathf.Abs(drift) > 0.3f) { Log($"ERROR: feet skate: {kv.Key} planted foot drifts {drift:+0.00;-0.00} of body speed"); errors++; }
 
             }
+            foreach (var kv in CharacterRig.RootStats.OrderBy(k => k.Key))
+                Log($"root {kv.Key}: hips carried up to {kv.Value.x:0.00} m (kind {kv.Value.y:0})");
+            Log($"two-handed: free hand on the shaft in {CharacterRig.TwoHandHeld} of {CharacterRig.TwoHandFrames} frames near it");
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
             Application.Quit();

@@ -9,7 +9,7 @@ namespace AshenCrown
     /// The UAL mannequin with a class/enemy material, playables-driven animation (a looping base clip and
     /// one-shot actions with crossfades) and weapons that follow the hands every frame.
     /// </summary>
-    public class CharacterRig : MonoBehaviour
+    public partial class CharacterRig : MonoBehaviour
     {
         public Animator animator;
         public Transform model, handR, handL, lowerArmL, head;
@@ -261,9 +261,9 @@ namespace AshenCrown
             if (dir.sqrMagnitude < 1e-4f) dir = -transform.forward;
             dir.Normalize();
             flinchAxis = Vector3.Cross(Vector3.up, dir);
-            flinchAmt = Mathf.Clamp(strength, 6f, 28f) * (mx != null ? 0.6f : 1f);
-            flinchT = 0.28f;
-            flinchBone = atHeight > 0.8f ? (Bone("Head") ?? Bone("neck_01") ?? spine) : atHeight < 0.45f ? (Bone("spine_01") ?? spine) : spine;
+            // the struck part springs back (HitPhysics); the head turns to the one who struck
+            HitImpulse(dir, strength, atHeight);
+            if (strength >= 8f) LookAtBlow(from);
             // a blow from one side turns the body away from it (springs back)
             float side = Vector3.Dot(transform.right, -dir);   // + : came from the right
             hitYawVel += -side * Mathf.Clamp(strength * 9f, 60f, 320f);
@@ -305,7 +305,8 @@ namespace AshenCrown
         {
             if (eyes.Count == 0 || dead) return;
             Vector3 want;
-            if (lookTarget.HasValue) want = lookTarget.Value;
+            var goal = LookGoal();
+            if (goal.HasValue) want = goal.Value;
             else
             {
                 glanceT -= Time.deltaTime;
@@ -344,23 +345,31 @@ namespace AshenCrown
                 }
             }
             // look: the head turns toward the target if it's in front (±75°), smoothly
+            // the eyes get there first (Eyes); the head follows a beat later and the chest helps on wide turns
             bool want = false; float yawA = 0, pitchA = 0;
-            if (lookTarget.HasValue)
+            var goal = LookGoal();
+            if (goal.HasValue)
             {
-                var to = lookTarget.Value - head.position;
+                var to = goal.Value - head.position;
                 var flat = Vector3.ProjectOnPlane(to, Vector3.up);
                 if (flat.sqrMagnitude > 0.25f)
                 {
-                    yawA = Vector3.SignedAngle(Vector3.ProjectOnPlane(head.forward.sqrMagnitude > 0 ? transform.forward : f, Vector3.up), flat.normalized, Vector3.up);
-                    if (Mathf.Abs(yawA) < 75f) { want = true; pitchA = -Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg; }
+                    yawA = Vector3.SignedAngle(f, flat.normalized, Vector3.up);
+                    if (Mathf.Abs(yawA) < 110f) { want = true; pitchA = -Mathf.Atan2(to.y, flat.magnitude) * Mathf.Rad2Deg; }
                 }
             }
+            if (!want) { yawA = 0f; pitchA = 0f; }
             lookW = Mathf.MoveTowards(lookW, want ? 1f : 0f, Time.deltaTime * 3f);
-            if (lookW > 0.01f)
+            lookYaw = Mathf.SmoothDampAngle(lookYaw, Mathf.Clamp(yawA, -90f, 90f), ref lookYawV, 0.22f);
+            lookPitch = Mathf.SmoothDampAngle(lookPitch, Mathf.Clamp(pitchA, -28f, 28f), ref lookPitchV, 0.25f);
+            if (lookW > 0.01f && (Mathf.Abs(lookYaw) > 0.1f || Mathf.Abs(lookPitch) > 0.1f))
             {
-                yawA = Mathf.Clamp(yawA, -60f, 60f) * lookW; pitchA = Mathf.Clamp(pitchA, -25f, 25f) * lookW;
+                float ya = lookYaw * lookW, pa = lookPitch * lookW;
                 var r = Vector3.Cross(Vector3.up, f);
-                var q = Quaternion.AngleAxis(yawA, Vector3.up) * Quaternion.AngleAxis(pitchA, r);
+                // beyond 60° the chest turns too (not while it is aiming a cast)
+                float chestY = !aimTarget.HasValue && chest && chest != neck ? Mathf.Sign(ya) * Mathf.Max(0f, Mathf.Abs(ya) - 50f) * 0.6f : 0f;
+                if (Mathf.Abs(chestY) > 0.1f) chest.rotation = Quaternion.AngleAxis(chestY, Vector3.up) * chest.rotation;
+                var q = Quaternion.AngleAxis(ya - chestY, Vector3.up) * Quaternion.AngleAxis(pa, r);
                 if (neck) neck.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.4f) * neck.rotation;
                 head.rotation = Quaternion.Slerp(Quaternion.identity, q, 0.6f) * head.rotation;
             }
@@ -1469,11 +1478,11 @@ namespace AshenCrown
                 float spd = vel.magnitude, sc = Mathf.Max(0.3f, transform.lossyScale.y);
                 if (spd > 0.4f * sc)
                 {
-                    var vL = Vector3.ProjectOnPlane(footL.position - sfL, Vector3.up) / dt;
-                    var vR = Vector3.ProjectOnPlane(footR.position - sfR, Vector3.up) / dt;
+                    var vL = Vector3.ProjectOnPlane(aFL - sfL, Vector3.up) / dt;
+                    var vR = Vector3.ProjectOnPlane(aFR - sfR, Vector3.up) / dt;
                     var vp = vL.sqrMagnitude < vR.sqrMagnitude ? vL : vR;
-                    var fp = vL.sqrMagnitude < vR.sqrMagnitude ? footL : footR;
-                    if (fp.position.y - pos.y < ankle + 0.06f * sc)
+                    var fpY = vL.sqrMagnitude < vR.sqrMagnitude ? aFL.y : aFR.y;
+                    if (fpY - pos.y < ankle + 0.06f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
                         strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 2.5f), 0.7f, 1.45f);
@@ -1482,7 +1491,7 @@ namespace AshenCrown
                 }
             }
             else strideMul = Mathf.MoveTowards(strideMul, 1f, dt * 0.8f);
-            sfL = footL.position; sfR = footR.position; sfPos = pos; sfInit = true;
+            sfL = aFL; sfR = aFR; sfPos = pos; sfInit = true;
         }
         float lastSlip;
 
@@ -1554,10 +1563,14 @@ namespace AshenCrown
             // keep dashes and lunges in place: the game moves the character, not the clip
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
             if (ragdolled) return;
+            RootMotion();
+            if (footL && footR) { aFL = footL.position; aFR = footR.position; }
             TrackTurn();
             HipsWithRun();
-            if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
+            if (mx != null) FeetPlant();
+            else if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
+            HitPhysics();
             Lean();
             ArmsIn();
             LookAndAim();
@@ -1580,10 +1593,16 @@ namespace AshenCrown
             if (weaponL && handL)
             {
                 Knuckles(handL, indexL, pinkyL, middleL, lowerArmL, out var i, out var p, out var mid);
-                if (weaponLName.Contains("shield")) Shield(i, p, mid);
+                if (weaponLName.Contains("shield"))
+                {
+                    Shield(i, p, mid);
+                    // pushed off the chest: place it again on the moved hand
+                    if (ShieldClear()) { Knuckles(handL, indexL, pinkyL, middleL, lowerArmL, out i, out p, out mid); Shield(i, p, mid); }
+                }
                 else if (weaponLName.Contains("Lantern")) { weaponL.position = handL.position - Vector3.up * 0.4f * transform.lossyScale.y; weaponL.rotation = Quaternion.Euler(0, transform.eulerAngles.y, 0); }
                 else Grip(weaponL, handL, i, p, mid, weaponLName);
             }
+            OffHand();
             BowString();
             StrideFeedback();
             ProbeSlide();

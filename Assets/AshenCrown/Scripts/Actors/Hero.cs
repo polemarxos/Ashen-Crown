@@ -23,6 +23,7 @@ namespace AshenCrown
         public float[] cd = new float[5];
         public float[] cdMax = new float[5];
         float staminaWait, dashT, spinT, spinTick;
+        float allyGlanceT = 3f; Hero allyGlance;
         int swing;
         public Vector3? autoMove;     // autotest pilot
         public bool autoSprint, autoCharge;
@@ -171,6 +172,23 @@ namespace AshenCrown
                     }
                 }
                 rig.lookTarget = best ? best.transform.position + Vector3.up * best.rig.height * 0.85f : (Vector3?)null;
+                // nothing to fight: now and then a glance at a companion close by
+                if (!best)
+                {
+                    allyGlanceT -= 0.25f;
+                    if (allyGlanceT <= 0f) { allyGlanceT = Random.Range(4f, 8f); allyGlance = null; }
+                    if (allyGlance == null && allyGlanceT < 1.8f && allyGlanceT > 1.5f)
+                    {
+                        float ad = 7f;
+                        foreach (var p in Game.I.players)
+                        {
+                            if (!p.hero || p.hero == this || p.hero.down) continue;
+                            float d = Flat(p.hero.Pos - Pos).magnitude;
+                            if (d < ad) { ad = d; allyGlance = p.hero; }
+                        }
+                    }
+                    if (allyGlance && allyGlanceT < 1.8f) rig.lookTarget = allyGlance.Pos + Vector3.up * allyGlance.rig.height * 0.9f;
+                }
             }
             rig.aimTarget = castLock > 0 && lastAim.HasValue ? lastAim : null;
             rig.fatigue = Mathf.Lerp(rig.fatigue, local ? Mathf.Clamp01(1f - stamina / Mathf.Max(1f, maxStamina)) * (sprinting || rollT > 0 ? 1f : 0.8f) : 0f, dt * 1.5f);
