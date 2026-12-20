@@ -1467,13 +1467,15 @@ namespace AshenCrown
             float spd = Vector3.ProjectOnPlane(pos - prevPos, Vector3.up).magnitude / dt;
             if (slideInit && moving && spd > 0.3f * sc && spd < 9f * sc)
             {
-                // the lower foot, when it is down on the ground, should stay where it was put
-                bool left = footL.position.y < footR.position.y;
-                var f = left ? footL : footR; var pf = left ? prevFL : prevFR;
-                // the same foot was down last frame too (a slow frame can catch a foot lifting off in between)
-                if (left == prevLeftDown && f.position.y - pos.y < ankle + 0.035f * sc && pf.y - prevPos.y < ankle + 0.035f * sc && dt < 0.06f)
+                // the foot that carries the body is the slower of the two (the other is swinging through); while it is
+                // down it should stay where it was put
+                var vL = Vector3.ProjectOnPlane(footL.position - prevFL, Vector3.up).magnitude / dt;
+                var vR = Vector3.ProjectOnPlane(footR.position - prevFR, Vector3.up).magnitude / dt;
+                bool left = vL < vR;
+                var f = left ? footL : footR;
+                if (dt < 0.06f && f.position.y - pos.y < ankle + 0.06f * sc)
                 {
-                    float slide = Vector3.ProjectOnPlane(f.position - pf, Vector3.up).magnitude / dt / sc;
+                    float slide = Mathf.Min(vL, vR) / sc;
                     if (slide < 6f)
                     {
                         string key = $"{(mx != null ? mx.slug : "UAL")} {(spd < 2.2f * sc ? "walk" : "run")}";
