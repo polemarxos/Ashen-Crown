@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace AshenCrown
@@ -350,6 +351,9 @@ namespace AshenCrown
             icons[name] = t;
             return t;
         }
+
+        /// <summary>Every UAL clip name (loads the UAL files).</summary>
+        public static string[] UalClipNames() { Clip("__none"); return clips.Keys.Where(k => !k.StartsWith("MX_")).ToArray(); }
 
         public static bool HasClip(string name)
         {

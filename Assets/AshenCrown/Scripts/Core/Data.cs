@@ -125,7 +125,7 @@ namespace AshenCrown
             new ClassDef
             {
                 id = HeroClass.Warden, name = "Warden", role = "Support", mat = "C_Warden",
-                weaponR = "wooden_axe", weaponL = "Lantern_01", hp = 130, speed = 5.3f, idle = "Idle_Lantern_Loop",
+                weaponR = "wooden_axe", weaponL = "Lantern_01", hp = 130, speed = 5.3f, idle = "Sword_Idle",
                 color = new Color(1f, 0.85f, 0.45f),
                 basic = new AbilityDef { name = "Axe", fx = Eff.Cone, cooldown = 0.7f, damage = 15, range = 2.7f, radius = 100, anims = new[] { "Sword_Regular_A", "Sword_Regular_B", "Sword_Regular_C" } },
                 abilities = new[]

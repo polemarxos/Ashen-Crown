@@ -291,7 +291,9 @@ namespace AshenCrown
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
                 // standing about with nothing to fight: now and then look round or check the weapon
                 if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
-                if (local && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
+                // (scanned bodies: the calm idle is itself a long captured stand with its own glances and shifts;
+                // the weapon packs' fidgets are fighting stances, so they don't play out of a fight)
+                if (local && rig.mx == null && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
                 {
                     string fk = Random.value < 0.5f ? "Idle_Fidget_A" : "Idle_Fidget_B";
                     var real = rig.Resolve(fk);
@@ -391,8 +393,9 @@ namespace AshenCrown
         public string poseLoop;   // victory pose held at the end of a won run
 
         /// <summary>Per-class calm idle (menu) and victory flourish + held pose.</summary>
-        public static string CalmIdle(HeroClass c) => c switch { HeroClass.Knight => "Idle_Shield_Loop", HeroClass.Pyromancer => "Spell_Simple_Idle_Loop", HeroClass.Rogue => "Idle_FoldArms_Loop", _ => "Idle_Lantern_Loop" };
-        public static string Flourish(HeroClass c) => c switch { HeroClass.Knight => "Flourish_Knight", HeroClass.Pyromancer => "Flourish_Pyro", HeroClass.Rogue => "Sword_Light_Combo", _ => "Idle_Rail_Call" };
+        // standing about out of a fight: relaxed, arms down (Knight: shield resting); fight stances are def.idle
+        public static string CalmIdle(HeroClass c) => "Calm_Idle_Loop";
+        public static string Flourish(HeroClass c) => c switch { HeroClass.Knight => "Flourish_Knight", HeroClass.Pyromancer => "Flourish_Pyro", HeroClass.Rogue => "Sword_Light_D", _ => "Idle_Rail_Call" };
 
         public void Celebrate()
         {
@@ -589,7 +592,7 @@ namespace AshenCrown
             animVel = Vector3.Lerp(animVel, mv / dt, 1f - Mathf.Exp(-dt * 14f));
             if (moving) Footsteps(mv.magnitude);
             rig.moving = animVel.magnitude > 0.35f;
-            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Guard_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : caster ? "Idle_Loop" : def.id == HeroClass.Warden ? "Idle_Lantern_Loop" : "Idle_Loop";
+            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Guard_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : CalmIdle(def.id);
             var set = def.id == HeroClass.Knight && guardT > 0 ? CharacterRig.LocoSet.Shield : CharacterRig.LocoSet.Human;
             rig.Locomote(set, animVel, idle);
             rig.SetGhost(vanishT > 0);
@@ -1180,7 +1183,7 @@ namespace AshenCrown
         void Update()
         {
             if (!rig || UnityEngine.Time.time < next) return;
-            next = UnityEngine.Time.time + UnityEngine.Random.Range(7f, 12f);
+            next = UnityEngine.Time.time + UnityEngine.Random.Range(16f, 28f);
             rig.Play(Hero.Flourish(cls), 0.9f, 0.15f, true);
         }
     }

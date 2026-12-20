@@ -408,6 +408,8 @@ namespace AshenCrown
         public void Knockdown(float down)
         {
             if (dead) return;
+            // scanned bodies have no captured fall-and-get-up: a big stagger back instead of a fake one
+            if (mx != null) { Play("HitBig_Back", 1f, 0.05f, true); return; }
             Play(Art.HasClip("LiftAir_Fall_Impact") ? "LiftAir_Fall_Impact" : "Hit_Knockback", 1f, 0.05f, true);
             knockUpAt = Time.time + Mathf.Max(0.4f, down);
         }
@@ -835,7 +837,16 @@ namespace AshenCrown
         float speedScale = 1f;
 
         /// <summary>The clip this body plays for one of the game's clip names (its Mixamo style first), or null.</summary>
-        public string Resolve(string key) => Mixamo.Resolve(style, key);
+        /// <summary>Clips a scanned body fell back to the UAL set for (style/key -> clip): the tests report them.</summary>
+        public static readonly HashSet<string> UalOnScan = new HashSet<string>();
+        public string Resolve(string key)
+        {
+            var r = Mixamo.Resolve(style, key);
+            // scanned bodies play motion capture only: a retargeted UAL clip on them is a missing style entry
+            if (mx != null && r != null && !r.StartsWith("MX_") && UalOnScan.Add($"{style}/{key} -> {r}"))
+                Debug.LogWarning($"[Rig] scanned body ({style}) plays UAL clip {r} for {key}");
+            return r;
+        }
 
         static bool Looping(string real) => real.Contains("Loop") || real == "Sword_Idle" || MixamoStyles.Loops.Contains(real);
 
@@ -889,6 +900,7 @@ namespace AshenCrown
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
+        float walkTurn, bodyTurn;
 
         /// <summary>
         /// Walk, jog, run and strafe from the real velocity: the clips for the direction of travel are blended
@@ -904,6 +916,12 @@ namespace AshenCrown
             var gaitsOf = Resolved(set);
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             float ang = Vector3.SignedAngle(f, v / s, Vector3.up);       // 0 forward, + right
+            // a body that only walks forward (zombies, creatures) turns to walk where it goes instead of sliding sideways
+            if (mx != null && gaitsOf[2].Length == 0 && gaitsOf[6].Length == 0 && gaitsOf[4].Length == 0)
+            {
+                walkTurn = oneShot == null ? ang : 0f;
+                ang = 0f;
+            }
             float sector = Mathf.Repeat(ang, 360f) / 45f;
             int d0 = Mathf.FloorToInt(sector) % 8, d1 = (d0 + 1) % 8;
             float t = sector - Mathf.Floor(sector);
@@ -1288,6 +1306,13 @@ namespace AshenCrown
             if (oneShot == null) for (int k = 0; k < actMix.targets.Count; k++) actMix.targets[k] = 0f;
             Blend(baseMix, dt / Mathf.Max(0.01f, baseFade));
             Gait(dt);
+            // turn the body toward its travel (forward-only walkers), back to facing when it stops or acts
+            if (model && mx != null)
+            {
+                bodyTurn = Mathf.MoveTowardsAngle(bodyTurn, locoActive && oneShot == null ? walkTurn : 0f, 300f * dt);
+                model.localRotation = Quaternion.Euler(0, bodyTurn, 0);
+            }
+            walkTurn = 0f;
             float rate = dt / Mathf.Max(0.01f, oneShot != null ? fade : exitFade);
             Blend(actMix, rate);
             for (int k = 0; k < actUp.weights.Count; k++) actUp.mixer.SetInputWeight(k, actMix.mixer.GetInputWeight(k));
@@ -1357,6 +1382,8 @@ namespace AshenCrown
             GetUp();
             Trail();
             // a hand holding something closes round it (the captured clips were made with open, empty hands)
+            bool relaxed = !moving && oneShot == null && actWeight < 0.2f && baseClip != null && baseClip.StartsWith("MX_UN_Fidget");
+            relaxW = Mathf.MoveTowards(relaxW, relaxed ? 1f : 0f, Time.deltaTime * 2.5f);
             if (weaponR && handR) CloseHand(true);
             if (weaponL && handL) CloseHand(false);
             // Weapons: shaft runs across the fist from the pinky to the index knuckle, fingers point forward.
@@ -1387,9 +1414,12 @@ namespace AshenCrown
             var fingers = mid - hand.position;
             fingers = fingers.sqrMagnitude > 1e-6f ? fingers.normalized : dir;
             if (index && pinky && index != pinky) { idx = index.position; pk = pinky.position; return; }
-            // the thumb side of a hanging hand faces forward
-            var across = Vector3.ProjectOnPlane(transform.forward, fingers);
-            across = across.sqrMagnitude > 1e-4f ? across.normalized : transform.forward;
+            // mitten hands (a thumb and one finger): the knuckle line runs toward the thumb side of the hand, so the
+            // weapon turns with the hand; only a hand with no thumb either falls back to the body's facing
+            var thumb = Bone(hand == handR ? "thumb_01_r" : "thumb_01_l");
+            var across = thumb && thumb != hand ? Vector3.ProjectOnPlane(thumb.position - hand.position, fingers) : Vector3.zero;
+            if (across.sqrMagnitude < 1e-6f) across = Vector3.ProjectOnPlane(transform.forward, fingers);
+            across = across.sqrMagnitude > 1e-6f ? across.normalized : transform.forward;
             idx = index ? index.position : mid + across * 0.04f * sc;
             pk = mid - across * 0.04f * sc;
         }
@@ -1452,6 +1482,12 @@ namespace AshenCrown
             }
         }
 
+        float relaxW;   // 1 while standing about in a relaxed idle (weapons carried loosely, tipped down)
+
+        /// <summary>Angle between the right-hand weapon's shaft and the forearm (a fist grip holds it near 90°), -1 if none.</summary>
+        public float GripAngle() => weaponR && handR && lowerArmR && weaponRName != null && !weaponRName.Contains("shield")
+            ? Vector3.Angle(weaponR.up, handR.position - lowerArmR.position) : -1f;
+
         void Grip(Transform w, Transform hand, Vector3 index, Vector3 pinky, Vector3 middle, string name)
         {
             // the shaft leaves the fist on the thumb/index side; the head faces where the knuckles point
@@ -1462,6 +1498,19 @@ namespace AshenCrown
             bool right = hand == handR;
             var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
             var shaft = (across - fingers * 0.3f).normalized;
+            // standing relaxed, the weight of the head tips the weapon down: a loose carry, not a pointer
+            if (relaxW > 0.01f)
+            {
+                shaft = Vector3.Slerp(shaft, (across + fingers * 0.9f).normalized, relaxW);
+                // ...but still across the fist: never folded down along the forearm
+                var lower = right ? lowerArmR : lowerArmL;
+                if (lower)
+                {
+                    var fore = (hand.position - lower.position).normalized;
+                    float ang = Vector3.Angle(shaft, fore);
+                    if (ang < 45f) shaft = Vector3.RotateTowards(shaft, Vector3.ProjectOnPlane(shaft, fore).normalized, (45f - ang) * Mathf.Deg2Rad, 0f);
+                }
+            }
             var fwd = Vector3.ProjectOnPlane(fingers, shaft);
             if (fwd.sqrMagnitude < 1e-6f) fwd = transform.forward;
             w.rotation = Quaternion.LookRotation(fwd, shaft);
