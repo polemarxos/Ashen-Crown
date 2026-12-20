@@ -831,6 +831,7 @@ namespace AshenCrown
                 e.state = 3; e.stateT = 1.6f;
                 e.attackDir = Hero.Flat(target.Pos - e.transform.position).normalized;
                 Announce(e, 5, e.transform.position, 1.2f, 0);
+                if (e.room < 0 || e.room >= c.rooms.Count) return;
                 var r = c.rooms[e.room];
                 var kinds = def.summons;
                 After(1.0f, () =>
@@ -935,8 +936,8 @@ namespace AshenCrown
             e.attackDir = Hero.Flat(target.Pos - pos).normalized;
             if (e.attackDir.sqrMagnitude < 0.01f) e.attackDir = e.transform.forward;
             e.transform.rotation = Quaternion.LookRotation(e.attackDir);
-            var room = c.rooms[e.room];
-            System.Func<Vector3, bool> ok = p => c.Walkable(p) && room.Contains(p, 0.8f);
+            var room = e.room >= 0 && e.room < c.rooms.Count ? c.rooms[e.room] : null;   // spawned outside a room (tests)
+            System.Func<Vector3, bool> ok = p => c.Walkable(p) && (room == null || room.Contains(p, 0.8f));
             int Dmg(float b) => Mathf.RoundToInt(b * e.damageMul);
             e.state = 3; e.stateT = 2.4f;
             e.attackCd = Random.Range(1.6f, 2.4f);
@@ -1012,8 +1013,8 @@ namespace AshenCrown
             e.state = 3; e.stateT = 2.2f;
             e.attackCd = Random.Range(1.5f, 2.2f);
             Announce(e, 8, target.Pos, 1.1f, 0f);
-            var room = c.rooms[e.room];
-            System.Func<Vector3, bool> ok = p => c.Walkable(p) && room.Contains(p, 0.8f);
+            var room = e.room >= 0 && e.room < c.rooms.Count ? c.rooms[e.room] : null;   // spawned outside a room (tests)
+            System.Func<Vector3, bool> ok = p => c.Walkable(p) && (room == null || room.Contains(p, 0.8f));
             switch (def.id)
             {
                 case EnemyType.SiegeCaptain:   // "Call the catapults": boulders around every hero
@@ -1028,7 +1029,7 @@ namespace AshenCrown
                     break;
                 case EnemyType.Huntmaster:     // "Hunting horn": bandits rush in, then a charge
                     g.HostNotice("The Huntmaster sounds his horn!");
-                    for (int i = 0; i < 1 + N; i++) SpawnEnemy(EnemyType.Bandit, SpawnPoint(room, false), e.room);
+                    if (room != null) for (int i = 0; i < 1 + N; i++) SpawnEnemy(EnemyType.Bandit, SpawnPoint(room, false), e.room);
                     After(1.2f, () => { if (e && e.Alive && target) { e.state = 2; e.attackKind = 4; e.stateT = 0.6f; e.attackAim = target.Pos; e.attackRadius = 1.6f; Announce(e, 4, e.attackAim, e.stateT, e.attackRadius); } });
                     break;
                 case EnemyType.BogMother:      // "Bog eruption": poison pools burst under every hero
