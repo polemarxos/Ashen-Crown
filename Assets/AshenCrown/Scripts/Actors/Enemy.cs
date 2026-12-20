@@ -448,7 +448,7 @@ namespace AshenCrown
                         if (!Art.HasClip(clip)) clip = "Boss_Slam";
                         bool leap = def.id == EnemyType.SiegeCaptain || def.id == EnemyType.RimeWarden || def.id == EnemyType.AshenKing;
                         // leaps play so the landing meets the strike; the others at their own pace
-                        if (leap) rig.PlayStrike(clip, windup, true, 0.9f, 0.08f); else rig.Play(clip, 1f, 0.08f, true);
+                        if (leap) { rig.ExpectLeap(); rig.PlayStrike(clip, windup, true, 0.9f, 0.08f); } else rig.Play(clip, 1f, 0.08f, true);
                         var col = def.rainColor.a > 0 ? def.rainColor : new Color(1f, 0.4f, 0.15f);
                         col.a = 0.8f;
                         if (radius > 0) Fx.Telegraph(aim, radius, windup, red);

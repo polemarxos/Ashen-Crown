@@ -17,7 +17,10 @@ namespace AshenCrown
         Vector3 rmStart, rmF, rmR, rmOff, rmLastSim;
         Vector2 rmU0; Vector2[] rmCurve;
         byte rmKind;            // 0 a step that comes back · 1 a leap · 2 a fall · 3 travel the game may move itself
-        bool rmSimMoves;
+        bool rmSimMoves, rmLeapNext, rmLeap;
+
+        /// <summary>The next one-shot is a leap the game will land (it puts the body down where the leap ends).</summary>
+        public void ExpectLeap() => rmLeapNext = true;
 
         /// <summary>
         /// The clips play in place (the game moves the character). Here the hips get back the travel the clip had:
@@ -50,7 +53,9 @@ namespace AshenCrown
                 switch (rmKind)
                 {
                     case 0: want = clipD; break;                       // swings: step in, step back
-                    case 1: want = clipD - sim; break;                 // leaps: the arc, then the landing the game puts down
+                    // leaps the game lands: the whole arc, then the landing it puts down; leaps used as a lunge in
+                    // place: only the start of the spring (it must come back under the body after)
+                    case 1: want = rmLeap || rmSimMoves ? clipD - sim : Vector3.ClampMagnitude(clipD, 0.6f * h); break;
                     case 2: want = clipD; break;                       // falls: where the body comes to rest
                     default: want = rmSimMoves ? Vector3.zero : clipD; break;   // staggers; rolls and dashes the game moves
                 }
@@ -77,6 +82,7 @@ namespace AshenCrown
             rmCurve = curve; rmClip = oneShot; rmIdx = oneShotIdx; rmLastU = u;
             rmU0 = MixamoRoot.At(curve, u);
             rmStart = transform.position; rmLastSim = Vector3.zero; rmSimMoves = false;
+            rmLeap = rmLeapNext; rmLeapNext = false;
             var f = model ? model.forward : transform.forward; f.y = 0;
             rmF = f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
             rmR = Vector3.Cross(Vector3.up, rmF);
