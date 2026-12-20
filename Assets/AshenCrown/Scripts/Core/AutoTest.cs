@@ -97,7 +97,7 @@ namespace AshenCrown
                     yield return Rec($"mv_{n}_roll", 45, i => { H().autoMove = i < 30 ? Vector3.right : Vector3.zero; if (i == 10) H().testDodge = true; }, () => H().Pos);
                     yield return Rec($"mv_{n}_backstep", 30, i => { H().autoMove = Vector3.zero; if (i == 6) H().testDodge = true; }, () => H().Pos);
                     yield return Rec($"mv_{n}_turn_in_place", 45, i => { H().autoMove = i == 5 ? Vector3.back * 0.05f : Vector3.zero; }, () => H().Pos);
-                    yield return Rec($"mv_{n}_attack", 60, i => { H().autoMove = Vector3.zero; H().testAim = H().Pos + Vector3.right * 4f; if (i == 4 || i == 24 || i == 44) H().TestSwing(i / 20); }, () => H().Pos, 2.6f);
+                    yield return Rec($"mv_{n}_attack", 60, i => { H().autoMove = Vector3.zero; H().testAim = H().Pos + Vector3.right * 4f; if (i == 4 || i == 24 || i == 44) H().TestSwing(i / 20); if (i % 6 == 3) GripCheck(H().rig, $"{n} attack frame {i}"); }, () => H().Pos, 2.6f);
                     H().testAim = null;
                 }
                 H().autoMove = null;
@@ -607,6 +607,14 @@ namespace AshenCrown
             Destroy(ual);
         }
 
+        void GripCheck(CharacterRig r, string where)
+        {
+            float a = r ? r.GripAngle() : -1f;
+            if (a < 0) return;
+            Log($"grip {where}: shaft to forearm {a:0} deg");
+            if (a < 30f || a > 150f) { Log($"ERROR: weapon not held in the fist ({where}): shaft {a:0} deg from the forearm"); errors++; }
+        }
+
         IEnumerator CampCloseups(Game g)
         {
             if (!g.InCamp) { Log("ERROR: not in the camp"); errors++; yield break; }
@@ -645,6 +653,7 @@ namespace AshenCrown
                     g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * 1.0f - g.cam.shotOverride);
                     yield return new WaitForSeconds(0.7f);
                     if (i % 2 == 0) yield return Shot($"pose_player_{cls}_{i:00}");
+                    GripCheck(h.rig, $"camp {cls}");
                 }
             }
             g.cam.useShot = false;

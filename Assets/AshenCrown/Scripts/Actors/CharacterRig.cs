@@ -1414,9 +1414,12 @@ namespace AshenCrown
             var fingers = mid - hand.position;
             fingers = fingers.sqrMagnitude > 1e-6f ? fingers.normalized : dir;
             if (index && pinky && index != pinky) { idx = index.position; pk = pinky.position; return; }
-            // the thumb side of a hanging hand faces forward
-            var across = Vector3.ProjectOnPlane(transform.forward, fingers);
-            across = across.sqrMagnitude > 1e-4f ? across.normalized : transform.forward;
+            // mitten hands (a thumb and one finger): the knuckle line runs toward the thumb side of the hand, so the
+            // weapon turns with the hand; only a hand with no thumb either falls back to the body's facing
+            var thumb = Bone(hand == handR ? "thumb_01_r" : "thumb_01_l");
+            var across = thumb && thumb != hand ? Vector3.ProjectOnPlane(thumb.position - hand.position, fingers) : Vector3.zero;
+            if (across.sqrMagnitude < 1e-6f) across = Vector3.ProjectOnPlane(transform.forward, fingers);
+            across = across.sqrMagnitude > 1e-6f ? across.normalized : transform.forward;
             idx = index ? index.position : mid + across * 0.04f * sc;
             pk = mid - across * 0.04f * sc;
         }
@@ -1480,6 +1483,10 @@ namespace AshenCrown
         }
 
         float relaxW;   // 1 while standing about in a relaxed idle (weapons carried loosely, tipped down)
+
+        /// <summary>Angle between the right-hand weapon's shaft and the forearm (a fist grip holds it near 90°), -1 if none.</summary>
+        public float GripAngle() => weaponR && handR && lowerArmR && weaponRName != null && !weaponRName.Contains("shield")
+            ? Vector3.Angle(weaponR.up, handR.position - lowerArmR.position) : -1f;
 
         void Grip(Transform w, Transform hand, Vector3 index, Vector3 pinky, Vector3 middle, string name)
         {

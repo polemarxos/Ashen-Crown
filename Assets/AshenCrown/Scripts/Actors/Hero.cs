@@ -291,7 +291,9 @@ namespace AshenCrown
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
                 // standing about with nothing to fight: now and then look round or check the weapon
                 if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
-                if (local && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
+                // (scanned bodies: the calm idle is itself a long captured stand with its own glances and shifts;
+                // the weapon packs' fidgets are fighting stances, so they don't play out of a fight)
+                if (local && rig.mx == null && standT > fidgetWait && !rig.Busy && castLock <= 0 && Time.time > fidgetEnd + 2f && !EnemyNear(14f))
                 {
                     string fk = Random.value < 0.5f ? "Idle_Fidget_A" : "Idle_Fidget_B";
                     var real = rig.Resolve(fk);

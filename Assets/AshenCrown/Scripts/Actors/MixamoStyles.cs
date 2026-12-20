@@ -97,11 +97,11 @@ namespace AshenCrown
                 ["Step_Up"] = "MX_StepUp", ["Sword_Dash"] = "MX_DG_Stab1", ["Sword_Idle"] = "MX_DG_Idle",
                 ["Sword_Light_A"] = "MX_DG_Stab1", ["Sword_Light_B"] = "MX_DG_Stab2", ["Sword_Light_C"] = "MX_DG_Stab3",
                 ["Sword_Light_Combo"] = "MX_AX_Spin", ["Sword_Light_D"] = "MX_DG_Double", ["Sword_Regular_A"] = "MX_AX_Spin",
-                ["Sword_Regular_B"] = "MX_AX_Spin", ["Turn_L_Loop"] = "MX_TurnL", ["Turn_R_Loop"] = "MX_TurnR",
-                ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_AX_WalkBack", ["Walk_Bwd_R_Loop"] = "",
-                ["Walk_Formal_Loop"] = "MX_AX_Walk", ["Walk_Fwd_L_Loop"] = "", ["Walk_Fwd_Loop"] = "MX_AX_Walk",
-                ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_AX_WalkL", ["Walk_R_Loop"] = "MX_AX_WalkR",
-                ["Walk_Stop"] = "MX_WalkStop",
+                ["Sword_Regular_B"] = "MX_AX_Spin", ["Sword_UpperCut"] = "MX_DG_Stab3", ["Turn_L_Loop"] = "MX_TurnL",
+                ["Turn_R_Loop"] = "MX_TurnR", ["Walk_Bwd_L_Loop"] = "", ["Walk_Bwd_Loop"] = "MX_AX_WalkBack",
+                ["Walk_Bwd_R_Loop"] = "", ["Walk_Formal_Loop"] = "MX_AX_Walk", ["Walk_Fwd_L_Loop"] = "",
+                ["Walk_Fwd_Loop"] = "MX_AX_Walk", ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_AX_WalkL",
+                ["Walk_R_Loop"] = "MX_AX_WalkR", ["Walk_Stop"] = "MX_WalkStop",
             },
             ["Axe"] = new Dictionary<string, string>
             {

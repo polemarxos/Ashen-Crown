@@ -257,6 +257,7 @@ S = {
         'Sword_Light_A': 'MX_DG_Stab1', 'Sword_Light_B': 'MX_DG_Stab2', 'Sword_Light_C': 'MX_DG_Stab3', 'Sword_Light_D': 'MX_DG_Double',
         'Sword_Dash': 'MX_DG_Stab1', 'Sword_Light_Combo': 'MX_AX_Spin', 'Punch_Jab': 'MX_DG_Stab2',
         'Sword_Regular_A': 'MX_AX_Spin', 'Sword_Regular_B': 'MX_AX_Spin',
+        'Sword_UpperCut': 'MX_DG_Stab3',
     }),
     'Axe': dict(H2, **{
         'Idle_Fidget_A': 'MX_AX_Fidget1', 'Idle_Fidget_B': 'MX_AX_Fidget2', 'Boss_Roar': 'MX_AX_Battlecry', 'Boss_Move': 'MX_GS_Spin', 'Boss_Slam': 'MX_GS_JumpAtk', 'Boss_Cast': 'MX_GS_Cast',
