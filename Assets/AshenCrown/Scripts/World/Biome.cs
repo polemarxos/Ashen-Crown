@@ -53,7 +53,7 @@ namespace AshenCrown
                 bigProps = new[] { "proc_tree", "proc_tree", "proc_tree", "dead_tree_trunk", "dead_tree_trunk_02", "root_cluster_01", "rock_moss_set_02", "rock_09" },
                 smallProps = new[] { "tree_stump_01", "shrub_01", "rock_09", "moss_01" },
                 ground = new[] { "fern_02", "grass_medium_01", "nettle_plant", "shrub_02" },
-                enemies = new[] { EnemyType.Bandit, EnemyType.Ghoul, EnemyType.Bandit, EnemyType.Brute },
+                enemies = new[] { EnemyType.Bandit, EnemyType.Skulker, EnemyType.Ghoul, EnemyType.Brute },
                 boss = EnemyType.Huntmaster,
             },
             new Biome
@@ -65,7 +65,7 @@ namespace AshenCrown
                 bigProps = new[] { "proc_tree", "proc_tree", "dead_tree_trunk_02", "root_cluster_01", "dead_tree_trunk" },
                 smallProps = new[] { "tree_stump_01", "moss_01", "stone_01" },
                 ground = new[] { "weed_plant_02", "grass_medium_01", "nettle_plant" },
-                enemies = new[] { EnemyType.Wretch, EnemyType.Ghoul, EnemyType.Wretch, EnemyType.Cultist },
+                enemies = new[] { EnemyType.Wretch, EnemyType.Crawler, EnemyType.Ghoul, EnemyType.Cultist },
                 boss = EnemyType.BogMother,
             },
             new Biome
@@ -77,7 +77,7 @@ namespace AshenCrown
                 bigProps = new[] { "rock_face_01", "rock_face_02", "namaqualand_boulder_04", "boulder_01", "rock_09", "proc_tree" },
                 smallProps = new[] { "stone_01", "rock_09", "tree_stump_01" },
                 ground = new string[0],   // grass tufts read as dark specks on snow
-                enemies = new[] { EnemyType.Wraith, EnemyType.Hollow, EnemyType.Wraith, EnemyType.Brute },
+                enemies = new[] { EnemyType.Wraith, EnemyType.Hollow, EnemyType.Skulker, EnemyType.Brute },
                 boss = EnemyType.RimeWarden, torches = false,
             },
             new Biome
@@ -86,7 +86,7 @@ namespace AshenCrown
                 ambient = new Color(0.14f, 0.13f, 0.12f), fog = new Color(0.02f, 0.02f, 0.02f), fogDensity = 0.035f, weather = Weather.Dust,
                 floor = "T_stone_pathway", path = "T_stone_pathway", wall = "T_old_stone_wall", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wooden_candlestick", "wooden_crate_01" },
-                enemies = new[] { EnemyType.SkeletonArcher, EnemyType.Hollow, EnemyType.Ghoul, EnemyType.SkeletonArcher },
+                enemies = new[] { EnemyType.SkeletonArcher, EnemyType.Crawler, EnemyType.Hollow, EnemyType.SkeletonArcher },
                 boss = EnemyType.BoneAbbot,
             },
             new Biome

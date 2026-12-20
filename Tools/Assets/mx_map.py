@@ -177,6 +177,9 @@ C = {
     'MX_ZB_StandUp': ('ZN', 'zombie stand up', 0),
     'MX_ZB_Death': ('ZS', 'zombie death', 0),
     'MX_ZB_Scream': ('ZS', 'zombie scream', 0),
+    # the crawler: a ghoul that runs on all fours and snaps
+    'MX_CRW_Run': ('ZS', 'running crawl', 1),
+    'MX_CRW_Bite': ('ZS', 'zombie biting (2)', 1),
     # creatures
     'MX_CR_Idle': ('CR', 'mutant idle (2)', 1),
     'MX_CR_Breath': ('CR', 'mutant breathing idle', 1),
@@ -299,6 +302,17 @@ S = {
         'Death_Left': 'MX_ZB_Death', 'Death_Right': 'MX_ZB_Dying',
         'Attack_A': 'MX_ZB_Attack', 'Attack_B': 'MX_ZB_Punch', 'Attack_C': 'MX_ZB_Kick', 'Attack_D': 'MX_ZB_Bite',
         'Turn_R_Loop': 'MX_ZB_TurnR', 'Turn_L_Loop': '', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
+    }),
+    # on all fours: one run, one snapping bite (also its idle); hits are only flinches, deaths ragdoll
+    'Crawler': dict({k: '' for k in H}, **NOSTRAFE, **{
+        'Idle_Loop': 'MX_CRW_Bite', 'Sword_Idle': 'MX_CRW_Bite', 'Zombie_Idle_Loop': 'MX_CRW_Bite', 'Calm_Idle_Loop': 'MX_CRW_Bite',
+        'Idle_Shield_Loop': 'MX_CRW_Bite', 'Crouch_Idle_Loop': 'MX_CRW_Bite',
+        'Walk_Fwd_Loop': 'MX_CRW_Run', 'Jog_Fwd_Loop': 'MX_CRW_Run', 'Sprint_Loop': 'MX_CRW_Run', 'Sprint_Shield_Loop': 'MX_CRW_Run',
+        'Zombie_Walk_Fwd_Loop': 'MX_CRW_Run', 'Zombie_Run_Fwd_Loop': 'MX_CRW_Run', 'Crouch_Fwd_Loop': 'MX_CRW_Run', 'Walk_Formal_Loop': 'MX_CRW_Run',
+        'Attack_A': 'MX_CRW_Bite', 'Sword_Attack': 'MX_CRW_Bite', 'Zombie_Scratch': 'MX_CRW_Bite', 'Zombie_Bite': 'MX_CRW_Bite',
+        'Zombie_Spawn': '', 'Death01': '', 'Turn_L_Loop': '', 'Turn_R_Loop': '', 'Run_Stop': '', 'Roll': '',
+        'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '', 'Run_Start': '', 'Walk_Stop': '', 'Land_Idle': '', 'Land_Run': '',
+        'Step_Up': '', 'Step_Down': '', 'Step_Down_Run': '', 'Pivot_180': '', 'Interact': '',
     }),
     'Creature': dict(H, **NOSTRAFE, **{
         'Boss_Roar': 'MX_CR_Roar', 'Boss_Slam': 'MX_CR_JumpAttack', 'Boss_Move': 'MX_CR_Leap', 'Boss_Cast': 'MX_CR_Roar',

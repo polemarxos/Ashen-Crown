@@ -28,7 +28,7 @@ namespace AshenCrown
             ["C_Knight"] = new Body("PaladinJNordstrom", "Shield"),
             ["C_Pyro"] = new Body("KnightDPelegrini", "Magic"),
             ["C_Rogue"] = new Body("ErikaArcher", "Rogue", true),
-            ["C_Warden"] = new Body("CastleGuard01", "Axe"),
+            ["C_Warden"] = new Body("Morak", "Axe"),
             ["C_Hollow"] = new Body("SkeletonzombieTAvelange", "Zombie"),
             ["C_Ghoul"] = new Body("ZombiegirlWKurniawan", "Zombie", true),
             ["K_Mimic"] = new Body("ParasiteLStarkie", "Zombie"),
@@ -48,6 +48,8 @@ namespace AshenCrown
             ["K_BogMother"] = new Body("Ch30Nonpbr", "Zombie"),
             ["K_Rime"] = new Body("DemonTWiezzorek", "Axe"),
             ["K_Forgemaster"] = new Body("Brute", "Axe") { ownWeapon = true },
+            ["K_Crawler"] = new Body("Drake", "Crawler"),
+            ["K_Skulker"] = new Body("GoblinDShareyko", "Rogue"),
         };
 
         /// <summary>
@@ -59,14 +61,14 @@ namespace AshenCrown
             ["C_Knight"] = new[] { ByMat["C_Knight"], new Body("MariaJJOng", "Shield", true), new Body("UrielAPlotexia", "Shield", true) },
             ["C_Pyro"] = new[] { ByMat["C_Pyro"], new Body("EveByJGonzales", "Magic", true), new Body("MedeaByMArrebola", "Magic", true) },
             ["C_Rogue"] = new[] { ByMat["C_Rogue"], new Body("Arissa", "Rogue", true), new Body("KachujinGRosales", "Rogue", true) },
-            ["C_Warden"] = new[] { ByMat["C_Warden"], new Body("PeasantMan", "Axe") },
+            ["C_Warden"] = new[] { ByMat["C_Warden"], new Body("CastleGuard01", "Axe"), new Body("PeasantMan", "Axe") },
         };
         public static readonly Dictionary<string, string[]> SkinNames = new Dictionary<string, string[]>
         {
             ["C_Knight"] = new[] { "Paladin's plate", "Valkyrie", "Gilded champion" },
             ["C_Pyro"] = new[] { "Battle-mage", "Corsair", "Witch of the Pyre" },
             ["C_Rogue"] = new[] { "Huntress", "Cloaked blade", "Shadow dancer" },
-            ["C_Warden"] = new[] { "Castle warden", "Hedge warden" },
+            ["C_Warden"] = new[] { "Wild warden", "Castle warden", "Hedge warden" },
         };
         /// <summary>Which of the class's armours a look picks (the class's default look is the first).</summary>
         public static int SkinIndex(string mat, Custom c)

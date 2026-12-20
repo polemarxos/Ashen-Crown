@@ -147,6 +147,7 @@ namespace AshenCrown
         Soldier, Bandit, Wretch, Wraith, SkeletonArcher, Golem,
         SiegeCaptain, Huntmaster, BogMother, RimeWarden, BoneAbbot, Forgemaster,
         Mimic, Thief,
+        Crawler, Skulker,
         Count
     }
 
@@ -218,6 +219,12 @@ namespace AshenCrown
                 move = "Zombie_Run_Fwd_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "Zombie_Bite", "Zombie_Scratch" } },
             new EnemyDef { id = EnemyType.Thief, name = "Treasure Thief", mat = "K_Bandit", weaponR = "ornate_medieval_dagger", hp = 70, speed = 5.6f, damage = 6, range = 1.6f, windup = 0.4f, recover = 0.6f, scale = 0.92f, radius = 0.4f,
                 move = "Sprint_Loop", idle = "Sword_Idle", attacks = new[] { "Sword_Light_A" } },
+            // a ghoul that runs on all fours, low and fast; snaps at the legs
+            new EnemyDef { id = EnemyType.Crawler, name = "Crawler", mat = "K_Crawler", hp = 30, speed = 4.2f, damage = 9, range = 1.7f, windup = 0.3f, recover = 0.55f, scale = 0.95f, radius = 0.45f,
+                move = "Sprint_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "Zombie_Bite" } },
+            // a goblin with two knives: small, quick, goes for the back
+            new EnemyDef { id = EnemyType.Skulker, name = "Goblin Skulker", mat = "K_Skulker", weaponR = "ornate_medieval_dagger", weaponL = "ornate_medieval_dagger", hp = 34, speed = 5.4f, damage = 9, range = 1.8f, windup = 0.32f, recover = 0.55f, scale = 0.78f, radius = 0.36f,
+                move = "Sprint_Loop", idle = "Sword_Idle", attacks = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C" } },
         };
 
         public static EnemyDef Get(EnemyType t) => All[(int)t];

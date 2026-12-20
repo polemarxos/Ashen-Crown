@@ -599,7 +599,7 @@ namespace AshenCrown
                     float moveL = ps.Max(q => Ang(q.uaL, ps[0].uaL)) + ps.Max(q => Ang(q.faR, ps[0].faR)) + ps.Max(q => Ang(q.spine, ps[0].spine));
                     if (moveL > 0.5f) moving++;
                     // standing about out of a fight: arms down, upright, head up
-                    bool human = b.style != "Zombie" && b.style != "Creature";
+                    bool human = b.style != "Zombie" && b.style != "Creature" && b.style != "Crawler";
                     if (key == "Calm_Idle_Loop" && human && (armL > 55f || armR > 55f || lean > 18f || neck > 35f))
                     { Log($"ERROR: calm idle pose off on {b.slug}: {real} armL {armL:0} armR {armR:0} lean {lean:0} neck {neck:0}"); errors++; }
                 }

@@ -427,5 +427,62 @@
     "nor": false
    }
   }
+ },
+ "Drake": {
+  "file": "Drake",
+  "materials": {
+   "Ch25Body": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "Ch25body1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "Morak": {
+  "file": "Morak",
+  "materials": {
+   "Ch05body": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "Ch05body1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   },
+   "Ch05body2": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "GoblinDShareyko": {
+  "file": "goblin_d_shareyko",
+  "materials": {
+   "eyeseyeslambert": {
+    "cutout": false,
+    "emit": false,
+    "ms": false,
+    "nor": true
+   },
+   "phong1": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
  }
 }
