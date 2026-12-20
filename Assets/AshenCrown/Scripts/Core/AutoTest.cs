@@ -690,7 +690,6 @@ namespace AshenCrown
                 var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(3.5f, 0, 0), -1);
                 if (!e) { Log("ERROR: could not spawn " + d.id); errors++; continue; }
                 string n = d.id.ToString();
-                float size = e.rig ? Mathf.Max(1f, e.rig.transform.lossyScale.y) : 1f;
                 int shots = d.boss ? 30 : 14;
                 for (int i = 0; i < shots && e; i++)
                 {
@@ -699,11 +698,16 @@ namespace AshenCrown
                     if (d.boss && i == 8 && e) e.phaseCd = 0f;
                     if (i == shots - 4) g.sim.HitEnemy(e, e.maxHp * 0.1f, null, false, 0, false);   // a hit reaction
                     if (i == shots - 2) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death
+                    // side-on to the line between hero and enemy (nobody in the way), pulled back by the enemy's height,
+                    // alternating sides and a three-quarter view from the enemy's front
                     var ep = e.transform.position;
-                    var ef = e.transform.forward;
-                    var dir = i % 2 == 0 ? ef : e.transform.right;
-                    g.cam.shotOverride = ep + dir * 3.0f * size + Vector3.up * 1.4f * size;
-                    g.cam.shotRot = Quaternion.LookRotation(ep + Vector3.up * 1.0f * size - g.cam.shotOverride);
+                    float eh = e.rig ? Mathf.Max(1f, e.rig.height) : 1.8f;
+                    var line = Hero.Flat(ep - h.Pos); line = line.sqrMagnitude > 0.01f ? line.normalized : Vector3.right;
+                    var side = Vector3.Cross(Vector3.up, line) * (i % 2 == 0 ? 1f : -1f);
+                    var dirc = (side + line * (i % 4 < 2 ? 0.35f : -0.15f)).normalized;
+                    float dist = 2.0f + eh * 1.25f;
+                    g.cam.shotOverride = ep + dirc * dist + Vector3.up * eh * 0.6f;
+                    g.cam.shotRot = Quaternion.LookRotation(ep + Vector3.up * eh * 0.5f - g.cam.shotOverride);
                     yield return new WaitForSeconds(i >= shots - 2 ? 0.6f : 0.45f);
                     yield return Shot($"fight_{n}_{i:00}");
                 }
