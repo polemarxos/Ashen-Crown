@@ -16,6 +16,9 @@ namespace AshenCrown
             public bool female;
             public string[] hide;     // meshes of the scan left out (props the game gives its own weapon for)
             public bool ownWeapon;    // the scan's own weapon is shown in the right hand (the game's one stays, unseen, for trails and hits)
+            // cartoon-proportioned bodies (big shoulder plates, short arms): the captured arm swing clears the chest
+            // by more than on a real build, so the arms are drawn in toward the body by up to this many degrees
+            public float armsIn => slug == "CastleGuard01" || slug == "PeasantMan" ? 14f : 0f;
             public Body(string slug, string style, bool female = false, params string[] hide) { this.slug = slug; this.style = style; this.female = female; this.hide = hide; }
         }
 

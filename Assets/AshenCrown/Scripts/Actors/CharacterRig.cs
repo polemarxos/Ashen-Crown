@@ -1364,6 +1364,26 @@ namespace AshenCrown
             transform.rotation = Quaternion.Euler(0, visYaw, 0);
         }
 
+        Transform upArmL, upArmR;
+        /// <summary>Stocky scans: bring the upper arms in toward the body (sideways only, the swing forward and back stays).</summary>
+        void ArmsIn()
+        {
+            float max = mx != null ? mx.armsIn : 0f;
+            if (max <= 0f || dead) return;
+            if (!upArmL) { upArmL = Bone("upperarm_l"); upArmR = Bone("upperarm_r"); }
+            float k = 1f - actWeight * 0.6f;   // big swings keep most of their reach
+            foreach (var (ua, lower, sign) in new[] { (upArmL, lowerArmL, 1f), (upArmR, lowerArmR, -1f) })
+            {
+                if (!ua || !lower) continue;
+                var d = transform.InverseTransformDirection(lower.position - ua.position);
+                // how far the arm is raised out to the side, seen from the front
+                float side = Mathf.Atan2(Mathf.Abs(d.x), Mathf.Max(0.05f, -d.y)) * Mathf.Rad2Deg;
+                if (d.x * sign > 0f) continue;   // already across the body
+                float a = Mathf.Min(max, side * 0.45f) * k;
+                ua.rotation = Quaternion.AngleAxis(a * sign, transform.forward) * ua.rotation;
+            }
+        }
+
         void LateUpdate()
         {
             SmoothFacing();
@@ -1375,6 +1395,7 @@ namespace AshenCrown
             if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
             Lean();
+            ArmsIn();
             LookAndAim();
             Eyes();
             Breathe();
