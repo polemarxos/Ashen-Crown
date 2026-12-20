@@ -83,6 +83,7 @@ namespace AshenCrown
             rmU0 = MixamoRoot.At(curve, u);
             rmStart = transform.position; rmLastSim = Vector3.zero; rmSimMoves = false;
             rmLeap = rmLeapNext; rmLeapNext = false;
+            if (rmLeap && AutoTest.Running) Debug.Log($"[Rig] landed leap {oneShot} on {(mx != null ? mx.slug : name)}");
             var f = model ? model.forward : transform.forward; f.y = 0;
             rmF = f.sqrMagnitude > 1e-4f ? f.normalized : Vector3.forward;
             rmR = Vector3.Cross(Vector3.up, rmF);
