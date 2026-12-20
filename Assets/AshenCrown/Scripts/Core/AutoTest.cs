@@ -1112,7 +1112,7 @@ namespace AshenCrown
                 float mean = kv.Value.x / Mathf.Max(1, kv.Value.y);
                 CharacterRig.SlideSpeed.TryGetValue(kv.Key, out var sp);
                 float n = Mathf.Max(1, sp.z);
-                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples) at body speed {sp.x / n:0.00} m/s, gait rate {sp.y / n:0.00}/s");
+                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples) at body speed {sp.x / n:0.00} m/s, stride correction x{sp.y / n:0.00}, drift along travel {(CharacterRig.SlideSign.TryGetValue(kv.Key, out var sg) ? sg / n : 0):+0.00;-0.00}");
                 if (kv.Value.y >= 30 && mean > 0.6f) { Log($"ERROR: feet skate: {kv.Key} {mean:0.00} m/s"); errors++; }
             }
             Log($"done, {errors} errors");

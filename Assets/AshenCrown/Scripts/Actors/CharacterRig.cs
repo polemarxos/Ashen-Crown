@@ -1143,7 +1143,7 @@ namespace AshenCrown
                 any = true;
             }
             if (!any) return;
-            phase = Mathf.Repeat(phase + phaseRate * dt, 1f);
+            phase = Mathf.Repeat(phase + phaseRate * strideMul * dt, 1f);
             for (int i = 0; i < baseMix.players.Count; i++)
             {
                 if (!baseMix.phased[i]) continue;
@@ -1451,11 +1451,47 @@ namespace AshenCrown
             transform.rotation = Quaternion.Euler(0, visYaw, 0);
         }
 
+        // ---------------------------------------------------------------- stride feedback
+        float strideMul = 1f;
+        Vector3 sfL, sfR, sfPos; bool sfInit;
+        /// <summary>
+        /// Keeps the planted foot planted: if it drifts forward along the way we travel the legs are cycling too slowly,
+        /// backward too fast; the step rate is nudged until it stays put (catches blends and odd bodies).
+        /// </summary>
+        void StrideFeedback()
+        {
+            if (!footL || !footR || dead) { sfInit = false; return; }
+            float dt = Time.deltaTime;
+            var pos = transform.position;
+            if (sfInit && dt > 1e-4f && dt < 0.1f && locoActive && moving && oneShot == null)
+            {
+                var vel = Vector3.ProjectOnPlane(pos - sfPos, Vector3.up) / dt;
+                float spd = vel.magnitude, sc = Mathf.Max(0.3f, transform.lossyScale.y);
+                if (spd > 0.4f * sc)
+                {
+                    var vL = Vector3.ProjectOnPlane(footL.position - sfL, Vector3.up) / dt;
+                    var vR = Vector3.ProjectOnPlane(footR.position - sfR, Vector3.up) / dt;
+                    var vp = vL.sqrMagnitude < vR.sqrMagnitude ? vL : vR;
+                    var fp = vL.sqrMagnitude < vR.sqrMagnitude ? footL : footR;
+                    if (fp.position.y - pos.y < ankle + 0.06f * sc)
+                    {
+                        float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
+                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 2.5f), 0.7f, 1.45f);
+                        lastSlip = slip;
+                    }
+                }
+            }
+            else strideMul = Mathf.MoveTowards(strideMul, 1f, dt * 0.8f);
+            sfL = footL.position; sfR = footR.position; sfPos = pos; sfInit = true;
+        }
+        float lastSlip;
+
         // ---------------------------------------------------------------- foot-slide probe (tests only)
         /// <summary>Planted-foot slide per body and gait: x = summed m/s, y = samples, z = worst sample.</summary>
         public static readonly Dictionary<string, Vector3> SlideStats = new Dictionary<string, Vector3>();
         /// <summary>Per key: summed body speed, summed gait phase rate, samples (to tell a stride mismatch from a probe error).</summary>
         public static readonly Dictionary<string, Vector3> SlideSpeed = new Dictionary<string, Vector3>();
+        public static readonly Dictionary<string, float> SlideSign = new Dictionary<string, float>();   // summed forward drift ratio
         Vector3 prevFL, prevFR, prevPos; bool slideInit, prevLeftDown;
         void ProbeSlide()
         {
@@ -1482,7 +1518,9 @@ namespace AshenCrown
                         SlideStats.TryGetValue(key, out var st);
                         SlideStats[key] = new Vector3(st.x + slide, st.y + 1, Mathf.Max(st.z, slide));
                         SlideSpeed.TryGetValue(key, out var sp);
-                        SlideSpeed[key] = new Vector3(sp.x + spd / sc, sp.y + phaseRate, sp.z + 1);
+                        SlideSpeed[key] = new Vector3(sp.x + spd / sc, sp.y + strideMul, sp.z + 1);
+                        SlideSign.TryGetValue(key, out var sg);
+                        SlideSign[key] = sg + lastSlip;
                     }
                 }
             }
@@ -1547,6 +1585,7 @@ namespace AshenCrown
                 else Grip(weaponL, handL, i, p, mid, weaponLName);
             }
             BowString();
+            StrideFeedback();
             ProbeSlide();
         }
 

@@ -605,7 +605,7 @@ namespace AshenCrown
             {
                 var push = transform.position - lastHitFrom; push.y = 0;
                 if (push.sqrMagnitude < 0.01f) push = -transform.forward;
-                rig.Ragdoll(push.normalized * (3.5f + lastHitAmount * 0.05f) + Vector3.up * 2.2f);
+                rig.Ragdoll(push.normalized * Mathf.Min(3.5f + lastHitAmount * 0.05f, 7.5f) + Vector3.up * 2.2f);   // capped: a huge blow once threw a golem over the walls
             }
             if (def.boss) Sfx.Play(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : "enemy_death", transform.position, 0.7f);
             else Sfx.Voice(def.undead || def.id == EnemyType.Golem || def.id == EnemyType.Wraith ? "death" : rig.Female ? "f_death" : "enemy_death", transform.position, 0.6f, 0.55f, 0.6f, 1.2f);
