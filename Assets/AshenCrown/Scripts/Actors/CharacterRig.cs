@@ -928,6 +928,63 @@ namespace AshenCrown
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
+
+        // ---------------------------------------------------------------- stride speed, measured on this body
+        static readonly Dictionary<string, float> stanceSpeed = new Dictionary<string, float>();
+        /// <summary>
+        /// How fast this body travels when it plays a walk or run at normal speed, so the feet stay planted: the clip is
+        /// sampled on this very body (its own leg length and scale) and the foot on the ground is timed as it passes
+        /// back under the hips. Cached per body and clip. Falls back to the clip's measured speed (ClipInfo).
+        /// </summary>
+        public float GaitSpeed(string clipName)
+        {
+            if (string.IsNullOrEmpty(clipName)) return 0f;
+            string key = (mx != null ? mx.slug : model ? model.name : "?") + "/" + clipName;
+            if (stanceSpeed.TryGetValue(key, out var v)) return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
+            v = MeasureStance(clipName);
+            stanceSpeed[key] = v;
+            if (v > 0.1f && AutoTest.Running) Debug.Log($"[Rig] stride {key}: {v:0.00} m/s on this body (clip data {ClipInfo.Get(clipName).speed:0.00})");
+            return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
+        }
+
+        float MeasureStance(string clipName)
+        {
+            var clip = Art.Clip(clipName);
+            if (!clip || !footL || !footR || !animator || !animator.isHuman || clip.length < 0.1f) return -1f;
+            var g2 = PlayableGraph.Create("stride");
+            g2.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            var outp = AnimationPlayableOutput.Create(g2, "o", animator);
+            var p = AnimationClipPlayable.Create(g2, clip);
+            p.SetApplyFootIK(false);
+            outp.SetSourcePlayable(p);
+            g2.Play();
+            const int n = 64;
+            var L = new Vector3[n]; var R = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                p.SetTime(clip.length * i / n);
+                g2.Evaluate(0f);
+                L[i] = transform.InverseTransformPoint(footL.position);
+                R[i] = transform.InverseTransformPoint(footR.position);
+            }
+            g2.Destroy();
+            if (graph.IsValid()) graph.Evaluate(0f);   // back to this frame's own pose
+            float dt = clip.length / n, sum = 0; int cnt = 0;
+            float sc = Mathf.Max(0.3f, transform.lossyScale.y);
+            foreach (var arr in new[] { L, R })
+            {
+                float minY = float.MaxValue; foreach (var q in arr) minY = Mathf.Min(minY, q.y);
+                for (int i = 0; i < n; i++)
+                {
+                    int j = (i + 1) % n;
+                    if (arr[i].y > minY + 0.03f * sc || arr[j].y > minY + 0.03f * sc) continue;   // only while it is down
+                    var d = arr[j] - arr[i]; d.y = 0;
+                    if (d.magnitude > 0.5f * sc) continue;   // the loop seam
+                    sum += d.magnitude / dt; cnt++;
+                }
+            }
+            return cnt >= 6 ? sum / cnt / sc : -1f;
+        }
         float walkTurn, bodyTurn;
 
         /// <summary>
@@ -956,7 +1013,7 @@ namespace AshenCrown
             // fast travel faces where it goes, so diagonals and side steps only matter at walking pace
             locoW.Clear(); locoS.Clear();
             if (gaitsOf[0].Length == 0) { Loop(idle, idleSpeed); return; }
-            float slowest = ClipInfo.Get(gaitsOf[0][0]).speed * scale;
+            float slowest = GaitSpeed(gaitsOf[0][0]) * scale;
             float move = Mathf.Clamp01((s - 0.05f) / Mathf.Max(0.2f, slowest * 0.45f));
             Dir(gaitsOf, d0, (1 - t) * move, s, scale);
             Dir(gaitsOf, d1, t * move, s, scale);
@@ -979,7 +1036,8 @@ namespace AshenCrown
                 baseMix.targets[i] += w;
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
-                float r = info.speed > 0.1f ? Mathf.Clamp(si / (info.speed * scale), 0.55f, 1.9f) : 1f;
+                float gs = GaitSpeed(baseMix.clipOf[i]);
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.5f, 2.2f) : 1f;
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -1013,7 +1071,7 @@ namespace AshenCrown
                         if (c != null && !list.Contains(c)) list.Add(c);
                     }
                 // fastest last: a style may reuse one run for jog and sprint
-                list.Sort((a, b) => ClipInfo.Get(a).speed.CompareTo(ClipInfo.Get(b).speed));
+                list.Sort((a, b) => GaitSpeed(a).CompareTo(GaitSpeed(b)));
                 r[d] = list.ToArray();
             }
             resolvedSets[set] = r;
@@ -1027,7 +1085,7 @@ namespace AshenCrown
             // a captured running diagonal with no walking one: below a jog it is still the two straight walks
             if ((d & 1) == 1 && depth == 0 && gaits.Length > 0)
             {
-                float sp0 = ClipInfo.Get(gaits[0]).speed * scale;
+                float sp0 = GaitSpeed(gaits[0]) * scale;
                 if (sp0 > 2.2f * scale)
                 {
                     float k = Mathf.Clamp01((s - 0.6f * sp0) / (0.25f * sp0));
@@ -1056,10 +1114,10 @@ namespace AshenCrown
             if (gaits.Length == 1) { Put(gaits[0], w, s, depth); return; }
             for (int g = 0; g < gaits.Length; g++)
             {
-                float sp = ClipInfo.Get(gaits[g]).speed * scale;
+                float sp = GaitSpeed(gaits[g]) * scale;
                 if (g == 0 && s <= sp) { Put(gaits[0], w, s, depth); return; }
                 if (g == gaits.Length - 1) { Put(gaits[g], w, s, depth); return; }
-                float spNext = ClipInfo.Get(gaits[g + 1]).speed * scale;
+                float spNext = GaitSpeed(gaits[g + 1]) * scale;
                 if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k), s, depth); Put(gaits[g + 1], w * k, s, depth); return; }
             }
         }
@@ -1398,7 +1456,7 @@ namespace AshenCrown
         public static readonly Dictionary<string, Vector3> SlideStats = new Dictionary<string, Vector3>();
         /// <summary>Per key: summed body speed, summed gait phase rate, samples (to tell a stride mismatch from a probe error).</summary>
         public static readonly Dictionary<string, Vector3> SlideSpeed = new Dictionary<string, Vector3>();
-        Vector3 prevFL, prevFR, prevPos; bool slideInit;
+        Vector3 prevFL, prevFR, prevPos; bool slideInit, prevLeftDown;
         void ProbeSlide()
         {
             if (!AutoTest.Running || !footL || !footR || dead || oneShot != null) { slideInit = false; return; }
@@ -1412,7 +1470,8 @@ namespace AshenCrown
                 // the lower foot, when it is down on the ground, should stay where it was put
                 bool left = footL.position.y < footR.position.y;
                 var f = left ? footL : footR; var pf = left ? prevFL : prevFR;
-                if (f.position.y - pos.y < ankle + 0.035f * sc)
+                // the same foot was down last frame too (a slow frame can catch a foot lifting off in between)
+                if (left == prevLeftDown && f.position.y - pos.y < ankle + 0.035f * sc && pf.y - prevPos.y < ankle + 0.035f * sc && dt < 0.06f)
                 {
                     float slide = Vector3.ProjectOnPlane(f.position - pf, Vector3.up).magnitude / dt / sc;
                     if (slide < 6f)
@@ -1425,6 +1484,7 @@ namespace AshenCrown
                     }
                 }
             }
+            prevLeftDown = footL.position.y < footR.position.y;
             prevFL = footL.position; prevFR = footR.position; prevPos = pos; slideInit = true;
         }
 
