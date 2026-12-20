@@ -781,7 +781,9 @@ namespace AshenCrown
             foreach (var p in g.players)
                 if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f)
                 {
+                    dmgSrc = attacker ? "blow: " + attacker.def.name : "area";
                     HitPlayer(p, dmg, from, fx);
+                    dmgSrc = null;
                     if (attacker && attacker.Alive && p.Has(R.ThornedMail) && !p.hero.Dodging)
                         HitEnemy(attacker, dmg * 0.4f * p.Count(R.ThornedMail), p, false, 0, false);
                     if (attacker && attacker.Alive && p.gear[1].valid && p.gear[1].A == AMod.Spiked && !p.hero.Dodging)
@@ -789,8 +791,14 @@ namespace AshenCrown
                 }
         }
 
+        string dmgSrc;   // tests: what is hurting the heroes (balance breakdown)
         void HitPlayer(PlayerInfo p, int amount, Vector3 from, HitFx fx = HitFx.None)
         {
+            if (g.godMode && amount > 0)
+            {
+                string k = dmgSrc ?? "other";
+                g.godBy.TryGetValue(k, out var v); g.godBy[k] = v + amount;
+            }
             w.Reset(Msg.HitPlayer).U8(p.pid).U16(amount).V2(from).U8((byte)fx);
             g.SendTo(p, w, true);
         }
@@ -1082,7 +1090,7 @@ namespace AshenCrown
                 {
                     foreach (var pl in g.players)
                         if (pl.hero && !pl.hero.down && Hero.Flat(pl.hero.Pos - p.pos).magnitude < 0.45f + p.radius)
-                        { HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); end = true; break; }
+                        { dmgSrc = "bolt: " + (p.fromEnemy ? p.fromEnemy.def.name : "?"); HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); dmgSrc = null; end = true; break; }
                 }
                 else if (!end)
                 {
@@ -1142,7 +1150,7 @@ namespace AshenCrown
                             int dmg = z.kind == ZoneKind.Lava ? 7 : z.kind == ZoneKind.Poison ? 3 : 0;
                             foreach (var p in g.players)
                                 if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - z.pos).magnitude < z.radius * 0.92f)
-                                    HitPlayer(p, dmg, z.pos, fx);
+                                { dmgSrc = "ground: " + z.kind; HitPlayer(p, dmg, z.pos, fx); dmgSrc = null; }
                             if (z.kind == ZoneKind.Lava)
                                 foreach (var e in new List<Enemy>(g.enemies.Values))
                                     if (e && e.Alive && !e.def.boss && Hero.Flat(e.transform.position - z.pos).magnitude < z.radius) HitEnemy(e, 10, null, true, 0, false);
@@ -1595,7 +1603,7 @@ namespace AshenCrown
             if (e.hp <= 0) Kill(e, src);
         }
 
-        bool InZone(Vector3 p, ZoneKind k)
+        public bool InZone(Vector3 p, ZoneKind k)
         {
             foreach (var z in g.zones.Values) if (z.kind == k && Hero.Flat(z.pos - p).magnitude < z.radius) return true;
             return false;

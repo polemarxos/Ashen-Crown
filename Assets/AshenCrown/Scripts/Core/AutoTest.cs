@@ -54,6 +54,8 @@ namespace AshenCrown
         void Log(string s) { log.AppendLine($"{Time.realtimeSinceStartup:0.0}s  {s}"); Debug.Log("[autotest] " + s); }
 
         bool noShots;   // balance runs: no screenshots, no rendering
+        bool botDodge;  // balance runs: the bot plays like a careful player (dodges wind-ups aimed at it, leaves bad ground)
+        float botDodgeCd;
         IEnumerator Shot(string name)
         {
             if (noShots) { Log("shot " + name + " (skipped)"); yield break; }
@@ -627,7 +629,7 @@ namespace AshenCrown
         /// </summary>
         IEnumerator Balance(Game g)
         {
-            noShots = true;
+            noShots = true; botDodge = true;
             foreach (var cam in Camera.allCameras) cam.enabled = false;
             Time.timeScale = 2f;
             var table = new StringBuilder();
@@ -656,7 +658,7 @@ namespace AshenCrown
                         float hp = g.me.hero.maxHp;
                         float t0 = Time.time;
                         yield return Fight(g, room, $"bal_{diff}_{fl}_{cls}", 60f);
-                        table.AppendLine($"balance-row {diff} floor {fl} {area} {cls} room {room.type}: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, {(Time.time - t0) / Time.timeScale:0}s real-time-equivalent");
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {cls} room {room.type}: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp in {Time.time - t0:0}s, cleared {g.roomState[room.index] == 2}; " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value / hp * 100:0}%")));
                     }
                     var boss = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Boss);
                     if (boss != null)
@@ -664,7 +666,7 @@ namespace AshenCrown
                         SwapClass(g, (HeroClass)(fl % 4));
                         float hp = g.me.hero.maxHp;
                         yield return Fight(g, boss, $"bal_{diff}_{fl}_boss", 150f);
-                        table.AppendLine($"balance-row {diff} floor {fl} {area} {(HeroClass)(fl % 4)} BOSS: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, cleared {g.roomState[boss.index] == 2}");
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {(HeroClass)(fl % 4)} BOSS: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, cleared {g.roomState[boss.index] == 2}; " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value / hp * 100:0}%")));
                     }
                 }
                 g.Leave();
@@ -1487,7 +1489,7 @@ namespace AshenCrown
             hero.yaw = Quaternion.LookRotation(-door.outward).eulerAngles.y;
             g.cam.Follow(hero);
             Log($"fight {tag} in room {room.index} ({room.type})");
-            g.godDamage = 0;
+            g.godDamage = 0; g.godBy.Clear();
             int startEnemies = g.enemies.Count;
             float t = 0, nextShot = 2.5f;
             int shots = 0, slot = 1;
@@ -1514,6 +1516,27 @@ namespace AshenCrown
                     if (d < want + 1.5f) hero.AutoCast(0);
                 }
                 else hero.autoMove = Vector3.zero;
+                if (botDodge && g.sim != null)
+                {
+                    botDodgeCd -= Time.deltaTime;
+                    // out of fire, lava and poison
+                    var hp0 = hero.Pos;
+                    if (g.sim.InZone(hp0, ZoneKind.Lava) || g.sim.InZone(hp0, ZoneKind.Burn) || g.sim.InZone(hp0, ZoneKind.Poison))
+                        hero.autoMove = target ? Hero.Flat(hp0 - target.transform.position).normalized : -hero.transform.forward;
+                    // a blow about to land on us: roll out of it
+                    foreach (var e in g.enemies.Values)
+                    {
+                        if (!e || !e.Alive || e.state != 2 || e.stateT > 0.35f || botDodgeCd > 0) continue;
+                        float r = Mathf.Max(1.2f, e.attackRadius);
+                        if (Hero.Flat(e.attackAim - hp0).magnitude < r + 0.4f)
+                        {
+                            var away = Hero.Flat(hp0 - e.attackAim);
+                            hero.autoMove = away.sqrMagnitude > 0.01f ? away.normalized : -hero.transform.forward;
+                            hero.testDodge = true; botDodgeCd = 1.1f;
+                            break;
+                        }
+                    }
+                }
 
                 if (t >= nextShot && shots < 3 && target)
                 {
@@ -1528,6 +1551,7 @@ namespace AshenCrown
             hero.autoMove = null;
             Log($"fight {tag} ended after {t:0.0}s, room state {g.roomState[room.index]}, enemies left {g.enemies.Count}");
             Log($"balance {tag}: floor {g.floor} {g.area}, damage the hero would have taken {g.godDamage:0} ({g.godDamage / Mathf.Max(1, hero.maxHp) * 100:0}% of {hero.maxHp:0} hp) in {t:0.0}s, stuck enemies freed {g.sim?.unstuck ?? 0}");
+            if (g.godBy.Count > 0) Log($"balance {tag} sources: " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value:0}")));
             yield return Shot($"{tag}_after");
             if (g.offerT > 0 && g.offerSlot >= 0) g.TakeOffer();
             // clear leftovers so the next test starts clean
