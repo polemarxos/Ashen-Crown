@@ -78,7 +78,7 @@ namespace AshenCrown
             return v;
         }
 
-        public static void Play(string name, Vector3 pos, float vol = 1f, float spatial = 1f)
+        public static void Play(string name, Vector3 pos, float vol = 1f, float spatial = 1f, float pitch = 1f)
         {
             if (root == null)
             {
@@ -98,7 +98,7 @@ namespace AshenCrown
             src.transform.position = pos;
             src.spatialBlend = spatial;
             src.clip = v[Random.Range(0, v.Length)];
-            src.pitch = Random.Range(0.94f, 1.06f);
+            src.pitch = Random.Range(0.94f, 1.06f) * pitch;
             float v2 = vol * volume * Random.Range(0.86f, 1f);
             // behind a wall: muffled and quieter
             var lpf = src.GetComponent<AudioLowPassFilter>();

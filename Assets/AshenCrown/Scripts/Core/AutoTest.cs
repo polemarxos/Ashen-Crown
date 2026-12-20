@@ -53,8 +53,12 @@ namespace AshenCrown
 
         void Log(string s) { log.AppendLine($"{Time.realtimeSinceStartup:0.0}s  {s}"); Debug.Log("[autotest] " + s); }
 
+        bool noShots;   // balance runs: no screenshots, no rendering
+        bool botDodge;  // balance runs: the bot plays like a careful player (dodges wind-ups aimed at it, leaves bad ground)
+        float botDodgeCd;
         IEnumerator Shot(string name)
         {
+            if (noShots) { Log("shot " + name + " (skipped)"); yield break; }
             yield return new WaitForEndOfFrame();
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(dir, $"{++shot:00}_{name}.jpg"), tex.EncodeToJPG(88));
@@ -175,6 +179,18 @@ namespace AshenCrown
                 g.HostGame(false, true);
                 yield return new WaitForSeconds(2f);
                 yield return CampCloseups(g);
+                Finish(); yield break;
+            }
+            if (scenario == "balance") { yield return Balance(g); Finish(); yield break; }
+            if (scenario == "fights")
+            {
+                // every enemy and boss up close: coming in, attacking, getting hit, dying (front and side)
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                yield return FightCloseups(g);
                 Finish(); yield break;
             }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
@@ -588,7 +604,7 @@ namespace AshenCrown
                     float moveL = ps.Max(q => Ang(q.uaL, ps[0].uaL)) + ps.Max(q => Ang(q.faR, ps[0].faR)) + ps.Max(q => Ang(q.spine, ps[0].spine));
                     if (moveL > 0.5f) moving++;
                     // standing about out of a fight: arms down, upright, head up
-                    bool human = b.style != "Zombie" && b.style != "Creature";
+                    bool human = b.style != "Zombie" && b.style != "Creature" && b.style != "Crawler";
                     if (key == "Calm_Idle_Loop" && human && (armL > 55f || armR > 55f || lean > 18f || neck > 35f))
                     { Log($"ERROR: calm idle pose off on {b.slug}: {real} armL {armL:0} armR {armR:0} lean {lean:0} neck {neck:0}"); errors++; }
                 }
@@ -605,6 +621,99 @@ namespace AshenCrown
             Log($"pose audit: {bad} retargeted clips off by more than 25 degrees, {moving} clips moved the body");
             if (moving < 50) { Log("ERROR: pose audit: clips don't move the sampled bodies (audit broken)"); errors++; }
             Destroy(ual);
+        }
+
+        /// <summary>
+        /// The bot plays every class through combat rooms and bosses on Normal and Hard at floors 1-5, unseen (no
+        /// rendering), and logs how hard each fight was: damage the hero would have taken (god mode) and time.
+        /// </summary>
+        IEnumerator Balance(Game g)
+        {
+            noShots = true; botDodge = true;
+            foreach (var cam in Camera.allCameras) cam.enabled = false;
+            Time.timeScale = 2f;
+            var table = new StringBuilder();
+            foreach (var diff in new[] { Diff.Normal, Diff.Hard })
+            {
+                Difficulty.level = diff; Difficulty.torment = 0;
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                foreach (var cam in Camera.allCameras) cam.enabled = false;
+                var floors = new[] { (0, Area.Courtyard), (1, Area.Forest), (2, Area.Catacombs), (3, Area.Forge), (Castle.FloorsPerAct - 1, Area.Castle) };
+                foreach (var (fl, area) in floors)
+                {
+                    if (g.floor != fl || g.area != area) { g.HostGoTo(fl, area); yield return new WaitForSeconds(2f); }
+                    foreach (var cam in Camera.allCameras) cam.enabled = false;
+                    var combat = g.castle.rooms.Where(r => r.type == RoomType.Combat || r.type == RoomType.Elite).ToList();
+                    for (int ci = 0; ci < 4; ci++)
+                    {
+                        var cls = (HeroClass)ci;
+                        if (combat.Count == 0) break;
+                        var room = combat[ci % combat.Count];
+                        if (g.roomState[room.index] == 2) continue;
+                        SwapClass(g, cls);
+                        float hp = g.me.hero.maxHp;
+                        float t0 = Time.time;
+                        yield return Fight(g, room, $"bal_{diff}_{fl}_{cls}", 60f);
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {cls} room {room.type}: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp in {Time.time - t0:0}s, cleared {g.roomState[room.index] == 2}; " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value / hp * 100:0}%")));
+                    }
+                    var boss = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Boss);
+                    if (boss != null)
+                    {
+                        SwapClass(g, (HeroClass)(fl % 4));
+                        float hp = g.me.hero.maxHp;
+                        yield return Fight(g, boss, $"bal_{diff}_{fl}_boss", 150f);
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {(HeroClass)(fl % 4)} BOSS: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, cleared {g.roomState[boss.index] == 2}; " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Take(3).Select(k => $"{k.Key} {k.Value / hp * 100:0}%")));
+                    }
+                }
+                g.Leave();
+                yield return new WaitForSeconds(1.5f);
+            }
+            Time.timeScale = 1f;
+            Log("balance table:\n" + table);
+            Difficulty.level = Diff.Normal;
+        }
+
+        IEnumerator FightCloseups(Game g)
+        {
+            var h = g.me.hero;
+            var c0 = g.castle.rooms[0].Center;
+            g.cam.useShot = true;
+            foreach (var d in EnemyDef.All)
+            {
+                if (d == null) continue;
+                foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
+                h.Teleport(c0 + new Vector3(-3f, 0, 0)); h.yaw = 90f; h.transform.rotation = Quaternion.Euler(0, 90f, 0);
+                var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(3.5f, 0, 0), -1);
+                if (!e) { Log("ERROR: could not spawn " + d.id); errors++; continue; }
+                string n = d.id.ToString();
+                int shots = d.boss ? 30 : 14;
+                for (int i = 0; i < shots && e; i++)
+                {
+                    // bosses: knocked under half health early, to see the enrage and the second-phase move
+                    if (d.boss && i == 2) g.sim.HitEnemy(e, e.maxHp * 0.55f, null, false, 0, false);
+                    if (d.boss && i == 8 && e) e.phaseCd = 0f;
+                    if (i == shots - 4) g.sim.HitEnemy(e, e.maxHp * 0.1f, null, false, 0, false);   // a hit reaction
+                    if (i == shots - 2) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death
+                    // side-on to the line between hero and enemy (nobody in the way), pulled back by the enemy's height,
+                    // alternating sides and a three-quarter view from the enemy's front
+                    var ep = e.transform.position;
+                    float eh = e.rig ? Mathf.Max(1f, e.rig.height) : 1.8f;
+                    var line = Hero.Flat(ep - h.Pos); line = line.sqrMagnitude > 0.01f ? line.normalized : Vector3.right;
+                    var side = Vector3.Cross(Vector3.up, line) * (i % 2 == 0 ? 1f : -1f);
+                    var dirc = (side + line * (i % 4 < 2 ? 0.35f : -0.15f)).normalized;
+                    float dist = 2.0f + eh * 1.25f;
+                    g.cam.shotOverride = ep + dirc * dist + Vector3.up * eh * 0.6f;
+                    g.cam.shotRot = Quaternion.LookRotation(ep + Vector3.up * eh * 0.5f - g.cam.shotOverride);
+                    yield return new WaitForSeconds(i >= shots - 2 ? 0.6f : 0.45f);
+                    yield return Shot($"fight_{n}_{i:00}");
+                }
+                Log($"fight: filmed {n} (body {(e && e.rig && e.rig.mx != null ? e.rig.mx.slug : "-")})");
+            }
+            g.cam.useShot = false;
         }
 
         void GripCheck(CharacterRig r, string where)
@@ -998,6 +1107,17 @@ namespace AshenCrown
         {
             Log($"messages received: " + string.Join(", ", Enumerable.Range(0, 64).Where(i => Game.msgCount[i] > 0).Select(i => $"{(Msg)i}={Game.msgCount[i]}")));
             foreach (var u in CharacterRig.UalOnScan) { Log("ERROR: scanned body played a UAL clip: " + u); errors++; }
+            foreach (var kv in CharacterRig.SlideStats.OrderByDescending(k => k.Value.x / Mathf.Max(1, k.Value.y)))
+            {
+                float mean = kv.Value.x / Mathf.Max(1, kv.Value.y);
+                CharacterRig.SlideSpeed.TryGetValue(kv.Key, out var sp);
+                float n = Mathf.Max(1, sp.z);
+                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples) at body speed {sp.x / n:0.00} m/s, stride correction x{sp.y / n:0.00}, drift along travel {(CharacterRig.SlideSign.TryGetValue(kv.Key, out var sg) ? sg / n : 0):+0.00;-0.00}");
+                // skating is the planted foot drifting along the way of travel (the ankle itself rolls heel to toe)
+                float drift = CharacterRig.SlideSign.TryGetValue(kv.Key, out var sg2) ? sg2 / n : 0f;
+                if (kv.Value.y >= 30 && Mathf.Abs(drift) > 0.3f) { Log($"ERROR: feet skate: {kv.Key} planted foot drifts {drift:+0.00;-0.00} of body speed"); errors++; }
+
+            }
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
             Application.Quit();
@@ -1376,7 +1496,7 @@ namespace AshenCrown
             hero.yaw = Quaternion.LookRotation(-door.outward).eulerAngles.y;
             g.cam.Follow(hero);
             Log($"fight {tag} in room {room.index} ({room.type})");
-            g.godDamage = 0;
+            g.godDamage = 0; g.godBy.Clear();
             int startEnemies = g.enemies.Count;
             float t = 0, nextShot = 2.5f;
             int shots = 0, slot = 1;
@@ -1403,6 +1523,27 @@ namespace AshenCrown
                     if (d < want + 1.5f) hero.AutoCast(0);
                 }
                 else hero.autoMove = Vector3.zero;
+                if (botDodge && g.sim != null)
+                {
+                    botDodgeCd -= Time.deltaTime;
+                    // out of fire, lava and poison
+                    var hp0 = hero.Pos;
+                    if (g.sim.InZone(hp0, ZoneKind.Lava) || g.sim.InZone(hp0, ZoneKind.Burn) || g.sim.InZone(hp0, ZoneKind.Poison))
+                        hero.autoMove = target ? Hero.Flat(hp0 - target.transform.position).normalized : -hero.transform.forward;
+                    // a blow about to land on us: roll out of it
+                    foreach (var e in g.enemies.Values)
+                    {
+                        if (!e || !e.Alive || e.state != 2 || e.stateT > 0.35f || botDodgeCd > 0) continue;
+                        float r = Mathf.Max(1.2f, e.attackRadius);
+                        if (Hero.Flat(e.attackAim - hp0).magnitude < r + 0.4f)
+                        {
+                            var away = Hero.Flat(hp0 - e.attackAim);
+                            hero.autoMove = away.sqrMagnitude > 0.01f ? away.normalized : -hero.transform.forward;
+                            hero.testDodge = true; botDodgeCd = 1.1f;
+                            break;
+                        }
+                    }
+                }
 
                 if (t >= nextShot && shots < 3 && target)
                 {
@@ -1417,6 +1558,7 @@ namespace AshenCrown
             hero.autoMove = null;
             Log($"fight {tag} ended after {t:0.0}s, room state {g.roomState[room.index]}, enemies left {g.enemies.Count}");
             Log($"balance {tag}: floor {g.floor} {g.area}, damage the hero would have taken {g.godDamage:0} ({g.godDamage / Mathf.Max(1, hero.maxHp) * 100:0}% of {hero.maxHp:0} hp) in {t:0.0}s, stuck enemies freed {g.sim?.unstuck ?? 0}");
+            if (g.godBy.Count > 0) Log($"balance {tag} sources: " + string.Join(", ", g.godBy.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value:0}")));
             yield return Shot($"{tag}_after");
             if (g.offerT > 0 && g.offerSlot >= 0) g.TakeOffer();
             // clear leftovers so the next test starts clean

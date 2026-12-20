@@ -50,7 +50,8 @@ namespace AshenCrown
 
     public static class Proto
     {
-        public const int Version = 10;   // 10: hero looks, difficulty, lore, blacksmith, events
+        public const int Version = 11;   // 11: crawler + skulker enemies, boss phase moves
+        public const int VersionPrev = 10;   // 10: hero looks, difficulty, lore, blacksmith, events
     }
 
     public class Writer

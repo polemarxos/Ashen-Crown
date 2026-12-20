@@ -177,6 +177,9 @@ C = {
     'MX_ZB_StandUp': ('ZN', 'zombie stand up', 0),
     'MX_ZB_Death': ('ZS', 'zombie death', 0),
     'MX_ZB_Scream': ('ZS', 'zombie scream', 0),
+    # the crawler: a ghoul that runs on all fours and snaps
+    'MX_CRW_Run': ('ZS', 'running crawl', 1),
+    'MX_CRW_Bite': ('ZS', 'zombie biting (2)', 1),
     # creatures
     'MX_CR_Idle': ('CR', 'mutant idle (2)', 1),
     'MX_CR_Breath': ('CR', 'mutant breathing idle', 1),
@@ -232,14 +235,14 @@ AX_LOCO = {
 }
 S = {
     'Shield': dict(H2, **{
-        'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
+        'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Cast': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
         'Idle_Loop': 'MX_SS_Idle', 'Sword_Idle': 'MX_SS_Idle', 'Idle_Shield_Loop': 'MX_SS_IdleCalm', 'Guard_Loop': 'MX_SS_BlockIdle',
         'Walk_Fwd_Loop': 'MX_SS_Walk', 'Walk_Bwd_Loop': 'MX_SS_WalkBack', 'Walk_L_Loop': 'MX_SS_StrafeL', 'Walk_R_Loop': 'MX_SS_StrafeR',
         'Run_L_Loop': 'MX_SS_RunL', 'Run_R_Loop': 'MX_SS_RunR', 'Run_Bwd_Loop': 'MX_SS_RunBack',
         'Jog_Fwd_Loop': 'MX_SS_Run', 'Sprint_Loop': 'MX_SS_Run', 'Sprint_Shield_Loop': 'MX_SS_Run', 'Walk_Formal_Loop': 'MX_SS_Walk',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
         'Sword_Heavy_A': 'MX_SS_Slash', 'Sword_Heavy_B': 'MX_SS_Slash3', 'Sword_Heavy_C': 'MX_SS_Slash5', 'Sword_Attack': 'MX_SS_Attack4',
-        'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Shield_Dash': 'MX_SS_Block',
+        'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Shield_Dash': 'MX_SS_Block', 'Sword_Dash': 'MX_SS_Run',
         'Sword_Regular_A': 'MX_SS_Slash', 'Sword_Regular_B': 'MX_SS_Slash3', 'Sword_Block': 'MX_SS_Block', 'Flourish_Knight': 'MX_SS_PowerUp',
         'Hit_Chest': 'MX_SS_Impact', 'Hit_Head': 'MX_SS_Impact2', 'Hit_Knockback': 'MX_SS_Impact3', 'Death01': 'MX_SS_Death',
         'Crouch_Idle_Loop': 'MX_SS_CrouchIdle', 'Turn_L_Loop': 'MX_SS_TurnL', 'Turn_R_Loop': 'MX_SS_TurnR', 'Pivot_180': 'MX_SS_Pivot', 'Hit_Front': 'MX_SS_Impact', 'Death_Front': 'MX_SS_Death', 'Death_Back2': 'MX_SS_Death2',
@@ -272,6 +275,7 @@ S = {
         'Hit_Front': 'MX_AX_Gut', 'Hit_Left': 'MX_AX_ReactL', 'Hit_Right': 'MX_AX_ReactR',
         'Sword_Light_A': 'MX_AX_Horizontal', 'Sword_Light_B': 'MX_AX_Backhand', 'Sword_Light_C': 'MX_AX_Downward',
         'Sword_Heavy_A': 'MX_AX_Downward', 'Sword_Heavy_C': 'MX_AX_Combo', 'Idle_FoldArms_Loop': 'MX_AX_Idle',
+        'Idle_Shield_Loop': 'MX_AX_Idle', 'Sword_Dash': 'MX_AX_Run',
         'Turn_L_Loop': 'MX_AX_TurnL', 'Turn_R_Loop': 'MX_AX_TurnR',
     }),
     'Bow': dict(H2, **{
@@ -281,6 +285,11 @@ S = {
         'Run_Bwd_Loop': 'MX_BW_RunBack', 'Run_L_Loop': 'MX_BW_RunL', 'Run_R_Loop': 'MX_BW_RunR',
         'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_BW_Run', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
         'Zombie_Walk_Fwd_Loop': 'MX_BW_Walk', 'Zombie_Run_Fwd_Loop': 'MX_BW_Run',
+        'Zombie_Walk_L_Loop': 'MX_BW_WalkL', 'Zombie_Walk_R_Loop': 'MX_BW_WalkR', 'Zombie_Walk_Bwd_Loop': 'MX_BW_WalkBack',
+        'Zombie_Walk_Fwd_L_Loop': '', 'Zombie_Walk_Fwd_R_Loop': '', 'Zombie_Walk_Bwd_L_Loop': '', 'Zombie_Walk_Bwd_R_Loop': '',
+        'Zombie_Run_L_Loop': 'MX_BW_RunL', 'Zombie_Run_R_Loop': 'MX_BW_RunR', 'Zombie_Run_Bwd_Loop': 'MX_BW_RunBack',
+        'Zombie_Run_Fwd_L_Loop': '', 'Zombie_Run_Fwd_R_Loop': '', 'Zombie_Run_Bwd_L_Loop': '', 'Zombie_Run_Bwd_R_Loop': '',
+        'Zombie_Spawn': '',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
         'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead', 'Death_Front': 'MX_BW_Death', 'Death_Front2': 'MX_DeathBack',
     }),
@@ -299,6 +308,17 @@ S = {
         'Death_Left': 'MX_ZB_Death', 'Death_Right': 'MX_ZB_Dying',
         'Attack_A': 'MX_ZB_Attack', 'Attack_B': 'MX_ZB_Punch', 'Attack_C': 'MX_ZB_Kick', 'Attack_D': 'MX_ZB_Bite',
         'Turn_R_Loop': 'MX_ZB_TurnR', 'Turn_L_Loop': '', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
+    }),
+    # on all fours: one run, one snapping bite (also its idle); hits are only flinches, deaths ragdoll
+    'Crawler': dict({k: '' for k in H}, **NOSTRAFE, **{
+        'Idle_Loop': 'MX_CRW_Bite', 'Sword_Idle': 'MX_CRW_Bite', 'Zombie_Idle_Loop': 'MX_CRW_Bite', 'Calm_Idle_Loop': 'MX_CRW_Bite',
+        'Idle_Shield_Loop': 'MX_CRW_Bite', 'Crouch_Idle_Loop': 'MX_CRW_Bite',
+        'Walk_Fwd_Loop': 'MX_CRW_Run', 'Jog_Fwd_Loop': 'MX_CRW_Run', 'Sprint_Loop': 'MX_CRW_Run', 'Sprint_Shield_Loop': 'MX_CRW_Run',
+        'Zombie_Walk_Fwd_Loop': 'MX_CRW_Run', 'Zombie_Run_Fwd_Loop': 'MX_CRW_Run', 'Crouch_Fwd_Loop': 'MX_CRW_Run', 'Walk_Formal_Loop': 'MX_CRW_Run',
+        'Attack_A': 'MX_CRW_Bite', 'Sword_Attack': 'MX_CRW_Bite', 'Zombie_Scratch': 'MX_CRW_Bite', 'Zombie_Bite': 'MX_CRW_Bite',
+        'Zombie_Spawn': '', 'Death01': '', 'Turn_L_Loop': '', 'Turn_R_Loop': '', 'Run_Stop': '', 'Roll': '',
+        'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '', 'Run_Start': '', 'Walk_Stop': '', 'Land_Idle': '', 'Land_Run': '',
+        'Step_Up': '', 'Step_Down': '', 'Step_Down_Run': '', 'Pivot_180': '', 'Interact': '',
     }),
     'Creature': dict(H, **NOSTRAFE, **{
         'Boss_Roar': 'MX_CR_Roar', 'Boss_Slam': 'MX_CR_JumpAttack', 'Boss_Move': 'MX_CR_Leap', 'Boss_Cast': 'MX_CR_Roar',

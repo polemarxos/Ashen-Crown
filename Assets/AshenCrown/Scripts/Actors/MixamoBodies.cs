@@ -165,6 +165,19 @@ namespace AshenCrown
                 ["polySurface8"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
                 ["polySurface3"] = new[] { "MX_UrielAPlotexia_UrielMAT" },
             },
+            ["Drake"] = new Dictionary<string, string[]>
+            {
+                ["Ch25"] = new[] { "MX_Drake_Ch25Body", "MX_Drake_Ch25body1" },
+            },
+            ["Morak"] = new Dictionary<string, string[]>
+            {
+                ["Ch05"] = new[] { "MX_Morak_Ch05body", "MX_Morak_Ch05body1", "MX_Morak_Ch05body2" },
+            },
+            ["GoblinDShareyko"] = new Dictionary<string, string[]>
+            {
+                ["Goblin"] = new[] { "MX_GoblinDShareyko_eyeseyeslambert" },
+                ["Gobiln_eyes"] = new[] { "MX_GoblinDShareyko_phong1" },
+            },
         };
     }
 }

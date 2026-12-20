@@ -18,7 +18,8 @@ METAL = {'Paladin J Nordstrom': 0.9, 'castle_guard_01': 0.8, 'Knight D Pelegrini
          'Vampire A Lusth': 0.5, 'Erika Archer': 0.2,
          'Castle Guard 02': 0.8, 'Maria J J Ong': 0.8, 'Uriel A Plotexia': 0.9, 'Dreyar By M.Aure': 0.7, 'Heraklios By A. Dizon': 0.6,
          'Demon T Wiezzorek': 0.4, 'Ganfaul M Aure': 0.3, 'Kachujin G Rosales': 0.4, 'Arissa': 0.3, 'Eve By J.Gonzales': 0.5,
-         'Medea By M. Arrebola': 0.4, 'Peasant Man': 0.1, 'Survivor A Lusth': 0.2, 'Brute': 0.3}
+         'Medea By M. Arrebola': 0.4, 'Peasant Man': 0.1, 'Survivor A Lusth': 0.2, 'Brute': 0.3,
+         'Morak': 0.35, 'Drake': 0.0, 'goblin_d_shareyko': 0.2}
 MAX = 2048
 data = {}
 
