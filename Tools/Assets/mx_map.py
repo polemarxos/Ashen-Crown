@@ -235,7 +235,7 @@ AX_LOCO = {
 }
 S = {
     'Shield': dict(H2, **{
-        'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
+        'Idle_Fidget_A': 'MX_SS_Fidget1', 'Idle_Fidget_B': 'MX_SS_Fidget2', 'Boss_Roar': 'MX_SS_PowerUp', 'Boss_Cast': 'MX_SS_PowerUp', 'Boss_Move': 'MX_AX_Thump', 'Boss_Slam': 'MX_SS_Leap',
         'Idle_Loop': 'MX_SS_Idle', 'Sword_Idle': 'MX_SS_Idle', 'Idle_Shield_Loop': 'MX_SS_IdleCalm', 'Guard_Loop': 'MX_SS_BlockIdle',
         'Walk_Fwd_Loop': 'MX_SS_Walk', 'Walk_Bwd_Loop': 'MX_SS_WalkBack', 'Walk_L_Loop': 'MX_SS_StrafeL', 'Walk_R_Loop': 'MX_SS_StrafeR',
         'Run_L_Loop': 'MX_SS_RunL', 'Run_R_Loop': 'MX_SS_RunR', 'Run_Bwd_Loop': 'MX_SS_RunBack',
