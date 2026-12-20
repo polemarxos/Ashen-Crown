@@ -56,7 +56,10 @@ namespace AshenCrown
         class HostProj
         {
             public Vector3 pos, dir; public float speed, left, radius, damage, blast; public PlayerInfo owner; public Enemy fromEnemy; public bool fire; public int slot = -1;
+            public int volley;   // bolts of one fan share this: the fan hits each hero once
         }
+        int volleyIds;
+        readonly HashSet<long> volleyHits = new HashSet<long>();
         readonly List<HostProj> projs = new List<HostProj>();
 
         public Sim(Game game)
@@ -765,10 +768,11 @@ namespace AshenCrown
                         var from = e.transform.position + Vector3.up * 1.4f * def.scale;
                         var d0 = Hero.Flat(e.attackAim - from).normalized;
                         int n = e.phase > 0 ? 7 : 5;
+                        int vid = ++volleyIds;
                         for (int k = 0; k < n; k++)
                         {
                             var d = Quaternion.Euler(0, (k - (n - 1) / 2f) * 12f, 0) * d0;
-                            projs.Add(new HostProj { pos = from + d * 0.8f, dir = d, speed = 14f, left = 22f, radius = 0.35f, damage = Mathf.RoundToInt(16 * e.damageMul), fromEnemy = e });
+                            projs.Add(new HostProj { pos = from + d * 0.8f, dir = d, speed = 14f, left = 22f, radius = 0.35f, damage = Mathf.RoundToInt(16 * e.damageMul), fromEnemy = e, volley = vid });
                         }
                         break;
                     }
@@ -1090,7 +1094,12 @@ namespace AshenCrown
                 {
                     foreach (var pl in g.players)
                         if (pl.hero && !pl.hero.down && Hero.Flat(pl.hero.Pos - p.pos).magnitude < 0.45f + p.radius)
-                        { dmgSrc = "bolt: " + (p.fromEnemy ? p.fromEnemy.def.name : "?"); HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); dmgSrc = null; end = true; break; }
+                        {
+                            // one bolt of a fan per hero: the rest fly past
+                            if (p.volley > 0 && !volleyHits.Add(((long)p.volley << 8) | pl.pid)) { end = true; break; }
+                            if (volleyHits.Count > 4096) volleyHits.Clear();
+                            dmgSrc = "bolt: " + (p.fromEnemy ? p.fromEnemy.def.name : "?"); HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); dmgSrc = null; end = true; break;
+                        }
                 }
                 else if (!end)
                 {

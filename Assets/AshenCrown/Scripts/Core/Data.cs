@@ -177,8 +177,8 @@ namespace AshenCrown
         {
             new EnemyDef { id = EnemyType.Hollow, name = "Hollow", mat = "C_Hollow", weaponR = "ornate_medieval_mace", hp = 60, speed = 3.3f, damage = 12, range = 2.2f, windup = 0.6f, recover = 0.9f, scale = 1f, radius = 0.45f, undead = true },
             new EnemyDef { id = EnemyType.Ghoul, name = "Ghoul", mat = "C_Ghoul", hp = 36, speed = 5.4f, damage = 8, range = 1.8f, windup = 0.35f, recover = 0.6f, scale = 0.93f, radius = 0.4f, undead = true },
-            new EnemyDef { id = EnemyType.Cultist, name = "Ash Cultist", mat = "C_Cultist", hp = 45, speed = 2.9f, damage = 14, range = 13f, windup = 0.9f, recover = 1.4f, scale = 1f, radius = 0.45f, ranged = true, effect = HitFx.Burn },
-            new EnemyDef { id = EnemyType.Brute, name = "Brute", mat = "C_Brute", weaponR = "wooden_axe", hp = 230, speed = 2.5f, damage = 30, range = 3.6f, windup = 1.15f, recover = 1.3f, scale = 1.45f, radius = 0.7f },
+            new EnemyDef { id = EnemyType.Cultist, name = "Ash Cultist", mat = "C_Cultist", hp = 45, speed = 2.9f, damage = 12, range = 13f, windup = 1.0f, recover = 1.4f, scale = 1f, radius = 0.45f, ranged = true, effect = HitFx.Burn },
+            new EnemyDef { id = EnemyType.Brute, name = "Brute", mat = "C_Brute", weaponR = "wooden_axe", hp = 230, speed = 2.5f, damage = 25, range = 3.6f, windup = 1.25f, recover = 1.3f, scale = 1.45f, radius = 0.7f },
             new EnemyDef { id = EnemyType.AshenKing, name = "The Ashen King", mat = "C_Boss", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1400, speed = 3.2f, damage = 23, range = 4.2f, windup = 1.0f, recover = 1.1f, scale = 2.1f, radius = 1.1f, boss = true,
                 idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, volley = false, slam = true, rain = true, charge = true, summons = new[] { EnemyType.Hollow, EnemyType.Ghoul, EnemyType.Cultist } },
 
@@ -193,7 +193,7 @@ namespace AshenCrown
                 move = "Walk_Formal_Loop", idle = "Spell_Simple_Idle_Loop", attacks = new[] { "Spell_Simple_Shoot" }, bolt = new Color(0.55f, 0.85f, 1f), effect = HitFx.Slow },
             new EnemyDef { id = EnemyType.SkeletonArcher, name = "Skeleton Archer", mat = "K_Skeleton", weaponL = "bow", hp = 40, speed = 3.0f, damage = 13, range = 16f, windup = 0.95f, recover = 1.2f, scale = 1f, radius = 0.42f, ranged = true,
                 move = "Zombie_Walk_Fwd_Loop", idle = "Bow_Aim_Neutral", attacks = new[] { "Bow_Shoot" }, bolt = new Color(0.9f, 0.85f, 0.7f), undead = true },
-            new EnemyDef { id = EnemyType.Golem, name = "Forge Golem", mat = "K_Golem", hp = 260, speed = 2.3f, damage = 28, range = 3.4f, windup = 1.1f, recover = 1.3f, scale = 1.5f, radius = 0.75f,
+            new EnemyDef { id = EnemyType.Golem, name = "Forge Golem", mat = "K_Golem", hp = 210, speed = 2.3f, damage = 20, range = 3.4f, windup = 1.25f, recover = 1.3f, scale = 1.5f, radius = 0.75f,
                 move = "Walk_Fwd_Loop", idle = "Idle_FoldArms_Loop", attacks = new[] { "Melee_Uppercut", "Melee_Hook" }, effect = HitFx.Burn },
 
             // area bosses
