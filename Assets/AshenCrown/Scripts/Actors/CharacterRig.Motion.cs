@@ -11,6 +11,9 @@ namespace AshenCrown
     /// </summary>
     public partial class CharacterRig
     {
+        /// <summary>The one-shot playing now (tests).</summary>
+        public string CurrentAction => oneShot;
+
         // ------------------------------------------------------------ root motion of one-shot clips
 
         string rmClip; int rmIdx = -1; float rmLastU, rmLimit, rmScale = 1f, rmPeak;

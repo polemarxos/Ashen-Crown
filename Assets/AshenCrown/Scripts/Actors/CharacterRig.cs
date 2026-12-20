@@ -443,16 +443,37 @@ namespace AshenCrown
         public void Knockdown(float down)
         {
             if (dead) return;
-            // scanned bodies have no captured fall-and-get-up: a big stagger back instead of a fake one
-            if (mx != null) { Play("HitBig_Back", 1f, 0.05f, true); return; }
+            if (mx != null)
+            {
+                // scanned bodies: one of three captured falls (over backward, flat on the back, onto the face) and its
+                // own way back up
+                int v = Random.Range(0, 3);
+                var fall = Resolve(KnockFalls[v]);
+                if (fall == null) { Play("HitBig_Back", 1f, 0.05f, true); return; }
+                PlayReal(fall, 1.15f, 0.06f, true);
+                held = true; oneShotEnd = float.MaxValue;
+                getUp = KnockUps[v];
+                knockUpAt = Time.time + Mathf.Max(0.6f, down) + 0.5f;
+                return;
+            }
             Play(Art.HasClip("LiftAir_Fall_Impact") ? "LiftAir_Fall_Impact" : "Hit_Knockback", 1f, 0.05f, true);
             knockUpAt = Time.time + Mathf.Max(0.4f, down);
         }
         float knockUpAt = -1;
+        string getUp;
+        static readonly string[] KnockFalls = { "Knock_Fall", "Knock_Back", "Knock_Front" }, KnockUps = { "GetUp_Fall", "GetUp_Back", "GetUp_Front" };
+        // how fast each captured get-up plays, so the climb itself takes about a second and a half
+        static readonly Dictionary<string, float> GetUpSpeed = new Dictionary<string, float> { ["MX_KD_GetUp"] = 1.05f, ["MX_KD_GetUpBack"] = 2.0f, ["MX_KD_GetUpFront"] = 2.3f };
         void GetUp()
         {
             if (knockUpAt < 0 || Time.time < knockUpAt || dead) return;
             knockUpAt = -1;
+            if (getUp != null)
+            {
+                var up = Resolve(getUp); getUp = null;
+                if (up != null) { PlayReal(up, GetUpSpeed.TryGetValue(up, out var gs) ? gs : 1.5f, 0.12f, true); return; }
+                Clear(); return;
+            }
             Play(Art.HasClip("LayToIdle") ? "LayToIdle" : "KipUp", 1.4f, 0.1f, true);
         }
 
@@ -1444,6 +1465,7 @@ namespace AshenCrown
         /// The body turns toward where the character faces over a few frames instead of snapping: attacks
         /// that aim somewhere new, enemies turning to a target and network corrections all read as a turn.
         /// </summary>
+        float turnAroundT;
         void SmoothFacing()
         {
             var parent = transform.parent;
@@ -1453,9 +1475,17 @@ namespace AshenCrown
             if (!visInit || dt <= 0) { visYaw = py; visInit = true; }
             else
             {
-                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, 0.035f, 1500f, dt);
+                float gap = Mathf.DeltaAngle(visYaw, py);
+                // standing and made to face round: a captured half-turn on the spot, the body coming round with it
+                if (mx != null && !moving && oneShot == null && !dead && Mathf.Abs(gap) > 135f && Resolve("Turn_180") != null)
+                {
+                    Play("Turn_180", 2.4f, 0.08f, true);
+                    turnAroundT = 0.5f;
+                }
+                if (turnAroundT > 0f) turnAroundT -= dt;
+                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, turnAroundT > 0f ? 0.12f : 0.035f, 1500f, dt);
                 float d = Mathf.DeltaAngle(visYaw, py);
-                if (Mathf.Abs(d) > 110f) visYaw = py - Mathf.Sign(d) * 110f;
+                if (Mathf.Abs(d) > 110f && turnAroundT <= 0f) visYaw = py - Mathf.Sign(d) * 110f;
             }
             transform.rotation = Quaternion.Euler(0, visYaw, 0);
         }

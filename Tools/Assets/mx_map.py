@@ -190,6 +190,19 @@ C = {
     'MX_CR_JumpAttack': ('CR', 'mutant jump attack', 0),
     'MX_CR_Roar': ('CR', 'mutant roaring', 0),
     'MX_CR_Death': ('CR', 'mutant dying', 0),
+    # single downloads (Extra, Dec 2026): knocked off the feet and back up, the archer's turns, a 180 on the spot,
+    # a walk from a stand, the shield-bearer's 180 out of a run
+    'MX_KD_Fall': ('EX', 'falling down', 0),
+    'MX_KD_Back': ('EX', 'knocked out', 0),
+    'MX_KD_Front': ('EX', 'knocked down', 0),
+    'MX_KD_GetUp': ('EX', 'getting up', 0),
+    'MX_KD_GetUpBack': ('EX', 'getting up (1)', 0),
+    'MX_KD_GetUpFront': ('EX', 'getting up (2)', 0),
+    'MX_BW_TurnL': ('EX', 'standing turn 90 left', 1),
+    'MX_BW_TurnR': ('EX', 'standing turn 90 right', 1),
+    'MX_Turn180': ('EX', 'right turn', 0),
+    'MX_WalkStart': ('EX', 'start walking', 0),
+    'MX_SS_RunPivot': ('EX', 'sword and shield 180 turn (run)', 0),
 }
 
 # reactions every humanoid style falls back to
@@ -203,6 +216,11 @@ H = {
     'Death_Left': 'MX_DeathRight', 'Death_Right': 'MX_DeathLeft',
     'Turn_L_Loop': 'MX_TurnL', 'Turn_R_Loop': 'MX_TurnR', 'Run_Stop': 'MX_RunStop',
     'Dodge_Back': 'MX_DodgeBack', 'Dodge_Left': 'MX_DodgeL', 'Dodge_Right': 'MX_DodgeR',
+    # knocked off the feet (falling back / onto the back / onto the face) and the matching way back up
+    'Knock_Fall': 'MX_KD_Fall', 'Knock_Back': 'MX_KD_Back', 'Knock_Front': 'MX_KD_Front',
+    'GetUp_Fall': 'MX_KD_GetUp', 'GetUp_Back': 'MX_KD_GetUpBack', 'GetUp_Front': 'MX_KD_GetUpFront',
+    # footwork: a half-turn out of a run, a half-turn on the spot, the first steps of a walk
+    'Pivot_180': 'MX_RunPivot', 'Turn_180': 'MX_Turn180', 'Walk_Start': 'MX_WalkStart',
 }
 MG_LOCO = {
     'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
@@ -245,7 +263,7 @@ S = {
         'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Shield_Dash': 'MX_SS_Block', 'Sword_Dash': 'MX_SS_Run',
         'Sword_Regular_A': 'MX_SS_Slash', 'Sword_Regular_B': 'MX_SS_Slash3', 'Sword_Block': 'MX_SS_Block', 'Flourish_Knight': 'MX_SS_PowerUp',
         'Hit_Chest': 'MX_SS_Impact', 'Hit_Head': 'MX_SS_Impact2', 'Hit_Knockback': 'MX_SS_Impact3', 'Death01': 'MX_SS_Death',
-        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle', 'Turn_L_Loop': 'MX_SS_TurnL', 'Turn_R_Loop': 'MX_SS_TurnR', 'Pivot_180': 'MX_SS_Pivot', 'Hit_Front': 'MX_SS_Impact', 'Death_Front': 'MX_SS_Death', 'Death_Back2': 'MX_SS_Death2',
+        'Crouch_Idle_Loop': 'MX_SS_CrouchIdle', 'Turn_L_Loop': 'MX_SS_TurnL', 'Turn_R_Loop': 'MX_SS_TurnR', 'Pivot_180': 'MX_SS_RunPivot', 'Walk_Pivot_180': 'MX_SS_Pivot', 'Hit_Front': 'MX_SS_Impact', 'Death_Front': 'MX_SS_Death', 'Death_Back2': 'MX_SS_Death2',
     }),
     'Magic': dict(H2, **MG_LOCO, **{
         **UNF, 'Boss_Roar': 'MX_MG_Channel', 'Boss_Cast': 'MX_MG_Channel', 'Boss_Slam': 'MX_MG_Area', 'Boss_Move': 'MX_MG_Cast2H',
@@ -279,7 +297,7 @@ S = {
         'Turn_L_Loop': 'MX_AX_TurnL', 'Turn_R_Loop': 'MX_AX_TurnR',
     }),
     'Bow': dict(H2, **{
-        'Idle_Fidget_A': 'MX_BW_Fidget1', 'Idle_Fidget_B': 'MX_BW_Fidget2',
+        'Idle_Fidget_A': 'MX_BW_Fidget1', 'Idle_Fidget_B': 'MX_BW_Fidget2', 'Turn_L_Loop': 'MX_BW_TurnL', 'Turn_R_Loop': 'MX_BW_TurnR',
         'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
         'Walk_Fwd_Loop': 'MX_BW_Walk', 'Walk_Bwd_Loop': 'MX_BW_WalkBack', 'Walk_L_Loop': 'MX_BW_WalkL', 'Walk_R_Loop': 'MX_BW_WalkR',
         'Run_Bwd_Loop': 'MX_BW_RunBack', 'Run_L_Loop': 'MX_BW_RunL', 'Run_R_Loop': 'MX_BW_RunR',
@@ -308,6 +326,7 @@ S = {
         'Death_Left': 'MX_ZB_Death', 'Death_Right': 'MX_ZB_Dying',
         'Attack_A': 'MX_ZB_Attack', 'Attack_B': 'MX_ZB_Punch', 'Attack_C': 'MX_ZB_Kick', 'Attack_D': 'MX_ZB_Bite',
         'Turn_R_Loop': 'MX_ZB_TurnR', 'Turn_L_Loop': '', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
+        'Pivot_180': '', 'Turn_180': '', 'Walk_Start': '',
     }),
     # on all fours: one run, one snapping bite (also its idle); hits are only flinches, deaths ragdoll
     'Crawler': dict({k: '' for k in H}, **NOSTRAFE, **{
@@ -333,6 +352,7 @@ S = {
         'Death_Left': 'MX_CR_Death', 'Death_Right': 'MX_CR_Death',
         'Attack_A': 'MX_CR_Swipe', 'Attack_B': 'MX_CR_Punch', 'Attack_C': 'MX_CR_Leap',
         'Turn_L_Loop': 'MX_CR_TurnL', 'Turn_R_Loop': 'MX_CR_TurnR', 'Run_Stop': '', 'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '',
+        'Pivot_180': '', 'Turn_180': '', 'Walk_Start': '',
     }),
 }
 
@@ -384,11 +404,11 @@ for name, (pk, stem, loop) in C.items():
     if m.get('hip0') and m['hip0'] < 0.3: spd = round(spd * 0.95 / m['hip0'], 2)
     if loop and spd > 0.3:
         sp.append((name, spd))
-UNBAKED = ['MX_TurnL', 'MX_TurnR', 'MX_SS_TurnL', 'MX_SS_TurnR', 'MX_AX_TurnL', 'MX_AX_TurnR', 'MX_ZB_TurnR', 'MX_CR_TurnL', 'MX_CR_TurnR', 'MX_SS_Pivot', 'MX_RunStop', 'MX_RunStart', 'MX_RunPivot']
+UNBAKED = ['MX_BW_TurnL', 'MX_BW_TurnR', 'MX_Turn180', 'MX_SS_RunPivot', 'MX_TurnL', 'MX_TurnR', 'MX_SS_TurnL', 'MX_SS_TurnR', 'MX_AX_TurnL', 'MX_AX_TurnR', 'MX_ZB_TurnR', 'MX_CR_TurnL', 'MX_CR_TurnR', 'MX_SS_Pivot', 'MX_RunStop', 'MX_RunStart', 'MX_RunPivot']
 out.append('        /// <summary>Clips whose turning is left out of the pose (the game turns the body; the clip gives the footwork).</summary>')
 out.append('        public static readonly HashSet<string> Unbaked = new HashSet<string> { ' + ', '.join(cs(x) for x in UNBAKED) + ' };')
 out.append('')
-START = {'MX_Roll': 0.38, 'MX_CastThrow': 0.64, 'MX_Heal': 0.53, 'MX_WideCast': 0.04, 'MX_Summon': 0.09, 'MX_MG_Area2': 0.40,
+START = {'MX_KD_Back': 0.3, 'MX_KD_GetUp': 0.3, 'MX_KD_GetUpBack': 0.35, 'MX_KD_GetUpFront': 0.22, 'MX_Roll': 0.38, 'MX_CastThrow': 0.64, 'MX_Heal': 0.53, 'MX_WideCast': 0.04, 'MX_Summon': 0.09, 'MX_MG_Area2': 0.40,
          'MX_MG_Clap': 0.45, 'MX_Throw': 0.19}
 out.append('        /// <summary>Where (0..1 of the clip) a one-shot starts: the roll itself, the cast gesture, not the lead-in.</summary>')
 out.append('        public static readonly Dictionary<string, float> Start = new Dictionary<string, float> { ' + ', '.join(f'[{cs(k)}] = {v}f' for k, v in START.items()) + ' };')

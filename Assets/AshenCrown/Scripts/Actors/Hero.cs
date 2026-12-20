@@ -24,6 +24,7 @@ namespace AshenCrown
         public float[] cdMax = new float[5];
         float staminaWait, dashT, spinT, spinTick;
         float allyGlanceT = 3f; Hero allyGlance;
+        float walkStartEnd; Vector3 walkStartDir;
         int swing;
         public Vector3? autoMove;     // autotest pilot
         public bool autoSprint, autoCharge;
@@ -297,6 +298,10 @@ namespace AshenCrown
                     else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
                     { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
                 }
+                // reversing at a walk: the shield-bearer's walking half-turn
+                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
+                         && target.sqrMagnitude > 0.5f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Walk_Pivot_180") != null)
+                { rig.Play("Walk_Pivot_180", 1.5f, 0.08f, true); footworkAt = Time.time + 0.7f; }
                 // letting go at a walk: the captured walking stop (cut short as soon as you move again)
                 else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
                          && target.sqrMagnitude < 0.01f && rig.Resolve("Walk_Stop") != null)
@@ -306,6 +311,12 @@ namespace AshenCrown
                 if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
                     && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
                 { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
+                // setting off at a walk: the first captured steps (the weight shifts before the foot lifts), then the walk
+                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.5f
+                    && target.magnitude > 0.6f && target.magnitude <= 4f && rig.Resolve("Walk_Start") != null)
+                { rig.Play("Walk_Start", 1.35f, 0.1f, true); footworkAt = Time.time + 0.9f; walkStartEnd = Time.time + 0.75f; walkStartDir = target.normalized; }
+                if (walkStartEnd > 0f && (Time.time > walkStartEnd || target.sqrMagnitude < 0.01f || Vector3.Dot(target.normalized, walkStartDir) < 0.7f))
+                { if (rig.Busy && Time.time < walkStartEnd + 0.1f) rig.Clear(); walkStartEnd = 0f; }
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
                 // standing about with nothing to fight: now and then look round or check the weapon
                 if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
