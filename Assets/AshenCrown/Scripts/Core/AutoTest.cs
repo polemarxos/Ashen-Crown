@@ -177,6 +177,17 @@ namespace AshenCrown
                 yield return CampCloseups(g);
                 Finish(); yield break;
             }
+            if (scenario == "fights")
+            {
+                // every enemy and boss up close: coming in, attacking, getting hit, dying (front and side)
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                yield return FightCloseups(g);
+                Finish(); yield break;
+            }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
             if (scenario.StartsWith("glow")) { yield return GlowHunt(g, int.Parse(scenario.Substring(4))); Finish(); yield break; }
             yield return Shot("menu");
@@ -607,6 +618,37 @@ namespace AshenCrown
             Destroy(ual);
         }
 
+        IEnumerator FightCloseups(Game g)
+        {
+            var h = g.me.hero;
+            var c0 = g.castle.rooms[0].Center;
+            g.cam.useShot = true;
+            foreach (var d in EnemyDef.All)
+            {
+                if (d == null) continue;
+                foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
+                h.Teleport(c0 + new Vector3(-3f, 0, 0)); h.yaw = 90f; h.transform.rotation = Quaternion.Euler(0, 90f, 0);
+                var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(3.5f, 0, 0), -1);
+                if (!e) { Log("ERROR: could not spawn " + d.id); errors++; continue; }
+                string n = d.id.ToString();
+                float size = e.rig ? Mathf.Max(1f, e.rig.transform.lossyScale.y) : 1f;
+                for (int i = 0; i < 14 && e; i++)
+                {
+                    if (i == 10) g.sim.HitEnemy(e, e.maxHp * 0.15f, null, false, 0, false);   // a hit reaction
+                    if (i == 12) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death
+                    var ep = e.transform.position;
+                    var ef = e.transform.forward;
+                    var dir = i % 2 == 0 ? ef : e.transform.right;
+                    g.cam.shotOverride = ep + dir * 3.0f * size + Vector3.up * 1.4f * size;
+                    g.cam.shotRot = Quaternion.LookRotation(ep + Vector3.up * 1.0f * size - g.cam.shotOverride);
+                    yield return new WaitForSeconds(i >= 12 ? 0.6f : 0.45f);
+                    yield return Shot($"fight_{n}_{i:00}");
+                }
+                Log($"fight: filmed {n} (body {(e && e.rig && e.rig.mx != null ? e.rig.mx.slug : "-")})");
+            }
+            g.cam.useShot = false;
+        }
+
         void GripCheck(CharacterRig r, string where)
         {
             float a = r ? r.GripAngle() : -1f;
@@ -998,6 +1040,12 @@ namespace AshenCrown
         {
             Log($"messages received: " + string.Join(", ", Enumerable.Range(0, 64).Where(i => Game.msgCount[i] > 0).Select(i => $"{(Msg)i}={Game.msgCount[i]}")));
             foreach (var u in CharacterRig.UalOnScan) { Log("ERROR: scanned body played a UAL clip: " + u); errors++; }
+            foreach (var kv in CharacterRig.SlideStats.OrderByDescending(k => k.Value.x / Mathf.Max(1, k.Value.y)))
+            {
+                float mean = kv.Value.x / Mathf.Max(1, kv.Value.y);
+                Log($"slide {kv.Key}: planted foot moves {mean:0.00} m/s (worst {kv.Value.z:0.00}, {kv.Value.y:0} samples)");
+                if (kv.Value.y >= 30 && mean > 0.6f) { Log($"ERROR: feet skate: {kv.Key} {mean:0.00} m/s"); errors++; }
+            }
             Log($"done, {errors} errors");
             File.WriteAllText(Path.Combine(dir, "autotest.log"), log.ToString());
             Application.Quit();

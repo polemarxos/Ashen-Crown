@@ -1364,6 +1364,37 @@ namespace AshenCrown
             transform.rotation = Quaternion.Euler(0, visYaw, 0);
         }
 
+        // ---------------------------------------------------------------- foot-slide probe (tests only)
+        /// <summary>Planted-foot slide per body and gait: x = summed m/s, y = samples, z = worst sample.</summary>
+        public static readonly Dictionary<string, Vector3> SlideStats = new Dictionary<string, Vector3>();
+        Vector3 prevFL, prevFR, prevPos; bool slideInit;
+        void ProbeSlide()
+        {
+            if (!AutoTest.Running || !footL || !footR || dead || oneShot != null) { slideInit = false; return; }
+            float dt = Time.deltaTime;
+            if (dt <= 1e-4f) return;
+            var pos = transform.position;
+            float sc = Mathf.Max(0.3f, transform.lossyScale.y);
+            float spd = Vector3.ProjectOnPlane(pos - prevPos, Vector3.up).magnitude / dt;
+            if (slideInit && moving && spd > 0.3f * sc && spd < 9f * sc)
+            {
+                // the lower foot, when it is down on the ground, should stay where it was put
+                bool left = footL.position.y < footR.position.y;
+                var f = left ? footL : footR; var pf = left ? prevFL : prevFR;
+                if (f.position.y - pos.y < ankle + 0.035f * sc)
+                {
+                    float slide = Vector3.ProjectOnPlane(f.position - pf, Vector3.up).magnitude / dt / sc;
+                    if (slide < 6f)
+                    {
+                        string key = $"{(mx != null ? mx.slug : "UAL")} {(spd < 2.2f * sc ? "walk" : "run")}";
+                        SlideStats.TryGetValue(key, out var st);
+                        SlideStats[key] = new Vector3(st.x + slide, st.y + 1, Mathf.Max(st.z, slide));
+                    }
+                }
+            }
+            prevFL = footL.position; prevFR = footR.position; prevPos = pos; slideInit = true;
+        }
+
         Transform upArmL, upArmR;
         /// <summary>Stocky scans: bring the upper arms in toward the body (sideways only, the swing forward and back stays).</summary>
         void ArmsIn()
@@ -1421,6 +1452,7 @@ namespace AshenCrown
                 else Grip(weaponL, handL, i, p, mid, weaponLName);
             }
             BowString();
+            ProbeSlide();
         }
 
         /// <summary>
