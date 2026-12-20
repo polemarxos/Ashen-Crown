@@ -250,14 +250,40 @@ namespace AshenCrown
         Transform spine; Vector3 flinchAxis; float flinchT, flinchAmt;
 
         /// <summary>Bend the upper body away from a blow coming from `from` (world).</summary>
-        public void Flinch(Vector3 from, float strength)
+        /// <summary>
+        /// A blow from `from` landing at `atHeight` (0 feet .. 1 top of the head): the part it hits gives way (head
+        /// snaps back, chest folds, hips buckle) and the body twists away from the side it came from.
+        /// </summary>
+        public void Flinch(Vector3 from, float strength, float atHeight = 0.6f)
         {
             if (!spine) spine = Bone("spine_02");
             var dir = transform.position - from; dir.y = 0;
             if (dir.sqrMagnitude < 1e-4f) dir = -transform.forward;
-            flinchAxis = Vector3.Cross(Vector3.up, dir.normalized);
+            dir.Normalize();
+            flinchAxis = Vector3.Cross(Vector3.up, dir);
             flinchAmt = Mathf.Clamp(strength, 6f, 28f) * (mx != null ? 0.6f : 1f);
             flinchT = 0.28f;
+            flinchBone = atHeight > 0.8f ? (Bone("Head") ?? Bone("neck_01") ?? spine) : atHeight < 0.45f ? (Bone("spine_01") ?? spine) : spine;
+            // a blow from one side turns the body away from it (springs back)
+            float side = Vector3.Dot(transform.right, -dir);   // + : came from the right
+            hitYawVel += -side * Mathf.Clamp(strength * 9f, 60f, 320f);
+        }
+        Transform flinchBone;
+        float hitYaw, hitYawVel, freezeT;
+
+        /// <summary>The struck body stops for a moment (hit-stop on one character, not the whole game).</summary>
+        public void HitFreeze(float t)
+        {
+            if (dead || !graph.IsValid()) return;
+            freezeT = Mathf.Max(freezeT, t);
+            graph.GetRootPlayable(0).SetSpeed(0);
+        }
+        void HitSpring(float dt)
+        {
+            if (freezeT > 0) { freezeT -= Time.unscaledDeltaTime; if (freezeT <= 0 && graph.IsValid()) graph.GetRootPlayable(0).SetSpeed(1); }
+            // a stiff spring: kicked by blows, back to facing within ~0.4 s
+            hitYawVel += (-110f * hitYaw - 20f * hitYawVel) * dt;
+            hitYaw = Mathf.Clamp(hitYaw + hitYawVel * dt, -22f, 22f);
         }
 
         // ------------------------------------------------------------ lean: into turns, forward when speeding up, back when braking
@@ -426,7 +452,9 @@ namespace AshenCrown
             if (flinchT <= 0 || !spine) return;
             flinchT -= Time.deltaTime;
             float k = Mathf.Sin(Mathf.Clamp01(1f - flinchT / 0.28f) * Mathf.PI);   // snap in, ease back
-            spine.rotation = Quaternion.AngleAxis(flinchAmt * k, flinchAxis) * spine.rotation;
+            var fb = flinchBone ? flinchBone : spine;
+            fb.rotation = Quaternion.AngleAxis(flinchAmt * k * (fb == spine ? 1f : 0.8f), flinchAxis) * fb.rotation;
+            if (fb != spine) spine.rotation = Quaternion.AngleAxis(flinchAmt * k * 0.35f, flinchAxis) * spine.rotation;
         }
 
         // ------------------------------------------------------------ weapon trail
@@ -1307,10 +1335,11 @@ namespace AshenCrown
             Blend(baseMix, dt / Mathf.Max(0.01f, baseFade));
             Gait(dt);
             // turn the body toward its travel (forward-only walkers), back to facing when it stops or acts
-            if (model && mx != null)
+            HitSpring(dt);
+            if (model && (mx != null || Mathf.Abs(hitYaw) > 0.01f))
             {
-                bodyTurn = Mathf.MoveTowardsAngle(bodyTurn, locoActive && oneShot == null ? walkTurn : 0f, 300f * dt);
-                model.localRotation = Quaternion.Euler(0, bodyTurn, 0);
+                bodyTurn = Mathf.MoveTowardsAngle(bodyTurn, mx != null && locoActive && oneShot == null ? walkTurn : 0f, 300f * dt);
+                model.localRotation = Quaternion.Euler(0, bodyTurn + hitYaw, 0);
             }
             walkTurn = 0f;
             float rate = dt / Mathf.Max(0.01f, oneShot != null ? fade : exitFade);

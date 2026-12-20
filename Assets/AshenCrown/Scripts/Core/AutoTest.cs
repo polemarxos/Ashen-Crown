@@ -632,16 +632,20 @@ namespace AshenCrown
                 if (!e) { Log("ERROR: could not spawn " + d.id); errors++; continue; }
                 string n = d.id.ToString();
                 float size = e.rig ? Mathf.Max(1f, e.rig.transform.lossyScale.y) : 1f;
-                for (int i = 0; i < 14 && e; i++)
+                int shots = d.boss ? 30 : 14;
+                for (int i = 0; i < shots && e; i++)
                 {
-                    if (i == 10) g.sim.HitEnemy(e, e.maxHp * 0.15f, null, false, 0, false);   // a hit reaction
-                    if (i == 12) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death
+                    // bosses: knocked under half health early, to see the enrage and the second-phase move
+                    if (d.boss && i == 2) g.sim.HitEnemy(e, e.maxHp * 0.55f, null, false, 0, false);
+                    if (d.boss && i == 8 && e) e.phaseCd = 0f;
+                    if (i == shots - 4) g.sim.HitEnemy(e, e.maxHp * 0.1f, null, false, 0, false);   // a hit reaction
+                    if (i == shots - 2) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death
                     var ep = e.transform.position;
                     var ef = e.transform.forward;
                     var dir = i % 2 == 0 ? ef : e.transform.right;
                     g.cam.shotOverride = ep + dir * 3.0f * size + Vector3.up * 1.4f * size;
                     g.cam.shotRot = Quaternion.LookRotation(ep + Vector3.up * 1.0f * size - g.cam.shotOverride);
-                    yield return new WaitForSeconds(i >= 12 ? 0.6f : 0.45f);
+                    yield return new WaitForSeconds(i >= shots - 2 ? 0.6f : 0.45f);
                     yield return Shot($"fight_{n}_{i:00}");
                 }
                 Log($"fight: filmed {n} (body {(e && e.rig && e.rig.mx != null ? e.rig.mx.slug : "-")})");

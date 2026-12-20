@@ -30,6 +30,7 @@ namespace AshenCrown
         public float attackRadius;
         public int phase, summons;
         public float sigCd = 6f;   // host: next time the boss may use its own move
+        public float phaseCd;      // host: next time the enraged boss may use its second-phase move
         public float damageMul = 1f;
         public Vector3 knockVel;
 
@@ -436,6 +437,34 @@ namespace AshenCrown
                         Fx.Burst(transform.position + Vector3.up * rig.height * 0.7f, def.rainColor, 1.2f * def.scale, 30, windup, 0.3f);
                         break;
                     }
+                case 9: // the enraged boss's second-phase move: its own captured motion and warning
+                    {
+                        string clip = def.id switch
+                        {
+                            EnemyType.SiegeCaptain => "MX_SS_Leap", EnemyType.RimeWarden => "MX_GS_JumpAtk", EnemyType.Huntmaster => "MX_GS_Spin",
+                            EnemyType.BogMother => "MX_ZB_Scream", EnemyType.BoneAbbot => "MX_MG_Area", EnemyType.Forgemaster => "MX_AX_Combo",
+                            _ => "MX_CR_JumpAttack",
+                        };
+                        if (!Art.HasClip(clip)) clip = "Boss_Slam";
+                        bool leap = def.id == EnemyType.SiegeCaptain || def.id == EnemyType.RimeWarden || def.id == EnemyType.AshenKing;
+                        // leaps play so the landing meets the strike; the others at their own pace
+                        if (leap) rig.PlayStrike(clip, windup, true, 0.9f, 0.08f); else rig.Play(clip, 1f, 0.08f, true);
+                        var col = def.rainColor.a > 0 ? def.rainColor : new Color(1f, 0.4f, 0.15f);
+                        col.a = 0.8f;
+                        if (radius > 0) Fx.Telegraph(aim, radius, windup, red);
+                        Fx.Burst(transform.position + Vector3.up * rig.height * 0.8f, col, 1.1f * def.scale, 24, Mathf.Min(windup, 0.8f), 0.3f);
+                        WindupCues(windup);
+                        Sfx.Voice("roar", transform.position, 0.9f, 0.4f, 1f, 1f);
+                        Pending(windup, () =>
+                        {
+                            if (radius > 0) Vfx.Shockwave(aim, radius, col);
+                            if (leap) Vfx.Impact(aim + Vector3.up * 0.2f, Vector3.up, ImpactKind.Dust, 40);
+                            Sfx.Play(def.scale > 1.3f ? "boom" : "hit_blunt", aim, 0.9f);
+                            var me2 = Game.I.me?.hero;
+                            if (me2 && (me2.Pos - aim).magnitude < 14f) Game.I.cam.Shake(leap ? 0.6f : 0.35f);
+                        });
+                        break;
+                    }
                 case 5: // summon
                     rig.Play("Boss_Roar", 1.2f, 0.1f, true);
                     Sfx.Play("roar", transform.position, 0.8f, 0.5f);
@@ -507,12 +536,22 @@ namespace AshenCrown
                 foreach (var p in Game.I.players) { if (!p.hero) continue; float d2 = Hero.Flat(p.hero.Pos - from).magnitude; if (d2 < bd) { bd = d2; by = p.hero; } }
                 string body = Impact switch { ImpactKind.Bone => "hit_bone", ImpactKind.Spark => "hit_metal", _ => "hit_flesh" };
                 if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
-                Sfx.Play(body, transform.position, 0.6f);
+                // the weapon is heard in it: daggers bite high and quick, the axe chops low, the mace thuds lowest
+                float pitch = !by ? 1f : by.def.id switch { HeroClass.Rogue => 1.18f, HeroClass.Warden => 0.88f, HeroClass.Knight => 0.82f, _ => 1f };
+                float vol = Mathf.Clamp(0.45f + amount * 0.006f, 0.45f, 0.85f);
+                Sfx.Play(body, transform.position, vol, 1f, pitch);
+                if (amount >= 30) Sfx.Play("hit_blunt", transform.position, 0.35f, 1f, 0.7f);   // a deep thump under the big ones
                 if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
                 if (amount >= 8) Sfx.Voice(def.undead ? "growl" : rig.Voice("pain"), transform.position, 0.35f, 0.18f, 1f, 3f);
             }
-            // sparks where the blow lands, and a flinch when not mid-attack
-            var at = transform.position + Vector3.up * rig.height * 0.6f;
+            // sparks where the blow lands: on the side it came from, at the height of the blade that struck
+            Hero striker = null; float sd = 6f;
+            foreach (var p in Game.I.players) { if (!p.hero) continue; float d2 = Hero.Flat(p.hero.Pos - from).magnitude; if (d2 < sd) { sd = d2; striker = p.hero; } }
+            float h = Mathf.Max(0.5f, rig.height);
+            float atH = striker && striker.rig ? Mathf.Clamp01((striker.rig.WeaponTip.y - transform.position.y) / h) : 0.6f;
+            atH = Mathf.Clamp(atH, 0.3f, 0.92f);
+            var toward = Hero.Flat(from - transform.position); toward = toward.sqrMagnitude > 0.01f ? toward.normalized : transform.forward;
+            var at = transform.position + Vector3.up * h * atH + toward * def.radius * 0.75f;
             var hitDir = Hero.Flat(at - from); hitDir = hitDir.sqrMagnitude > 0.01f ? hitDir.normalized : transform.forward;
             if ((flags & 2) != 0) Vfx.Sparks(at, new Color(1f, 0.6f, 0.25f), 4f, 10, -0.3f);
             else
@@ -520,7 +559,9 @@ namespace AshenCrown
                 Vfx.Impact(at, hitDir, Impact, amount);
                 if (Impact != ImpactKind.Spark && (def.boss || def.weaponL != null && def.weaponL.Contains("shield"))) Vfx.Impact(at, hitDir, ImpactKind.Spark, amount * 0.5f);
             }
-            rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale);
+            rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale, atH);
+            // a heavy blow stops the one it hits for a heartbeat
+            if ((flags & 2) == 0 && amount >= 18) rig.HitFreeze(Mathf.Clamp(0.03f + amount * 0.0012f, 0.04f, 0.11f) * (def.boss ? 0.6f : 1f));
             if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, Mathf.Min(1.8f, 0.5f + amount * 0.012f), BloodColor);   // capped: a 9999 blow once painted the whole floor red
             if ((flags & 8) != 0) { rig.Knockdown(1.1f); Vfx.Impact(transform.position + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 14); }
             else if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
