@@ -53,8 +53,10 @@ namespace AshenCrown
 
         void Log(string s) { log.AppendLine($"{Time.realtimeSinceStartup:0.0}s  {s}"); Debug.Log("[autotest] " + s); }
 
+        bool noShots;   // balance runs: no screenshots, no rendering
         IEnumerator Shot(string name)
         {
+            if (noShots) { Log("shot " + name + " (skipped)"); yield break; }
             yield return new WaitForEndOfFrame();
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(dir, $"{++shot:00}_{name}.jpg"), tex.EncodeToJPG(88));
@@ -177,6 +179,7 @@ namespace AshenCrown
                 yield return CampCloseups(g);
                 Finish(); yield break;
             }
+            if (scenario == "balance") { yield return Balance(g); Finish(); yield break; }
             if (scenario == "fights")
             {
                 // every enemy and boss up close: coming in, attacking, getting hit, dying (front and side)
@@ -616,6 +619,60 @@ namespace AshenCrown
             Log($"pose audit: {bad} retargeted clips off by more than 25 degrees, {moving} clips moved the body");
             if (moving < 50) { Log("ERROR: pose audit: clips don't move the sampled bodies (audit broken)"); errors++; }
             Destroy(ual);
+        }
+
+        /// <summary>
+        /// The bot plays every class through combat rooms and bosses on Normal and Hard at floors 1-5, unseen (no
+        /// rendering), and logs how hard each fight was: damage the hero would have taken (god mode) and time.
+        /// </summary>
+        IEnumerator Balance(Game g)
+        {
+            noShots = true;
+            foreach (var cam in Camera.allCameras) cam.enabled = false;
+            Time.timeScale = 2f;
+            var table = new StringBuilder();
+            foreach (var diff in new[] { Diff.Normal, Diff.Hard })
+            {
+                Difficulty.level = diff; Difficulty.torment = 0;
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                foreach (var cam in Camera.allCameras) cam.enabled = false;
+                var floors = new[] { (0, Area.Courtyard), (1, Area.Forest), (2, Area.Catacombs), (3, Area.Forge), (Castle.FloorsPerAct - 1, Area.Castle) };
+                foreach (var (fl, area) in floors)
+                {
+                    if (g.floor != fl || g.area != area) { g.HostGoTo(fl, area); yield return new WaitForSeconds(2f); }
+                    foreach (var cam in Camera.allCameras) cam.enabled = false;
+                    var combat = g.castle.rooms.Where(r => r.type == RoomType.Combat || r.type == RoomType.Elite).ToList();
+                    for (int ci = 0; ci < 4; ci++)
+                    {
+                        var cls = (HeroClass)ci;
+                        if (combat.Count == 0) break;
+                        var room = combat[ci % combat.Count];
+                        if (g.roomState[room.index] == 2) continue;
+                        SwapClass(g, cls);
+                        float hp = g.me.hero.maxHp;
+                        float t0 = Time.time;
+                        yield return Fight(g, room, $"bal_{diff}_{fl}_{cls}", 60f);
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {cls} room {room.type}: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, {(Time.time - t0) / Time.timeScale:0}s real-time-equivalent");
+                    }
+                    var boss = g.castle.rooms.FirstOrDefault(r => r.type == RoomType.Boss);
+                    if (boss != null)
+                    {
+                        SwapClass(g, (HeroClass)(fl % 4));
+                        float hp = g.me.hero.maxHp;
+                        yield return Fight(g, boss, $"bal_{diff}_{fl}_boss", 150f);
+                        table.AppendLine($"balance-row {diff} floor {fl} {area} {(HeroClass)(fl % 4)} BOSS: damage {g.godDamage / Mathf.Max(1, hp) * 100:0}% hp, cleared {g.roomState[boss.index] == 2}");
+                    }
+                }
+                g.Leave();
+                yield return new WaitForSeconds(1.5f);
+            }
+            Time.timeScale = 1f;
+            Log("balance table:\n" + table);
+            Difficulty.level = Diff.Normal;
         }
 
         IEnumerator FightCloseups(Game g)

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: 'autotest scenario (all, gui, combat, boss, coop, world, world1, world2, world3, events, anim, lineup = scanned bodies only, moves, skills, pose = clip pose audit + camp close-ups, fights = every enemy up close)'
+        description: 'autotest scenario (all, gui, combat, boss, coop, world, world1, world2, world3, events, anim, lineup = scanned bodies only, moves, skills, pose = clip pose audit + camp close-ups, fights = every enemy up close, balance = bot runs per class and difficulty)'
         default: 'all'
 
 jobs:
