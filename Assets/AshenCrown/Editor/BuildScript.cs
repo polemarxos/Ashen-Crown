@@ -25,6 +25,11 @@ namespace AshenCrown.EditorTools
         {
             PlayerSettings.companyName = "polemarxos";
             PlayerSettings.productName = "Ashen Crown";
+            // the game's icon (window, taskbar, exe)
+            AssetDatabase.ImportAsset("Assets/AshenCrown/Icon/AppIcon.png", ImportAssetOptions.ForceUpdate);
+            var appIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/AshenCrown/Icon/AppIcon.png");
+            if (appIcon) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { appIcon }, IconKind.Any);
+            else Debug.LogWarning("[Build] app icon missing");
             if (!string.IsNullOrEmpty(version)) PlayerSettings.bundleVersion = version;
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
