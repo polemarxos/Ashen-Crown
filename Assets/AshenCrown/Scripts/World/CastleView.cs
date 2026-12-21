@@ -340,6 +340,36 @@ namespace AshenCrown
             if (outdoor && biome.id != Area.Courtyard) return;   // no walls to hang torches on outdoors
             float len = hi - lo - 2 * Thick;
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 7.5f));
+            if (!outdoor)
+            {
+                // indoor walls: a plinth along the foot, pilasters between the torches and frames round the doors,
+                // so the walls have depth instead of one flat face
+                void Inset(float s0, float s1, float y0, float y1, float depth, bool solid)
+                {
+                    if (s1 - s0 < 0.05f) return;
+                    var p0 = Pt(s0, y0, 0); var p1 = Pt(s1, y1, -depth);
+                    if (solid) WallBox(b, Vector3.Min(p0, p1), Vector3.Max(p0, p1)); else b.Box(Vector3.Min(p0, p1), Vector3.Max(p0, p1));
+                }
+                float plo = lo + Thick, phi = hi - Thick, pc = plo;
+                foreach (var (c0, c1) in cuts) { Inset(pc, c0 - 0.25f, 0, 0.45f, 0.12f, false); pc = c1 + 0.25f; }
+                Inset(pc, phi, 0, 0.45f, 0.12f, false);
+                for (int i = 1; i < n; i++)
+                {
+                    float s = plo + i * len / n;
+                    bool nearDoor = false;
+                    foreach (var (c0, c1) in cuts) if (s > c0 - 1.6f && s < c1 + 1.6f) nearDoor = true;
+                    if (nearDoor) continue;
+                    Inset(s - 0.42f, s + 0.42f, 0, 0.7f, 0.5f, true);            // base
+                    Inset(s - 0.32f, s + 0.32f, 0.7f, h - 0.6f, 0.36f, true);     // shaft
+                    Inset(s - 0.45f, s + 0.45f, h - 0.6f, h - 0.35f, 0.5f, false); // capital
+                }
+                foreach (var (c0, c1) in cuts)
+                {
+                    Inset(c0 - 0.3f, c0, 0, DoorH + 0.6f, 0.22f, true);
+                    Inset(c1, c1 + 0.3f, 0, DoorH + 0.6f, 0.22f, true);
+                    if (h > DoorH + 0.9f) Inset(c0 - 0.3f, c1 + 0.3f, DoorH + 0.35f, DoorH + 0.7f, 0.24f, false);
+                }
+            }
             for (int i = 0; i < n; i++)
             {
                 float s = lo + Thick + (i + 0.5f) * len / n;
