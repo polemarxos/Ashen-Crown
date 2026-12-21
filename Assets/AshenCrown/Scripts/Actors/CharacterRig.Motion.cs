@@ -128,7 +128,7 @@ namespace AshenCrown
             var tL = Plant(ref flL, footL, rootY, sc, dt, lockOK, out var nL);
             var tR = Plant(ref flR, footR, rootY, sc, dt, lockOK, out var nR);
             float drop = Mathf.Min(0f, Mathf.Min(tL.y - footL.position.y, tR.y - footR.position.y));
-            hipOff = Mathf.Lerp(hipOff, Mathf.Max(drop, -0.3f * sc), 1f - Mathf.Exp(-10f * dt));
+            hipOff = Mathf.Lerp(hipOff, drop < -0.025f * sc ? Mathf.Max(drop, -0.06f * sc) : 0f, 1f - Mathf.Exp(-8f * dt));
             if (hipOff < -0.002f * sc) pelvis.position += Vector3.up * hipOff;
             LegTo(thighL, calfL, footL, tL, nL, true);
             LegTo(thighR, calfR, footR, tR, nR, true);
@@ -142,7 +142,11 @@ namespace AshenCrown
             float g = 0f;
             if (lift < 0.25f * sc && Physics.Raycast(new Vector3(p.x, rootY + 0.6f * sc, p.z), Vector3.down, out var hit, 1.2f * sc, Layers.SolidMask, QueryTriggerInteraction.Ignore))
             {
-                g = Mathf.Clamp(hit.point.y - rootY, -0.35f * sc, 0.35f * sc);
+                g = hit.point.y - rootY;
+                // a foot only reaches down a few centimetres (the body already stands on the ground); reaching
+                // further straightened the legs into stilts on bumpy ground
+                g = Mathf.Clamp(g, -0.06f * sc, 0.3f * sc);
+                if (Mathf.Abs(g) < 0.02f * sc) g = 0f;
                 n = hit.normal;
             }
             // the swing foot follows the clip; the lower it is, the more it meets the ground
@@ -158,8 +162,8 @@ namespace AshenCrown
             {
                 var off = f.at - p; off.y = 0f;
                 // more than a few centimetres is a stride the gait must fix (StrideFeedback), not the IK
-                if (off.magnitude > 0.1f * sc) f.at = p - Vector3.ClampMagnitude(-off, 0.1f * sc);
-                t += Vector3.ClampMagnitude(off, 0.07f * sc) * f.w;
+                if (off.magnitude > 0.08f * sc) f.at = p - Vector3.ClampMagnitude(-off, 0.08f * sc);
+                t += Vector3.ClampMagnitude(off, 0.06f * sc) * f.w;
             }
             t.y += f.raise;
             n = Vector3.Slerp(Vector3.up, n, k);

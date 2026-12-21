@@ -124,7 +124,7 @@ namespace AshenCrown
                 case Msg.Cast:
                     {
                         int slot = r.U8(); var pos = r.V3(); var dir = r.V2(); var aim = r.V3(); int target = r.U16();
-                        if (state == GameState.Play && p.hero) sim?.ResolveCast(p, slot, pos, dir, aim, target);
+                        if ((state == GameState.Play || InCamp) && p.hero) sim?.ResolveCast(p, slot, pos, dir, aim, target);
                         // others draw it
                         if (!p.local || net != null)
                         {
@@ -138,7 +138,7 @@ namespace AshenCrown
                 case Msg.SwingHit:
                     {
                         int eid = r.U16();
-                        if (state == GameState.Play && p.hero) sim?.SwingHit(p, eid);
+                        if ((state == GameState.Play || InCamp) && p.hero) sim?.SwingHit(p, eid);
                         break;
                     }
                 case Msg.Parry:

@@ -185,6 +185,16 @@ namespace AshenCrown
 
         void After(float delay, Action a) => timers.Add((now + delay, a));
 
+        /// <summary>In the camp: only what a hero's own blows need (timers, missiles, ground effects) for the training dummy.</summary>
+        public void CampTick(float dt)
+        {
+            now += dt;
+            for (int i = timers.Count - 1; i >= 0; i--)
+                if (now >= timers[i].t) { var a = timers[i].a; timers.RemoveAt(i); a(); }
+            Projectiles(dt);
+            Zones(dt);
+        }
+
         public void Tick(float dt)
         {
             now += dt;

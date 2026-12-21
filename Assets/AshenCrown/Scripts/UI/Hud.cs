@@ -282,6 +282,24 @@ namespace AshenCrown
             LoadingOverlay();
         }
 
+        /// <summary>Damage numbers rising over what was hit (fights and the camp's training dummy).</summary>
+        public void DamageNumbers(Camera cam, float k, float h)
+        {
+            for (int i = Fx.numbers.Count - 1; i >= 0; i--)
+            {
+                var n = Fx.numbers[i];
+                n.t += Time.deltaTime;
+                Fx.numbers[i] = n;
+                if (n.t > 1.1f) { Fx.numbers.RemoveAt(i); continue; }
+                var sp = cam.WorldToScreenPoint((n.follow ? n.follow.position + Vector3.up * (n.pos.y - n.follow.position.y) : n.pos) + Vector3.up * n.t * 0.9f);
+                if (sp.z < 0) continue;
+                var st = new GUIStyle(num) { fontSize = Mathf.RoundToInt(26 * k * n.size), normal = { textColor = new Color(n.col.r, n.col.g, n.col.b, 1 - Mathf.Clamp01((n.t - 0.6f) / 0.5f)) } };
+                var sh = new GUIStyle(st) { normal = { textColor = new Color(0, 0, 0, st.normal.textColor.a * 0.8f) } };
+                GUI.Label(new Rect(sp.x - 59 * k, h - sp.y - 19 * k, 120 * k, 40 * k), n.text, sh);
+                GUI.Label(new Rect(sp.x - 60 * k, h - sp.y - 20 * k, 120 * k, 40 * k), n.text, st);
+            }
+        }
+
         void HudGUI()
         {
             GUI.skin = UiSkin.Get();
@@ -779,20 +797,7 @@ namespace AshenCrown
                 var sp = cam.WorldToScreenPoint(g.cam.Locked.transform.position + Vector3.up * g.cam.Locked.rig.height * 0.55f);
                 if (sp.z > 0) { GUI.Label(new Rect(sp.x - 30 * k, h - sp.y - 30 * k, 60 * k, 60 * k), "◇", new GUIStyle(big) { fontSize = Mathf.RoundToInt(44 * k), normal = { textColor = new Color(1f, 0.85f, 0.4f) } }); }
             }
-            // damage numbers
-            for (int i = Fx.numbers.Count - 1; i >= 0; i--)
-            {
-                var n = Fx.numbers[i];
-                n.t += Time.deltaTime;
-                Fx.numbers[i] = n;
-                if (n.t > 1.1f) { Fx.numbers.RemoveAt(i); continue; }
-                var sp = cam.WorldToScreenPoint((n.follow ? n.follow.position + Vector3.up * (n.pos.y - n.follow.position.y) : n.pos) + Vector3.up * n.t * 0.9f);
-                if (sp.z < 0) continue;
-                var st = new GUIStyle(num) { fontSize = Mathf.RoundToInt(26 * k * n.size), normal = { textColor = new Color(n.col.r, n.col.g, n.col.b, 1 - Mathf.Clamp01((n.t - 0.6f) / 0.5f)) } };
-                var sh = new GUIStyle(st) { normal = { textColor = new Color(0, 0, 0, st.normal.textColor.a * 0.8f) } };
-                GUI.Label(new Rect(sp.x - 59 * k, h - sp.y - 19 * k, 120 * k, 40 * k), n.text, sh);
-                GUI.Label(new Rect(sp.x - 60 * k, h - sp.y - 20 * k, 120 * k, 40 * k), n.text, st);
-            }
+            DamageNumbers(cam, k, h);
 
             // crosshair
             if (!g.cam.Locked) Box(new Rect(w / 2 - 2 * k, h / 2 - 2 * k, 4 * k, 4 * k), new Color(1, 1, 1, 0.7f));
