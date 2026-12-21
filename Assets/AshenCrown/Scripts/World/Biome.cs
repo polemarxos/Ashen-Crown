@@ -74,7 +74,7 @@ namespace AshenCrown
                 sky = "horn-koppe_snow", skyExposure = 0.6f, sun = new Color(0.85f, 0.9f, 1f), sunIntensity = 0.9f, sunEuler = new Vector3(25, 200, 0),
                 ambient = new Color(0.32f, 0.36f, 0.42f), fog = new Color(0.6f, 0.65f, 0.72f), fogDensity = 0.03f, weather = Weather.Snow,
                 floor = "T_snow_02", path = "T_snow_floor", hills = "T_snow_02", wall = "T_rock_wall_08",
-                bigProps = new[] { "rock_face_01", "rock_face_02", "namaqualand_boulder_04", "boulder_01", "rock_09", "proc_tree" },
+                bigProps = new[] { "proc_fir", "proc_fir", "proc_fir", "proc_fir", "rock_face_01", "namaqualand_boulder_04", "boulder_01", "rock_09", "proc_tree" },
                 smallProps = new[] { "stone_01", "rock_09", "tree_stump_01" },
                 ground = new string[0],   // grass tufts read as dark specks on snow
                 enemies = new[] { EnemyType.Wraith, EnemyType.Hollow, EnemyType.Skulker, EnemyType.Brute },

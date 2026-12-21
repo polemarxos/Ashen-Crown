@@ -1430,7 +1430,7 @@ namespace AshenCrown
                 var e = g.sim.SpawnEnemy(id, c0 + new Vector3(6f, 0, 0), -1);
                 if (!e) { Log("ERROR: could not spawn " + id); errors++; continue; }
                 yield return new WaitForSeconds(2.5f);
-                g.sim.HitEnemy(e, e.maxHp * 0.55f, null, false, 0, false);   // enraged
+                e.hp = e.maxHp * 0.45f;   // under half: it enrages at its next decision (a test blow may be blocked or capped)
                 int leapsBefore = CharacterRig.LandedLeaps;
                 float t = 0; int shot = 0;
                 while (t < 14f && e && e.Alive && shot < 40)
@@ -1450,7 +1450,7 @@ namespace AshenCrown
                     shot++;
                     if (CharacterRig.LandedLeaps > leapsBefore + 1) break;
                 }
-                Log($"leap {id}: {CharacterRig.LandedLeaps - leapsBefore} landed leaps filmed");
+                Log($"leap {id}: {CharacterRig.LandedLeaps - leapsBefore} landed leaps filmed (phase {(e ? e.phase : -1)}, hp {(e ? e.hp / e.maxHp : 0):0.00})");
                 if (CharacterRig.LandedLeaps == leapsBefore) { Log($"ERROR: {id} never leapt in its second phase"); errors++; }
                 if (e) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);
             }

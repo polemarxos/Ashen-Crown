@@ -174,7 +174,7 @@ namespace AshenCrown
             var inward = alongX ? new Vector3(0, 0, -side) : new Vector3(-side, 0, 0);
             var sky = new Color(0.75f, 0.82f, 0.95f);
             // the glass: a bright pane in a dark frame
-            var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky, 1.6f));
+            var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky * 0.8f, 0.5f));   // dim enough not to bloom into a white slab
             win.position = wallPos; win.rotation = Quaternion.LookRotation(inward);
             var frame = Art.Color(new Color(0.05f, 0.045f, 0.04f), 0.3f, 0.6f);
             Prim(PrimitiveType.Cube, win, new Vector3(0, 0, -0.3f), new Vector3(0.06f, 1f, 1.5f), frame);
@@ -999,16 +999,52 @@ namespace AshenCrown
                 Prim(PrimitiveType.Cube, t, new Vector3(-1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(0, 4.2f, 0), new Vector3(3.9f, 0.6f, 0.8f), stone);
-                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.55f));
+                // a dim glow filling the arch and a turning swirl in front (not one white slab under bloom)
+                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.28f));
                 vm.mainTexture = Fx.Soft;
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm);
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
+                var sm = Art.Additive(new Color(col.r, col.g, col.b, 0.45f));
+                sm.mainTexture = SwirlTex();
+                for (int side = 0; side < 2; side++)
+                {
+                    var q = Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, side == 0 ? -0.02f : 0.02f), new Vector3(2.5f, 3.6f, 1f), sm);
+                    q.localRotation = Quaternion.Euler(0, side * 180, 0);
+                    q.gameObject.AddComponent<Spin>().speed = side == 0 ? 40f : -40f;
+                }
                 Fx.Embers(t, Vector3.up * 0.3f, 1.4f, col);
-                PointLight(t, new Vector3(0, 2f, -0.6f), col, 10, 2.6f).gameObject.AddComponent<Flicker>();
+                PointLight(t, new Vector3(0, 2f, -0.6f), col, 10, 1.8f).gameObject.AddComponent<Flicker>();
                 Fx.Burst(p + Vector3.up * 2, col, 2f, 60, 1f, 0.4f);
                 AddPoint(room, i, t);
             }
             Sfx.Ui("chime");
+        }
+
+        static Texture2D swirl;
+        /// <summary>Spiral arms fading to the rim (portals).</summary>
+        static Texture2D SwirlTex()
+        {
+            if (swirl) return swirl;
+            const int S = 128;
+            swirl = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float dx = (x - S / 2f) / (S / 2f), dy = (y - S / 2f) / (S / 2f);
+                    float r = Mathf.Sqrt(dx * dx + dy * dy), a = Mathf.Atan2(dy, dx);
+                    float arms = 0.5f + 0.5f * Mathf.Sin(a * 4f + r * 9f);
+                    float v = Mathf.Clamp01(1f - r) * (0.25f + 0.75f * arms * arms) * Mathf.Clamp01(r * 3f + 0.2f);
+                    swirl.SetPixel(x, y, new Color(1, 1, 1, v));
+                }
+            swirl.Apply();
+            return swirl;
+        }
+
+        /// <summary>Turns its object about its own forward axis.</summary>
+        public class Spin : MonoBehaviour
+        {
+            public float speed = 40f;
+            void Update() => transform.localRotation *= Quaternion.Euler(0, 0, speed * Time.deltaTime);
         }
 
         public static Color PortalColor(Area a) => a switch

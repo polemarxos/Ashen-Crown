@@ -40,6 +40,7 @@ namespace AshenCrown
                 {
                     Collider(p + Vector3.up * 3f, new Vector3(Castle.PillarHalf * 2, 6f, Castle.PillarHalf * 2));
                     if (b.id == Area.Forest || b.id == Area.Marsh) inst.Add("proc_tree", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
+                    else if (b.id == Area.Frostpeak) inst.Add("proc_fir", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
                     else Art.Prop(rng.NextDouble() < 0.5 ? "boulder_01" : "namaqualand_boulder_02", 2.3f + (float)rng.NextDouble() * 0.6f, transform, p, rng.Next(360), false);
                 }
                 Dress(r, rng);
@@ -252,12 +253,11 @@ namespace AshenCrown
                     if (d < (walled ? 2.6f : 1.4f)) continue;
                     if (d > 34f) continue;
                     float chance = d < 6f ? 0.42f : d < 16f ? 0.14f : 0.05f;
-                    if (b.id == Area.Frostpeak) chance *= 0.6f;
                     if (R() > chance) continue;
                     var name = b.bigProps[rng.Next(b.bigProps.Length)];
                     // farther out, on the hills: rock faces and cliffs breaking up the smooth slopes
                     if (d > 12f && !walled && R() < 0.22f) name = R() < 0.5f ? "rock_face_01" : "rock_face_02";
-                    bool tree = name == "proc_tree";
+                    bool tree = name == "proc_tree" || name == "proc_fir";
                     // sizes: standing trees by height, everything else by its longest side
                     float size = tree ? 6f + R() * 7f
                         : name.Contains("trunk") ? 4f + R() * 3f
@@ -268,6 +268,7 @@ namespace AshenCrown
                     // rocks sit in the ground, not on it (deeper in snow)
                     bool rock = name.Contains("rock") || name.Contains("boulder") || name.Contains("stone");
                     float sink = rock ? size * (b.id == Area.Frostpeak ? 0.22f : 0.14f) : 0.15f;
+                    if (name.Contains("rock_face")) sink = size * 0.32f;   // faces stand on slopes: buried deeper so no edge floats
                     var pos = new Vector3(px, Height(b, px, pz, d) - sink, pz);
                     inst.Add(name, pos, R() * 360f, size, tree ? (R() - 0.5f) * 10f : (R() - 0.5f) * 25f);
                     bigCount++;
@@ -454,12 +455,23 @@ namespace AshenCrown
         static readonly Dictionary<Material, Material> instMats = new Dictionary<Material, Material>();
         public int Count { get; private set; }
 
-        static Material bark;
+        static Material bark, needles, snowMat;
 
         List<Part> Template(string name, int variant, string key)
         {
             if (templates.TryGetValue(key, out var parts)) return parts;
             parts = new List<Part>();
+            if (name == "proc_fir")
+            {
+                if (!bark) { bark = new Material(Art.Mat("dead_tree_trunk")) { enableInstancing = true }; bark.color = new Color(0.62f, 0.58f, 0.54f); }
+                if (!needles) { needles = new Material(Art.Color(new Color(0.07f, 0.14f, 0.1f), 0.12f)) { enableInstancing = true }; snowMat = new Material(Art.Color(new Color(0.86f, 0.9f, 0.97f), 0.3f)) { enableInstancing = true }; }
+                var (tr, nd, sn) = ProcFir.Build(variant);
+                parts.Add(new Part { mesh = tr, sub = 0, mat = bark, local = Matrix4x4.identity });
+                parts.Add(new Part { mesh = nd, sub = 0, mat = needles, local = Matrix4x4.identity });
+                parts.Add(new Part { mesh = sn, sub = 0, mat = snowMat, local = Matrix4x4.identity });
+                templates[key] = parts;
+                return parts;
+            }
             if (name == "proc_tree")
             {
                 if (!bark) { bark = new Material(Art.Mat("dead_tree_trunk")) { enableInstancing = true }; bark.color = new Color(0.62f, 0.58f, 0.54f); }
@@ -491,7 +503,7 @@ namespace AshenCrown
 
         public void Add(string name, Vector3 pos, float yaw, float size, float tilt = 0f, bool shadows = true)
         {
-            if (!variantCount.TryGetValue(name, out int nv)) variantCount[name] = nv = name == "proc_tree" ? 5 : Art.IsVariantSet(name) ? Art.VariantCount(name) : 1;
+            if (!variantCount.TryGetValue(name, out int nv)) variantCount[name] = nv = name == "proc_tree" || name == "proc_fir" ? 5 : Art.IsVariantSet(name) ? Art.VariantCount(name) : 1;
             int v = nv > 1 ? rng.Next(nv) : 0;
             string tkey = name + "#" + v;
             var parts = Template(name, nv > 1 ? v : -1, tkey);
