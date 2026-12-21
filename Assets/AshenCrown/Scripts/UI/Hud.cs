@@ -848,7 +848,36 @@ namespace AshenCrown
             string buffs = (hero.guardT > 0 ? "Guard  " : "") + (hero.tauntT > 0 ? "Taunt  " : "") + (hero.vanishT > 0 ? "Vanished  " : "");
             if (buffs.Length > 0) GUI.Label(new Rect(40 * k, h - 150 * k, 420 * k, 30 * k), buffs, label);
 
-            // ability slots
+            AbilityBar(hero, w, h);
+
+            // interact prompt
+            if (g.FindLore(hero.Pos) is CastleView.LorePage)
+                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  read the page", new GUIStyle(center) { wordWrap = true });
+            else if (g.FindInteract(hero.Pos, out var what) != null)
+                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  " + what, new GUIStyle(center) { wordWrap = true });
+            if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
+            if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid && !MenuOpen && !settingsOpen)
+            {
+                var off = g.me.offer[g.offerSlot];
+                var cur = g.me.gear[g.offerSlot];
+                var pr = new Rect(w / 2 - 330 * k, h - 250 * k, 660 * k, 92 * k);
+                Box(pr, Panel);
+                Box(new Rect(pr.x, pr.y, 6 * k, pr.height), Gear.RarityColor(off.rarity));
+                string hex = ColorUtility.ToHtmlStringRGB(Gear.RarityColor(off.rarity));
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 6 * k, pr.width - 30 * k, 30 * k), $"Found: <b><color=#{hex}>{off.Name(g.me.cls)}</color></b>", label);
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 36 * k, pr.width - 30 * k, 26 * k), off.Describe(), small);
+                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 62 * k, pr.width - 30 * k, 26 * k),
+                    (cur.valid ? $"<b><color=#eec777>[{Controls.GearKey}] Take</color></b> (into your bag, swap it with {Controls.BagKey})   ·   now: {cur.Name(g.me.cls)}"
+                               : $"<b><color=#eec777>[{Controls.GearKey}] Equip</color></b>   ·   now: starting gear") + $"   ·   {Mathf.CeilToInt(g.offerT)} s", small);
+            }
+        }
+
+        /// <summary>
+        /// The five ability slots (in fights and in the camp). Holding Alt (gamepad: hold Back) opens a card above each
+        /// slot: what the skill does, its cooldown and its key; with the cursor free, hovering a slot shows its card.
+        /// </summary>
+        void AbilityBar(Hero hero, float w, float h)
+        {
             float sw = 96 * k, gap = 10 * k, sx = w / 2 - (5 * sw + 4 * gap) / 2, sy = h - sw - 30 * k;
             for (int s = 0; s < 5; s++)
             {
@@ -879,26 +908,28 @@ namespace AshenCrown
                 }
             }
 
-            // interact prompt
-            if (g.FindLore(hero.Pos) is CastleView.LorePage)
-                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  read the page", new GUIStyle(center) { wordWrap = true });
-            else if (g.FindInteract(hero.Pos, out var what) != null)
-                GUI.Label(new Rect(w * 0.1f, h * 0.62f, w * 0.8f, 40 * k), $"<b>{Controls.UseKey}</b>  " + what, new GUIStyle(center) { wordWrap = true });
-            if (hero.down) GUI.Label(new Rect(0, h * 0.4f, w, 50 * k), "You have fallen. Your allies must clear the room.", center);
-            if (g.offerT > 0 && g.offerSlot >= 0 && g.me.offer[g.offerSlot].valid && !MenuOpen && !settingsOpen)
+            // what each skill does
+            bool all = Controls.SkillInfo && !MenuOpen && !PanelOpen;
+            int hover = -1;
+            if (!all && Cursor.lockState != CursorLockMode.Locked)
+                for (int s = 0; s < 5; s++) if (new Rect(sx + s * (sw + gap), sy, sw, sw).Contains(Event.current.mousePosition)) hover = s;
+            for (int s = 0; s < 5; s++)
             {
-                var off = g.me.offer[g.offerSlot];
-                var cur = g.me.gear[g.offerSlot];
-                var pr = new Rect(w / 2 - 330 * k, h - 250 * k, 660 * k, 92 * k);
-                Box(pr, Panel);
-                Box(new Rect(pr.x, pr.y, 6 * k, pr.height), Gear.RarityColor(off.rarity));
-                string hex = ColorUtility.ToHtmlStringRGB(Gear.RarityColor(off.rarity));
-                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 6 * k, pr.width - 30 * k, 30 * k), $"Found: <b><color=#{hex}>{off.Name(g.me.cls)}</color></b>", label);
-                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 36 * k, pr.width - 30 * k, 26 * k), off.Describe(), small);
-                GUI.Label(new Rect(pr.x + 18 * k, pr.y + 62 * k, pr.width - 30 * k, 26 * k),
-                    (cur.valid ? $"<b><color=#eec777>[{Controls.GearKey}] Take</color></b> (into your bag, swap it with {Controls.BagKey})   ·   now: {cur.Name(g.me.cls)}"
-                               : $"<b><color=#eec777>[{Controls.GearKey}] Equip</color></b>   ·   now: starting gear") + $"   ·   {Mathf.CeilToInt(g.offerT)} s", small);
+                if (!all && s != hover) continue;
+                var ab = hero.Ability(s);
+                float cw = all ? sw + gap - 4 * k : 330 * k, chh = all ? 250 * k : 170 * k;
+                float cx = all ? sx + s * (sw + gap) - 2 * k : Mathf.Clamp(sx + s * (sw + gap) + sw / 2 - cw / 2, 10 * k, w - cw - 10 * k);
+                if (all) { cw = 300 * k; cx = w / 2 - (5 * cw + 4 * 8 * k) / 2 + s * (cw + 8 * k); }
+                var cr = new Rect(cx, sy - chh - 34 * k, cw, chh);
+                Box(cr, Panel);
+                GUI.Label(new Rect(cr.x + 12 * k, cr.y + 10 * k, cr.width - 24 * k, 30 * k), ab.name, new GUIStyle(big) { fontSize = Mathf.RoundToInt(20 * k), alignment = TextAnchor.UpperLeft });
+                string kind = s == 0 ? "Basic attack · tap for swings, hold to charge a heavy blow" : s == 4 ? "Ultimate" : "Ability";
+                GUI.Label(new Rect(cr.x + 12 * k, cr.y + 40 * k, cr.width - 24 * k, 40 * k), kind, new GUIStyle(small) { fontSize = Mathf.RoundToInt(13 * k), normal = { textColor = new Color(0.75f, 0.68f, 0.55f) } });
+                GUI.Label(new Rect(cr.x + 12 * k, cr.y + (s == 0 ? 78 : 62) * k, cr.width - 24 * k, chh - 110 * k), ab.desc, new GUIStyle(small) { wordWrap = true, fontSize = Mathf.RoundToInt(18 * k) });
+                string cd = ab.cooldown > 0.05f ? $"Cooldown {ab.cooldown * Game.I.cdMul:0.#} s" : "No cooldown";
+                GUI.Label(new Rect(cr.x + 12 * k, cr.yMax - 32 * k, cr.width - 24 * k, 24 * k), $"<color=#eec777>{Controls.SlotKeys[s]}</color>   ·   {cd}", new GUIStyle(small) { fontSize = Mathf.RoundToInt(14 * k) });
             }
+            if (!all) GUI.Label(new Rect(sx + 5 * (sw + gap), sy + sw - 24 * k, 260 * k, 24 * k), $"hold {Controls.SkillInfoKey}: what your skills do", new GUIStyle(small) { fontSize = Mathf.RoundToInt(13 * k), normal = { textColor = new Color(0.8f, 0.76f, 0.7f, 0.6f) } });
         }
 
         // ------------------------------------------------------------ minimap

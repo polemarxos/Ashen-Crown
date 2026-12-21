@@ -5,7 +5,7 @@ namespace AshenCrown
     /// <summary>
     /// Keyboard + mouse and an Xbox-style gamepad (legacy input manager, axes in ProjectSettings/InputManager.asset).
     /// Pad: left stick move, right stick look, A dodge, RT/RB attack, X/Y/B abilities, LT ultimate, LB/RS lock on,
-    /// D-pad up use, D-pad down take gear, Start pause, Back photo mode.
+    /// D-pad up use, D-pad down take gear / bag, Start pause, Back tap photo mode / hold skill cards.
     /// </summary>
     public static class Controls
     {
@@ -26,6 +26,10 @@ namespace AshenCrown
         public static void Tick()
         {
             ltPrev = lt; rtPrev = rt; dyPrev = dy; dxPrev = dx;
+            bool back = Btn(6);
+            backTap = !back && backWasDown && backHeld < 0.3f;
+            backHeld = back ? backHeld + Time.unscaledDeltaTime : 0f;
+            backWasDown = back;
             dx = Axis("Pad DX");
             if (BtnDown(8)) sprintToggle = !sprintToggle;
             if (Mathf.Abs(Axis("Pad LX")) + Mathf.Abs(Axis("Pad LY")) < 0.2f) sprintToggle = false;
@@ -68,7 +72,12 @@ namespace AshenCrown
         public static bool TakeGear => Input.GetKeyDown(KeyCode.G) || (dy < -0.5f && dyPrev >= -0.5f);
         public static bool Lock => Input.GetKeyDown(KeyCode.Tab) || Input.GetMouseButtonDown(2) || BtnDown(4) || BtnDown(9);
         public static bool Pause => Input.GetKeyDown(KeyCode.Escape) || BtnDown(7);
-        public static bool Photo => Input.GetKeyDown(KeyCode.P) || BtnDown(6);
+        // gamepad Back: a tap is photo mode, holding it shows the skill cards
+        static float backHeld; static bool backWasDown, backTap;
+        public static bool Photo => Input.GetKeyDown(KeyCode.P) || backTap;
+        public static bool TestSkillInfo;   // autotest
+        public static bool SkillInfo => TestSkillInfo || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt) || backHeld > 0.3f;
+        public static string SkillInfoKey => UsingPad ? "Back" : "Alt";
         public static bool PadConfirm => BtnDown(0);
         public static bool Shot => Input.GetKeyDown(KeyCode.F12) || Input.GetKeyDown(KeyCode.Return) || BtnDown(0);
         public static float Rise => (Input.GetKey(KeyCode.E) || Btn(5) ? 1 : 0) - (Input.GetKey(KeyCode.Q) || Btn(4) ? 1 : 0);

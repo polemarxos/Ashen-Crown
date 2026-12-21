@@ -235,6 +235,7 @@ namespace AshenCrown
             {
                 g.hud.bigMap = true; yield return new WaitForSeconds(0.3f); yield return Shot("map_big"); g.hud.bigMap = false;
                 yield return InventoryCheck(g);
+                Controls.TestSkillInfo = true; yield return new WaitForSeconds(0.2f); yield return Shot("skill_cards"); Controls.TestSkillInfo = false;
                 g.hud.SetPhoto(true); yield return new WaitForSeconds(0.5f); yield return Shot("photo_mode"); g.hud.SetPhoto(false);
                 Log($"photo mode timescale back to {Time.timeScale}");
                 // floor marks and breakable props
