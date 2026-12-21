@@ -193,6 +193,18 @@ namespace AshenCrown
                 yield return FightCloseups(g);
                 Finish(); yield break;
             }
+            if (scenario == "closeups")
+            {
+                // long hair on the heroes that have it, and the bosses' second-phase leaps frame by frame
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(0.5f);
+                g.godMode = true;
+                g.StartRun();
+                yield return new WaitForSeconds(2f);
+                yield return HairCloseups(g);
+                yield return LeapCloseups(g);
+                Finish(); yield break;
+            }
             if (scenario == "events") { yield return EventsTour(g); Finish(); yield break; }
             if (scenario.StartsWith("glow")) { yield return GlowHunt(g, int.Parse(scenario.Substring(4))); Finish(); yield break; }
             yield return Shot("menu");
@@ -1371,6 +1383,78 @@ namespace AshenCrown
             int worth = 0; foreach (var b in me.bag) worth += b.Value; worth += me.gear[0].Value + me.gear[1].Value;
             Log($"inventory: worth {worth} souls before the difficulty bonus");
             g.hud.invOpen = false;
+        }
+
+        /// <summary>The heroes with long hair (cloth): standing, running away and turning, from behind and the side.</summary>
+        IEnumerator HairCloseups(Game g)
+        {
+            bool af = AllowFeats; AllowFeats = true; Feats.Award(Feat.Slayer); Feats.Award(Feat.CrownBreaker); AllowFeats = af;
+            var c0 = g.castle.rooms[0].Center;
+            g.cam.useShot = true;
+            foreach (var (cls, mat, skin) in new[] { (HeroClass.Rogue, "C_Rogue", 0), (HeroClass.Rogue, "C_Rogue", 1), (HeroClass.Knight, "C_Knight", 1) })
+            {
+                var look = Custom.Load(cls); look.Put(0, Mixamo.SkinBody(mat, skin)); look.Save(cls);
+                g.me.look = Custom.Load(cls);
+                SwapClass(g, cls);
+                yield return new WaitForSeconds(1.2f);
+                var h = g.me.hero;
+                string slug = h && h.rig && h.rig.mx != null ? h.rig.mx.slug : "none";
+                Log($"hair: {cls} armour {skin} = {slug}, cloth vertices {(h && h.rig ? h.rig.clothVerts : 0)}");
+                h.Teleport(c0); h.yaw = 0; h.transform.rotation = Quaternion.identity;
+                for (int i = 0; i < 16; i++)
+                {
+                    // 0-5 standing, 6-11 running away, 12-15 turning back
+                    h.autoMove = i < 6 ? (Vector3?)null : i < 12 ? Vector3.forward : Vector3.back;
+                    float eh = h.rig ? h.rig.height : 1.8f;
+                    var behind = i % 2 == 0 ? -h.transform.forward : h.transform.right;
+                    g.cam.shotOverride = h.Pos + behind * 1.6f + Vector3.up * eh * 0.95f;
+                    g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * eh * 0.8f - g.cam.shotOverride);
+                    yield return new WaitForSeconds(0.3f);
+                    yield return Shot($"hair_{slug}_{i:00}");
+                }
+                h.autoMove = null;
+            }
+            g.cam.useShot = false;
+        }
+
+        /// <summary>The bosses' second-phase leaps, a shot every 0.2 s from the take-off to the landing.</summary>
+        IEnumerator LeapCloseups(Game g)
+        {
+            var h = g.me.hero;
+            var c0 = g.castle.rooms[0].Center;
+            g.cam.useShot = true;
+            foreach (var id in new[] { EnemyType.SiegeCaptain, EnemyType.RimeWarden, EnemyType.AshenKing })
+            {
+                foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
+                h.Teleport(c0 + new Vector3(-4f, 0, 0)); h.yaw = 90f; h.transform.rotation = Quaternion.Euler(0, 90f, 0);
+                var e = g.sim.SpawnEnemy(id, c0 + new Vector3(6f, 0, 0), -1);
+                if (!e) { Log("ERROR: could not spawn " + id); errors++; continue; }
+                yield return new WaitForSeconds(2.5f);
+                g.sim.HitEnemy(e, e.maxHp * 0.55f, null, false, 0, false);   // enraged
+                int leapsBefore = CharacterRig.LandedLeaps;
+                float t = 0; int shot = 0;
+                while (t < 14f && e && e.Alive && shot < 40)
+                {
+                    e.phaseCd = 0f;
+                    var ep = e.transform.position;
+                    float eh = e.rig ? Mathf.Max(1f, e.rig.height) : 1.8f;
+                    var mid = (ep + h.Pos) * 0.5f;
+                    var line = Hero.Flat(ep - h.Pos); line = line.sqrMagnitude > 0.01f ? line.normalized : Vector3.right;
+                    var side = Vector3.Cross(Vector3.up, line);
+                    g.cam.shotOverride = mid + side * (5f + eh) + Vector3.up * eh * 0.7f;
+                    g.cam.shotRot = Quaternion.LookRotation(mid + Vector3.up * eh * 0.5f - g.cam.shotOverride);
+                    bool leaping = e.rig && e.rig.CurrentAction != null && (e.rig.CurrentAction.Contains("Leap") || e.rig.CurrentAction.Contains("Jump"));
+                    yield return new WaitForSeconds(leaping ? 0.2f : 0.5f);
+                    t += leaping ? 0.2f : 0.5f;
+                    if (leaping || shot % 4 == 0) { yield return Shot($"leap_{id}_{shot:00}"); }
+                    shot++;
+                    if (CharacterRig.LandedLeaps > leapsBefore + 1) break;
+                }
+                Log($"leap {id}: {CharacterRig.LandedLeaps - leapsBefore} landed leaps filmed");
+                if (CharacterRig.LandedLeaps == leapsBefore) { Log($"ERROR: {id} never leapt in its second phase"); errors++; }
+                if (e) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);
+            }
+            g.cam.useShot = false;
         }
 
         IEnumerator GuiScreens(Game g)
