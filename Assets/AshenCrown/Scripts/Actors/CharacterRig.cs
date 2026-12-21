@@ -1522,7 +1522,7 @@ namespace AshenCrown
                     if (fpY - pos.y < ankle + 0.06f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
-                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 1.8f), 0.85f, 1.3f);   // a light trim only: big swings made the legs pulse
+                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 1.8f), 0.75f, 1.45f);   // a light trim only: big swings made the legs pulse
                         lastSlip = slip;
                     }
                 }

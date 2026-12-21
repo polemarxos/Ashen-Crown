@@ -162,8 +162,8 @@ namespace AshenCrown
             {
                 var off = f.at - p; off.y = 0f;
                 // more than a few centimetres is a stride the gait must fix (StrideFeedback), not the IK
-                if (off.magnitude > 0.06f * sc) f.at = p - Vector3.ClampMagnitude(-off, 0.06f * sc);
-                t += Vector3.ClampMagnitude(off, 0.04f * sc) * f.w;
+                if (off.magnitude > 0.08f * sc) f.at = p - Vector3.ClampMagnitude(-off, 0.08f * sc);
+                t += Vector3.ClampMagnitude(off, 0.06f * sc) * f.w;
             }
             t.y += f.raise;
             n = Vector3.Slerp(Vector3.up, n, k);
