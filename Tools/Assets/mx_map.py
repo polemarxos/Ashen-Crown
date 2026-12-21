@@ -280,7 +280,7 @@ S = {
         'Hit_Head': 'MX_ReactLeft',
     }),
     'Rogue': dict(H2, **AX_LOCO, **{
-        **UNF,
+        **UNF, 'Boss_Roar': 'MX_AX_Battlecry', 'Boss_Slam': '',
         'Idle_Loop': 'MX_DG_Idle', 'Sword_Idle': 'MX_DG_Idle', 'Hit_Head': 'MX_ReactLeft', 'Calm_Idle_Loop': 'MX_UN_Fidget2',
         'Sword_Light_A': 'MX_DG_Stab1', 'Sword_Light_B': 'MX_DG_Stab2', 'Sword_Light_C': 'MX_DG_Stab3', 'Sword_Light_D': 'MX_DG_Double',
         'Sword_Dash': 'MX_DG_Stab1', 'Sword_Light_Combo': 'MX_AX_Spin', 'Punch_Jab': 'MX_DG_Stab2',
@@ -304,6 +304,7 @@ S = {
         'Turn_L_Loop': 'MX_AX_TurnL', 'Turn_R_Loop': 'MX_AX_TurnR',
     }),
     'Bow': dict(H2, **{
+        'Boss_Roar': '', 'Boss_Slam': '',
         'Idle_Fidget_A': 'MX_BW_Fidget1', 'Idle_Fidget_B': 'MX_BW_Fidget2', 'Turn_L_Loop': 'MX_BW_TurnL', 'Turn_R_Loop': 'MX_BW_TurnR',
         'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
         'Walk_Fwd_Loop': 'MX_BW_Walk', 'Walk_Bwd_Loop': 'MX_BW_WalkBack', 'Walk_L_Loop': 'MX_BW_WalkL', 'Walk_R_Loop': 'MX_BW_WalkR',
@@ -346,6 +347,7 @@ S = {
         'Zombie_Spawn': '', 'Death01': '', 'Turn_L_Loop': '', 'Turn_R_Loop': '', 'Run_Stop': '', 'Roll': '',
         'Dodge_Back': '', 'Dodge_Left': '', 'Dodge_Right': '', 'Run_Start': '', 'Walk_Stop': '', 'Land_Idle': '', 'Land_Run': '',
         'Step_Up': '', 'Step_Down': '', 'Step_Down_Run': '', 'Pivot_180': '', 'Interact': '',
+        'Boss_Roar': '', 'Boss_Slam': '', 'Sword_Light_A': 'MX_CRW_Bite', 'Sword_Light_A_Rec': '',
     }),
     'Creature': dict(H, **NOSTRAFE, **{
         'Run_Fast_Loop': '',

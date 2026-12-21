@@ -44,7 +44,7 @@ namespace AshenCrown
         void Build()
         {
             var wood = Art.Mat("T_dark_wooden_planks");
-            var straw = Art.Color(new Color(0.62f, 0.5f, 0.28f), 0.05f);
+            var straw = Art.Color(new Color(0.5f, 0.42f, 0.27f), 0.02f);   // sackcloth stuffed with straw
             var rope = Art.Color(new Color(0.35f, 0.27f, 0.17f), 0.05f);
             // a cross-shaped stand on the ground, and the man on a post that rocks on it
             CastleView.Prim(PrimitiveType.Cube, transform, new Vector3(0, 0.06f, 0), new Vector3(1.1f, 0.12f, 0.16f), wood);
@@ -104,17 +104,16 @@ namespace AshenCrown
             pivot.localRotation = Quaternion.Inverse(transform.rotation) * Quaternion.AngleAxis(tilt, tiltAxis) * transform.rotation;
         }
 
-        void OnGUI()
+        public void DrawBoard()
         {
             var g = Game.I;
             if (!e || !g.InCamp || g.hud == null || g.hud.photo || g.hud.PanelOpen || g.me?.hero == null || g.cam == null) return;
             if (Hero.Flat(g.me.hero.Pos - transform.position).magnitude > 11f) return;
-            var cam = Camera.main;
+            var cam = g.cam.cam;
             if (!cam) return;
             var sp = cam.WorldToScreenPoint(transform.position + Vector3.up * 2.75f);
             if (sp.z < 0) return;
             float k = Screen.height / 1080f;
-            GUI.skin = UiSkin.Get();
             float w = 300 * k, h = 150 * k;
             var r = new Rect(sp.x - w / 2, Screen.height - sp.y - h, w, h);
             GUI.Box(r, GUIContent.none, UiSkin.PanelStyle);

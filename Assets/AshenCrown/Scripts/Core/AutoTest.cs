@@ -1243,7 +1243,8 @@ namespace AshenCrown
                 yield return new WaitForSeconds(0.4f);
                 for (int i = 0; i < 6; i++) { h.AutoCast(0); yield return new WaitForSeconds(0.45f); }
                 for (int slot = 1; slot <= 4; slot++) { h.cd[slot] = 0; h.AutoCast(slot); yield return new WaitForSeconds(0.9f); }
-                yield return new WaitForSeconds(1f);
+                h.AutoCast(0);
+                yield return new WaitForSeconds(0.35f);
                 if (cls == HeroClass.Knight || cls == HeroClass.Pyromancer) yield return Shot("camp_dummy_" + cls.ToString().ToLowerInvariant());
                 h.testAim = null;
                 Log($"dummy: {cls} hits {d.Hits} total {d.Total} best {d.Best} dps {d.Dps:0}, dummy hp {e.hp}/{e.maxHp} alive {e.Alive}");

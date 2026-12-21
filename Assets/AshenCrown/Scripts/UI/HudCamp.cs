@@ -81,11 +81,14 @@ namespace AshenCrown
             foreach (var s in g.camp.stations)
             {
                 if (!hero || Hero.Flat(s.pos - hero.Pos).magnitude > 16f) continue;
+                if (s.name == "Training dummy" && TrainingDummy.I && Hero.Flat(s.pos - hero.Pos).magnitude < 11f) continue;   // its board says it
                 var sp = g.cam.cam.WorldToScreenPoint(s.pos + Vector3.up * 2.6f);
                 if (sp.z < 0) continue;
                 var r = new Rect(sp.x - 90 * k, h - sp.y - 14 * k, 180 * k, 26 * k);
                 GUI.Label(r, s.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k), normal = { textColor = new Color(1f, 0.9f, 0.7f, 0.85f) } });
             }
+            // the training dummy's own board (over the station labels near it)
+            if (TrainingDummy.I) TrainingDummy.I.DrawBoard();
         }
     }
 }
