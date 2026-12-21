@@ -25,7 +25,7 @@ namespace AshenCrown
             else p.trail = Vfx.Trail(go.transform, el, size, col);
             var core = el == Elem.Frost
                 ? Vfx.ShardObject(go.transform, size, col, dir)
-                : CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * (el == Elem.Fire ? 0.55f : 0.45f), Art.Glow(el == Elem.Shadow ? new Color(0.35f, 0.15f, 0.6f) : col, el == Elem.Fire ? 2.2f : 1.4f));
+                : CastleView.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * size * (el == Elem.Fire ? 0.42f : 0.38f), Art.Glow(el == Elem.Shadow ? new Color(0.35f, 0.15f, 0.6f) : col, el == Elem.Fire ? 1.25f : 1.0f));   // a hot core, not a sun under bloom
             core.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var l = go.AddComponent<Light>();
             l.type = LightType.Point; l.color = el == Elem.Shadow ? new Color(0.5f, 0.3f, 0.9f) : col; l.range = 3 + size * 10; l.intensity = el == Elem.Earth ? 0f : 2f; l.shadows = LightShadows.None;
