@@ -51,6 +51,8 @@ namespace AshenCrown
                 return;
             }
 
+            // the hero's skills: the same bar as in a fight (try them on the training dummy)
+            if (g.me != null && g.me.hero) AbilityBar(g.me.hero, w, h);
             // the camp itself: title, party, the station in reach
             GUI.Label(new Rect(0, 18 * k, w, 50 * k), "The Camp", new GUIStyle(big) { fontSize = Mathf.RoundToInt(30 * k) });
             GUI.Label(new Rect(0, 58 * k, w, 26 * k), $"Souls {Camp.souls}  ·  {Difficulty.Name}  ·  best floor {Camp.bestFloor}  ·  wins {Camp.wins}", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
