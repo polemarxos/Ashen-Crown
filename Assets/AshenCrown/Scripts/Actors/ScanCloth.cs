@@ -15,13 +15,21 @@ namespace AshenCrown
         {
             "KnightDPelegrini", "NightshadeJFriedrich", "VampireALusth", "CastleGuard01", "PaladinJNordstrom", "MawJLaygo",
             "GanfaulMAure", "MedeaByMArrebola", "Arissa", "MariaJJOng", "UrielAPlotexia", "DreyarByMAure", "HerakliosByADizon",
-            "KachujinGRosales", "DemonTWiezzorek", "CastleGuard02", "EveByJGonzales",
+            "KachujinGRosales", "DemonTWiezzorek", "CastleGuard02", "EveByJGonzales", "Morak", "GoblinDShareyko",
         };
+        // bodies with long hair (ponytails, braids) hanging behind the neck
+        static readonly HashSet<string> LongHair = new HashSet<string> { "Arissa", "ErikaArcher", "MariaJJOng" };
+
+        static readonly List<Cloth> all = new List<Cloth>();
 
         public static int Add(CharacterRig rig)
         {
-            if (rig.mx == null || !Robed.Contains(rig.mx.slug)) return 0;
+            if (rig.mx == null) return 0;
+            bool robed = Robed.Contains(rig.mx.slug), hairy = LongHair.Contains(rig.mx.slug);
+            if (!robed && !hairy) return 0;
             var pelvis = rig.Bone("pelvis");
+            var neck = rig.Bone("neck_01"); var headB = rig.Bone("Head"); var chestB = rig.Bone("spine_03");
+            if (hairy && (!neck || !headB || !chestB)) hairy = false;
             var legs = new[] { (rig.Bone("thigh_l"), rig.Bone("calf_l"), 0.10f), (rig.Bone("calf_l"), rig.Bone("foot_l"), 0.075f),
                                (rig.Bone("thigh_r"), rig.Bone("calf_r"), 0.10f), (rig.Bone("calf_r"), rig.Bone("foot_r"), 0.075f) };
             if (!pelvis) return 0;
@@ -45,7 +53,22 @@ namespace AshenCrown
                 c.height = to.magnitude + c.radius;
                 caps.Add(c);
             }
-
+            // hair rests on the back of the head and the upper back, never through them
+            if (hairy)
+            {
+                var go = new GameObject("cloth back");
+                go.layer = Layers.Ragdoll;
+                go.transform.SetParent(chestB, false);
+                var c = go.AddComponent<CapsuleCollider>();
+                c.isTrigger = true;
+                var to = chestB.InverseTransformPoint(headB.position);
+                c.direction = Mathf.Abs(to.x) > Mathf.Abs(to.y) && Mathf.Abs(to.x) > Mathf.Abs(to.z) ? 0 : Mathf.Abs(to.y) > Mathf.Abs(to.z) ? 1 : 2;
+                c.center = to * 0.5f;
+                c.radius = 0.1f * sc / Mathf.Max(0.0001f, chestB.lossyScale.x);
+                c.height = to.magnitude + c.radius * 2f;
+                caps.Add(c);
+            }
+            var fwd = Vector3.ProjectOnPlane(rig.transform.forward, Vector3.up).normalized;
             int freed = 0;
             foreach (var smr in rig.model.GetComponentsInChildren<SkinnedMeshRenderer>())
             {
@@ -60,6 +83,19 @@ namespace AshenCrown
                 for (int i = 0; i < v.Length; i++)
                 {
                     var p = toWorld.MultiplyPoint3x4(v[i]);
+                    if (hairy)
+                    {
+                        // below the back of the skull, clear behind the neck: the longer it hangs, the freer
+                        float behind = Vector3.Dot(p - neck.position, -fwd);
+                        float hang = headB.position.y + 0.05f * sc - p.y;
+                        if (hang > 0f && p.y > chestB.position.y - 0.25f * sc && behind > 0.05f * sc)
+                        {
+                            float hfree = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f * sc, 0.1f * sc, behind));
+                            float dh = Mathf.Min(hang * 0.35f, 0.08f * sc) * hfree;
+                            if (dh > 0.01f * sc) { maxD[i] = dh; n++; continue; }
+                        }
+                    }
+                    if (!robed) continue;
                     float drop = waist - p.y;
                     if (drop <= 0) continue;
                     float dLeg = float.MaxValue;
@@ -69,7 +105,7 @@ namespace AshenCrown
                     if (d > 0.01f * sc) { maxD[i] = d; n++; }
                 }
                 Object.Destroy(baked);
-                if (n < 40) continue;
+                if (n < (robed ? 40 : 25)) continue;
 
                 var cloth = smr.gameObject.AddComponent<Cloth>();
                 var cv = cloth.vertices;
@@ -95,12 +131,44 @@ namespace AshenCrown
                 cloth.damping = 0.25f;
                 cloth.friction = 0.5f;
                 cloth.useGravity = true;
-                cloth.worldVelocityScale = 0.45f;
-                cloth.worldAccelerationScale = 0.7f;
+                // robes and hair trail behind a run and swing out on a turn
+                cloth.worldVelocityScale = 0.6f;
+                cloth.worldAccelerationScale = 0.9f;
                 cloth.sleepThreshold = 0.05f;
+                all.Add(cloth);
+                if (!wind) { wind = new GameObject("ClothWind").AddComponent<Wind>(); Object.DontDestroyOnLoad(wind.gameObject); }
                 freed += n;
             }
             return freed;
+        }
+
+        static Wind wind;
+
+        /// <summary>
+        /// Wind on every cloth: gusting from one slowly turning direction, strong on the mountain pass, steady in
+        /// the open, a faint draught indoors.
+        /// </summary>
+        class Wind : MonoBehaviour
+        {
+            float t;
+            void Update()
+            {
+                t += Time.deltaTime;
+                var bi = Sky.current;
+                float str = bi == null ? 1f : bi.id == Area.Frostpeak ? 9f : bi.outdoor ? 3.5f : 1.1f;
+                float yaw = 40f + Mathf.Sin(t * 0.05f) * 50f;
+                var dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                float gust = 0.5f + 0.5f * Mathf.PerlinNoise(t * 0.35f, 0.7f);
+                var ext = dir * str * gust;
+                var rnd = new Vector3(str, str * 0.3f, str) * 0.6f;
+                for (int i = all.Count - 1; i >= 0; i--)
+                {
+                    var c = all[i];
+                    if (!c) { all.RemoveAt(i); continue; }
+                    c.externalAcceleration = ext;
+                    c.randomAcceleration = rnd;
+                }
+            }
         }
 
         static float SegDist(Vector3 p, Vector3 a, Vector3 b)
