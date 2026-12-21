@@ -89,6 +89,7 @@ namespace AshenCrown
             }
             // the training dummy's own board (over the station labels near it)
             if (TrainingDummy.I) TrainingDummy.I.DrawBoard();
+            DamageNumbers(g.cam.cam, k, h);
         }
     }
 }
