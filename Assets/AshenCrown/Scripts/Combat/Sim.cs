@@ -1561,7 +1561,7 @@ namespace AshenCrown
             g.Broadcast(w, true);
             if (blocked) { if (e.hp <= 0) Kill(e, src); return; }
             // heavy blows stagger ordinary enemies
-            if (knock) { e.stunT = Mathf.Max(e.stunT, 1.7f); e.state = 4; }
+            if (knock) { e.stunT = Mathf.Max(e.stunT, 2.2f); e.state = 4; }   // down and back up (CharacterRig.Knockdown)
             else if (!e.def.boss && amount >= Mathf.Max(30f, e.maxHp * 0.3f) && e.Alive) { e.stunT = Mathf.Max(e.stunT, 0.45f); e.state = 4; }
             if (combo != null) Combo(combo, e.transform.position);
             if (fire && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = Mathf.Max(e.burnDps, 4); }

@@ -698,7 +698,7 @@ namespace AshenCrown
                     if (d.boss && i == 8 && e) e.phaseCd = 0f;
                     if (i == shots - 4) g.sim.HitEnemy(e, e.maxHp * 0.1f, null, false, 0, false);   // a hit reaction
                     // knocked off the feet and back up (shots 4-9)
-                    if (!d.boss && i == 4 && e.rig) e.rig.Knockdown(1.1f);
+                    if (!d.boss && i == 4 && e.rig) { e.stunT = 2.2f; e.state = 4; e.rig.Knockdown(1.1f); }   // as the sim's knockdown
                     if (!d.boss && i == 5 && e.rig) Log($"knockdown {n}: {e.rig.CurrentAction ?? "nothing"}");
                     if (!d.boss && i == 9 && e.rig) Log($"knockdown {n} up: {e.rig.CurrentAction ?? "back in its own motion"}");
                     if (i == shots - 2) g.sim.HitEnemy(e, e.maxHp * 5f, null, false, 0, false);    // and the death

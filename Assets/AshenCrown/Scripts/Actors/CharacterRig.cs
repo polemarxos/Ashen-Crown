@@ -453,7 +453,7 @@ namespace AshenCrown
                 PlayReal(fall, 1.15f, 0.06f, true);
                 held = true; oneShotEnd = float.MaxValue;
                 getUp = KnockUps[v];
-                knockUpAt = Time.time + Mathf.Max(0.6f, down) + 0.5f;
+                knockUpAt = Time.time + Mathf.Max(0.6f, down);
                 return;
             }
             Play(Art.HasClip("LiftAir_Fall_Impact") ? "LiftAir_Fall_Impact" : "Hit_Knockback", 1f, 0.05f, true);
@@ -462,8 +462,8 @@ namespace AshenCrown
         float knockUpAt = -1;
         string getUp;
         static readonly string[] KnockFalls = { "Knock_Fall", "Knock_Back", "Knock_Front" }, KnockUps = { "GetUp_Fall", "GetUp_Back", "GetUp_Front" };
-        // how fast each captured get-up plays, so the climb itself takes about a second and a half
-        static readonly Dictionary<string, float> GetUpSpeed = new Dictionary<string, float> { ["MX_KD_GetUp"] = 1.05f, ["MX_KD_GetUpBack"] = 2.0f, ["MX_KD_GetUpFront"] = 2.3f };
+        // how fast each captured get-up plays: the climb takes about a second, on its feet as the stun wears off
+        static readonly Dictionary<string, float> GetUpSpeed = new Dictionary<string, float> { ["MX_KD_GetUp"] = 1.3f, ["MX_KD_GetUpBack"] = 2.6f, ["MX_KD_GetUpFront"] = 2.9f };
         void GetUp()
         {
             if (knockUpAt < 0 || Time.time < knockUpAt || dead) return;
