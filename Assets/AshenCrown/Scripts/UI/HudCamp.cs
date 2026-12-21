@@ -9,7 +9,7 @@ namespace AshenCrown
         public CampPanelKind campPanel;
         public bool partyMenu;   // Esc in the camp: the classic party screen (class cards, buttons)
 
-        public bool PanelOpen => campOpen || skillsOpen || featsOpen || journalOpen || customizeOpen || settingsOpen || campPanel != CampPanelKind.None || partyMenu;
+        public bool PanelOpen => campOpen || skillsOpen || featsOpen || journalOpen || customizeOpen || settingsOpen || campPanel != CampPanelKind.None || partyMenu || invOpen;
 
         public void CloseCampPanels()
         {

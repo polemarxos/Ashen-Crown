@@ -64,6 +64,7 @@ namespace AshenCrown
         public static bool AttackDown => Input.GetMouseButtonDown(0) || (rt > 0.4f && rtPrev <= 0.4f) || BtnDown(5);
         public static bool AttackUp => Input.GetMouseButtonUp(0) || (rt <= 0.4f && rtPrev > 0.4f) || Input.GetKeyUp(KeyCode.JoystickButton5);
         public static bool Interact => Input.GetKeyDown(KeyCode.F) || (dy > 0.5f && dyPrev <= 0.5f);
+        public static bool Inventory => Input.GetKeyDown(KeyCode.I);
         public static bool TakeGear => Input.GetKeyDown(KeyCode.G) || (dy < -0.5f && dyPrev >= -0.5f);
         public static bool Lock => Input.GetKeyDown(KeyCode.Tab) || Input.GetMouseButtonDown(2) || BtnDown(4) || BtnDown(9);
         public static bool Pause => Input.GetKeyDown(KeyCode.Escape) || BtnDown(7);
@@ -86,6 +87,7 @@ namespace AshenCrown
         public static string[] SlotKeys => UsingPad ? pad : keys;
         public static string UseKey => UsingPad ? "D-pad \u2191" : "F";
         public static string GearKey => UsingPad ? "D-pad \u2193" : "G";
+        public static string BagKey => UsingPad ? "D-pad \u2193" : "I";
     }
 
     public static class Settings

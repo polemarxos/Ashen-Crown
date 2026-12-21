@@ -222,6 +222,7 @@ namespace AshenCrown
             if (scenario == "all" || scenario == "gui")
             {
                 g.hud.bigMap = true; yield return new WaitForSeconds(0.3f); yield return Shot("map_big"); g.hud.bigMap = false;
+                yield return InventoryCheck(g);
                 g.hud.SetPhoto(true); yield return new WaitForSeconds(0.5f); yield return Shot("photo_mode"); g.hud.SetPhoto(false);
                 Log($"photo mode timescale back to {Time.timeScale}");
                 // floor marks and breakable props
@@ -322,6 +323,11 @@ namespace AshenCrown
                 yield return Fight(g, boss, "Boss", 70f);
                 yield return new WaitForSeconds(6f);
                 yield return Shot("end_screen");
+                if (g.state == GameState.End)
+                {
+                    Log($"inventory: run ended, sold {g.lastSaleCount} pieces for {g.lastSaleSouls} souls, bag now {g.me.bag.Count}");
+                    if (g.me.bag.Count != 0 || (g.lastSaleCount > 0 && g.lastSaleSouls <= 0)) { Log("ERROR: gear not sold at the end of the run"); errors++; }
+                }
             }
 
             if (scenario.StartsWith("world")) yield return World(g);
@@ -1341,6 +1347,32 @@ namespace AshenCrown
             Difficulty.level = Diff.Normal;
         }
 
+        /// <summary>The bag: found gear goes in when something is worn, wearing a piece swaps it, the end of a run sells it all.</summary>
+        IEnumerator InventoryCheck(Game g)
+        {
+            var me = g.me;
+            // the first find is worn straight away, the second goes into the bag
+            me.offer[0] = Gear.Weapon(WMod.Flame, Rarity.Rare); g.offerSlot = 0; g.offerT = 10f; g.TakeOffer();
+            yield return new WaitForSeconds(0.2f);
+            me.offer[0] = Gear.Weapon(WMod.Frost, Rarity.Epic); g.offerSlot = 0; g.offerT = 10f; g.TakeOffer();
+            me.bag.Add(Gear.Armour(AMod.Gilded, Rarity.Legendary)); me.bag.Add(Gear.Armour(AMod.Spiked, Rarity.Common));
+            me.bag.Add(Gear.Weapon(WMod.Storm, Rarity.Legendary));
+            Log($"inventory: worn {me.gear[0].Name(me.cls)}, bag {me.bag.Count}: " + string.Join(", ", me.bag.Select(b => b.Name(me.cls))));
+            if (!me.gear[0].valid || me.gear[0].W != WMod.Flame) { Log("ERROR: the first weapon found was not worn"); errors++; }
+            if (me.bag.Count != 4 || me.bag[0].W != WMod.Frost) { Log("ERROR: the second weapon found did not go into the bag"); errors++; }
+            g.hud.invOpen = true;
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("inventory");
+            g.EquipFromBag(0);   // the frost weapon in, the flame one back into the bag
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("inventory_swapped");
+            Log($"inventory: after the swap worn {me.gear[0].Name(me.cls)}, bag[0] {me.bag[0].Name(me.cls)}");
+            if (me.gear[0].W != WMod.Frost || me.bag[0].W != WMod.Flame) { Log("ERROR: wearing from the bag did not swap"); errors++; }
+            int worth = 0; foreach (var b in me.bag) worth += b.Value; worth += me.gear[0].Value + me.gear[1].Value;
+            Log($"inventory: worth {worth} souls before the difficulty bonus");
+            g.hud.invOpen = false;
+        }
+
         IEnumerator GuiScreens(Game g)
         {
             Camp.souls += 500;
@@ -1381,6 +1413,8 @@ namespace AshenCrown
                 string worn = other.hero && other.hero.rig && other.hero.rig.mx != null ? other.hero.rig.mx.slug : "none";
                 Log($"host: remote hero wears {worn}");
                 if (worn != Mixamo.Skins["C_Pyro"][2].slug) { Log("ERROR: remote hero's armour not synced (" + worn + ")"); errors++; }
+                Log($"host: remote hero's weapon {(other.gear[0].valid ? other.gear[0].Name(other.cls) : "starting")}");
+                if (!other.gear[0].valid || other.gear[0].W != WMod.Storm) { Log("ERROR: gear worn from the client's bag not seen by the host"); errors++; }
                 if (other.hero) { g.cam.Follow(other.hero); yield return new WaitForSeconds(0.5f); yield return Shot("host_sees_client"); g.cam.Follow(g.me.hero); }
                 yield return new WaitForSeconds(8f);
                 yield return Shot("host_end");
@@ -1409,6 +1443,9 @@ namespace AshenCrown
                 g.godMode = true;
                 yield return new WaitForSeconds(2f);
                 yield return Shot("client_start");
+                // wear a piece from the bag: the host must see it (Msg.EquipGear)
+                g.me.bag.Add(Gear.Weapon(WMod.Storm, Rarity.Legendary));
+                g.EquipFromBag(0);
                 // follow the host into the fight and help
                 t = 0; int shots = 0; float next = 6f, castT = 0; int slot = 1;
                 int seenEnemies = 0;

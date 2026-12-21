@@ -365,6 +365,7 @@ namespace AshenCrown
         public int seed, floor, area, cls, diff, torment, runSouls, hpBonus, staminaBonus;
         public float dmgMul, cdMul, hpFrac, time;
         public int[] visited, relics, gear;   // gear: slot0 valid,mod,rarity, slot1 valid,mod,rarity
+        public int[] bag;                     // carried gear: slot,mod,rarity per piece
         public bool secondLifeUsed;
         public float damageDealt, damageTaken, bestHit; public int kills, bossKills, parries, perfectDodges, envKills;
         public string stamp;

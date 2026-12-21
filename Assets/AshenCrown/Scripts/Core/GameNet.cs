@@ -164,6 +164,17 @@ namespace AshenCrown
                         OnGear(p, slot);
                         break;
                     }
+                case Msg.EquipGear:
+                    {
+                        // a piece from the player's own bag (the bag lives on the owner's PC)
+                        var gr = Gear.Read(r);
+                        int slot = (int)gr.slot & 1;
+                        p.gear[slot] = gr;
+                        var gw = new Writer(); gw.Reset(Msg.GearSet).U8(p.pid); p.gear[slot].Write(gw);
+                        Broadcast(gw, true);
+                        OnGear(p, slot);
+                        break;
+                    }
                 case Msg.Leave:
                     if (!p.local) Drop(p);
                     break;
@@ -529,6 +540,7 @@ namespace AshenCrown
         {
             Camp.bestFloor = Mathf.Max(Camp.bestFloor, floor + 1);
             if (won) Camp.wins++;
+            SellGear();
             Camp.Save();
             if (net == null) RunSave.Clear();   // the run is over: nothing to continue
             if (won)
@@ -558,11 +570,50 @@ namespace AshenCrown
         public int offerSlot = -1;
         public float offerT;
 
+        /// <summary>
+        /// Take the gear just found: worn straight away over starting gear, otherwise into the bag (swap it in the
+        /// inventory). A full bag leaves it where it lies.
+        /// </summary>
         public void TakeOffer()
         {
             if (me == null || offerSlot < 0 || !me.offer[offerSlot].valid) return;
-            Send(w.Reset(Msg.Equip).U8(offerSlot), true);
-            offerT = 0;
+            var off = me.offer[offerSlot];
+            if (!me.gear[offerSlot].valid) { Send(w.Reset(Msg.Equip).U8(offerSlot), true); offerT = 0; return; }
+            if (me.bag.Count >= PlayerInfo.BagMax) { Notice("Your bag is full: sell or drop something first (I)", 2.5f); Sfx.Ui("click"); return; }
+            me.bag.Add(off);
+            me.offer[offerSlot] = default;
+            offerSlot = -1; offerT = 0;
+            Notice($"In your bag: {off.Name(me.cls)}  ·  I to look", 3f);
+            Sfx.Ui("chime");
+        }
+
+        /// <summary>Wear the piece at bag index i; what was worn goes back into the bag in its place.</summary>
+        public void EquipFromBag(int i)
+        {
+            if (me == null || i < 0 || i >= me.bag.Count) return;
+            var g = me.bag[i];
+            int slot = (int)g.slot & 1;
+            var old = me.gear[slot];
+            me.bag.RemoveAt(i);
+            if (old.valid) me.bag.Insert(i, old);
+            var gw = new Writer(); gw.Reset(Msg.EquipGear); g.Write(gw);
+            Send(gw, true);
+        }
+
+        /// <summary>Drop the piece at bag index i (it is lost).</summary>
+        public void DropFromBag(int i) { if (me != null && i >= 0 && i < me.bag.Count) me.bag.RemoveAt(i); }
+
+        /// <summary>Everything carried and worn is sold for souls when a run ends (each player on their own PC).</summary>
+        public int lastSaleCount, lastSaleSouls;
+        void SellGear()
+        {
+            lastSaleCount = lastSaleSouls = 0;
+            if (me == null) return;
+            foreach (var b in me.bag) { lastSaleCount++; lastSaleSouls += b.Value; }
+            for (int s = 0; s < 2; s++) if (me.gear[s].valid) { lastSaleCount++; lastSaleSouls += me.gear[s].Value; }
+            lastSaleSouls = Mathf.RoundToInt(lastSaleSouls * Difficulty.Reward);
+            Camp.souls += lastSaleSouls;
+            me.bag.Clear();
         }
 
         public void OnGear(PlayerInfo p, int slot)
