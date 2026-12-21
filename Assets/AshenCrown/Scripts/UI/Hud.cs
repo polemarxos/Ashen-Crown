@@ -159,17 +159,27 @@ namespace AshenCrown
         bool Button(Rect r, string text)
         {
             bool hot = PadMenus && r.Contains(padCursor);
-            var st = hot ? new GUIStyle(button) { normal = button.hover } : button;
+            var st = Fit(hot ? new GUIStyle(button) { normal = button.hover } : button, text, r.width);
             bool b = GUI.Button(r, text, st);
             if (hot && padClick && Event.current.type == EventType.Repaint) { padClick = false; b = true; }
             if (b) Sfx.Ui("click");
             return b;
         }
 
+        /// <summary>The style with its font shrunk until the text fits the width (Cinzel runs wide).</summary>
+        GUIStyle Fit(GUIStyle st, string text, float width)
+        {
+            var c = new GUIContent(text);
+            if (st.CalcSize(c).x <= width - 4) return st;
+            var s = new GUIStyle(st);
+            while (s.fontSize > 9 && s.CalcSize(c).x > width - 4) s.fontSize--;
+            return s;
+        }
+
         /// <summary>A pressed-looking button for option rows (graphics preset, frame cap).</summary>
         bool Toggle(Rect r, bool on, string text)
         {
-            if (on) { var st = new GUIStyle(button) { normal = button.onNormal, hover = button.onHover }; bool b = GUI.Button(r, text, st); return false; }
+            if (on) { GUI.Button(r, text, Fit(new GUIStyle(button) { normal = button.onNormal, hover = button.onHover }, text, r.width)); return false; }
             return Button(r, text) && !on;
         }
 
@@ -290,7 +300,7 @@ namespace AshenCrown
             }
             Toasts();
             if (g.state == GameState.Play && !MenuOpen) { TutorialPanel(); LorePanel(); }
-            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen)
+            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen && !invOpen)
             {
                 var c = GUI.color;
                 float alpha = Mathf.Clamp01(g.noticeT);
@@ -506,7 +516,7 @@ namespace AshenCrown
                 var cd = ClassDef.All[i];
                 var tr = new Rect(r.x + 24 * k + i * 172 * k, r.y + 70 * k, 164 * k, 40 * k);
                 if (cd.id == c) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), cd.color);
-                if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = cd.id == c ? FontStyle.Bold : FontStyle.Normal })) { skillView = cd.id; Sfx.Ui("click"); }
+                if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", Fit(new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), normal = cd.id == c ? GUI.skin.button.onNormal : GUI.skin.button.normal }, $"{cd.name} · {Skills.Level(cd.id)}", tr.width))) { skillView = cd.id; Sfx.Ui("click"); }
             }
             // level and xp bar
             var xb = new Rect(r.xMax - 520 * k, r.y + 74 * k, 360 * k, 18 * k);

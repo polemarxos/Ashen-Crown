@@ -25,9 +25,9 @@ namespace AshenCrown
             skin.name = "AshenCrown";
             if (Body) skin.font = Body;
 
-            var panel = Panel(64, 18);
-            PanelStyle = new GUIStyle { normal = { background = panel }, border = new RectOffset(18, 18, 18, 18) };
-            skin.box = new GUIStyle(skin.box) { normal = { background = panel, textColor = new Color(0.9f, 0.86f, 0.8f) }, border = new RectOffset(18, 18, 18, 18) };
+            var panel = Panel(64, 9);
+            PanelStyle = new GUIStyle { normal = { background = panel }, border = new RectOffset(9, 9, 9, 9) };
+            skin.box = new GUIStyle(skin.box) { normal = { background = panel, textColor = new Color(0.9f, 0.86f, 0.8f) }, border = new RectOffset(9, 9, 9, 9) };
             skin.window = new GUIStyle(skin.box);
 
             // buttons: dark bronze, a gold edge; warmer and brighter under the cursor, pressed darker
@@ -123,7 +123,7 @@ namespace AshenCrown
                     }
                     else if (e == 4) c = new Color(Ink.r, Ink.g, Ink.b, 0.9f);
                     else if (e == 6) c = Color.Lerp(c, new Color(0.75f, 0.58f, 0.3f, 0.9f), 0.35f);
-                    else if (e < 12) c = Color.Lerp(c, new Color(0.25f, 0.17f, 0.08f, 0.93f), (12 - e) / 30f);   // a warm inner glow
+                    else if (e < 9) c = Color.Lerp(c, new Color(0.25f, 0.17f, 0.08f, 0.93f), (9 - e) / 20f);   // a warm inner glow (inside the 9 px border)
                     px[y * s + x] = c;
                 }
             // corner studs

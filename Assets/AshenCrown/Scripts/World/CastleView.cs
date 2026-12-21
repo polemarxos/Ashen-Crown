@@ -1030,11 +1030,11 @@ namespace AshenCrown
                 Prim(PrimitiveType.Cube, t, new Vector3(1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(0, 4.2f, 0), new Vector3(3.9f, 0.6f, 0.8f), stone);
                 // a dim glow filling the arch and a turning swirl in front (not one white slab under bloom)
-                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.28f));
+                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.18f));
                 vm.mainTexture = Fx.Soft;
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm);
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
-                var sm = Art.Additive(new Color(col.r, col.g, col.b, 0.45f));
+                var sm = Art.Additive(new Color(col.r, col.g, col.b, 0.38f));
                 sm.mainTexture = SwirlTex();
                 for (int side = 0; side < 2; side++)
                 {

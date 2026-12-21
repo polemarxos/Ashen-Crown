@@ -265,7 +265,7 @@ namespace AshenCrown
             {
                 var tr = new Rect(r.x + 24 * k + i * 250 * k, r.y + 66 * k, 240 * k, 40 * k);
                 if (journalTab == i) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), Gold);
-                if (GUI.Button(tr, tabs[i], new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = journalTab == i ? FontStyle.Bold : FontStyle.Normal })) { journalTab = i; journalScroll = Vector2.zero; Sfx.Ui("click"); }
+                if (GUI.Button(tr, tabs[i], Fit(new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), normal = journalTab == i ? GUI.skin.button.onNormal : GUI.skin.button.normal }, tabs[i], tr.width))) { journalTab = i; journalScroll = Vector2.zero; Sfx.Ui("click"); }
             }
             var view = new Rect(r.x + 20 * k, r.y + 120 * k, r.width - 40 * k, r.height - 200 * k);
             if (journalTab == 0)
