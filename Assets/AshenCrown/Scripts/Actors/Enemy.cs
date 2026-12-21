@@ -134,8 +134,9 @@ namespace AshenCrown
             if (def.boss) Vfx.Explosion(pos, 2.2f * def.scale, Vfx.FromColor(def.rainColor), 1.3f);
             else
             {
-                Vfx.ElementBurst(pos + Vector3.up * 0.2f, Elem.Earth, 0.8f * def.scale);
-                Vfx.Impact(pos + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 10);
+                // dust and chips only: the earth burst's flash bloomed into an orange sun over every spawn point
+                Vfx.Impact(pos + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 16);
+                Vfx.Impact(pos + Vector3.up * 0.2f, Vector3.up, ImpactKind.Bone, 6);
                 Decals.Add(DecalKind.Crack, pos, 1.6f * def.scale);
             }
             Fx.Ring(pos, 1.2f * def.scale, new Color(1f, 0.35f, 0.1f, 0.45f), 1f);

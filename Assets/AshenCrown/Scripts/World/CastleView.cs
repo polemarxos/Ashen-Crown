@@ -1050,6 +1050,27 @@ namespace AshenCrown
             Sfx.Ui("chime");
         }
 
+        static Texture2D ashWall;
+        /// <summary>Glowing ash curtain: tongues rising from a bright foot, ragged, fading at the top and sides.</summary>
+        static Texture2D AshWallTex()
+        {
+            if (ashWall) return ashWall;
+            const int W = 64, H = 128;
+            ashWall = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = x / (float)(W - 1), v = y / (float)(H - 1);   // v 0 at the foot
+                    float tongues = Mathf.PerlinNoise(u * 6f, v * 2.2f) * 0.7f + Mathf.PerlinNoise(u * 14f + 3f, v * 5f) * 0.3f;
+                    float height = Mathf.Clamp01(1f - v * (1.25f - tongues * 0.6f));
+                    float sides = Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) * 5f);
+                    float a = Mathf.Pow(height, 1.8f) * sides * (0.55f + 0.45f * tongues);
+                    ashWall.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            ashWall.Apply();
+            return ashWall;
+        }
+
         static Texture2D swirl;
         /// <summary>Spiral arms fading to the rim (portals).</summary>
         static Texture2D SwirlTex()
@@ -1145,11 +1166,13 @@ namespace AshenCrown
             t.position = d.pos - d.outward * 0.5f;
             t.rotation = Quaternion.LookRotation(d.outward);
             var col = new Color(1f, 0.4f, 0.12f);
-            var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.45f));
-            vm.mainTexture = Fx.Soft;
-            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.8f, 0), new Vector3(Castle.CorridorWidth, 3.6f, 1f), vm);
-            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.8f, 0), new Vector3(Castle.CorridorWidth, 3.6f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
+            // a curtain of glowing ash: bright and ragged at the foot, thinning upward (not one soft ball of light)
+            var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.32f));
+            vm.mainTexture = AshWallTex();
+            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.6f, 0), new Vector3(Castle.CorridorWidth + 0.6f, 3.2f, 1f), vm);
+            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.6f, 0), new Vector3(Castle.CorridorWidth + 0.6f, 3.2f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
             Fx.Embers(t, Vector3.up * 0.2f, Castle.CorridorWidth * 0.5f, col);
+            for (int i = -1; i <= 1; i++) Fx.Flame(t, new Vector3(i * Castle.CorridorWidth * 0.33f, 0.05f, 0), 0.9f, col);
             var bc = t.gameObject.AddComponent<BoxCollider>();
             bc.center = new Vector3(0, DoorH / 2, 0);
             bc.size = new Vector3(Castle.CorridorWidth, DoorH, 0.5f);
