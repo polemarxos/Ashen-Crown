@@ -203,6 +203,11 @@ C = {
     'MX_Turn180': ('EX', 'right turn', 0),
     'MX_WalkStart': ('EX', 'start walking', 0),
     'MX_SS_RunPivot': ('EX', 'sword and shield 180 turn (run)', 0),
+    # faster captured runs, so a hero at full pace plays a run at its own speed instead of a slow one sped up
+    'MX_RunStd': ('EX', 'standard run', 1),
+    'MX_RunMed': ('EX', 'medium run', 1),
+    'MX_RunFast': ('EX', 'fast run', 1),
+    'MX_Sprint': ('EX', 'sprint', 1),
 }
 
 # reactions every humanoid style falls back to
@@ -221,6 +226,8 @@ H = {
     'GetUp_Fall': 'MX_KD_GetUp', 'GetUp_Back': 'MX_KD_GetUpBack', 'GetUp_Front': 'MX_KD_GetUpFront',
     # footwork: a half-turn out of a run, a half-turn on the spot, the first steps of a walk
     'Pivot_180': 'MX_RunPivot', 'Turn_180': 'MX_Turn180', 'Walk_Start': 'MX_WalkStart',
+    # full-pace running between the style's own (slower) run and the sprint
+    'Run_Fast_Loop': 'MX_RunFast',
 }
 MG_LOCO = {
     'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
@@ -257,7 +264,7 @@ S = {
         'Idle_Loop': 'MX_SS_Idle', 'Sword_Idle': 'MX_SS_Idle', 'Idle_Shield_Loop': 'MX_SS_IdleCalm', 'Guard_Loop': 'MX_SS_BlockIdle',
         'Walk_Fwd_Loop': 'MX_SS_Walk', 'Walk_Bwd_Loop': 'MX_SS_WalkBack', 'Walk_L_Loop': 'MX_SS_StrafeL', 'Walk_R_Loop': 'MX_SS_StrafeR',
         'Run_L_Loop': 'MX_SS_RunL', 'Run_R_Loop': 'MX_SS_RunR', 'Run_Bwd_Loop': 'MX_SS_RunBack',
-        'Jog_Fwd_Loop': 'MX_SS_Run', 'Sprint_Loop': 'MX_SS_Run', 'Sprint_Shield_Loop': 'MX_SS_Run', 'Walk_Formal_Loop': 'MX_SS_Walk',
+        'Jog_Fwd_Loop': 'MX_SS_Run', 'Sprint_Loop': 'MX_Sprint', 'Sprint_Shield_Loop': 'MX_SS_Run', 'Walk_Formal_Loop': 'MX_SS_Walk',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
         'Sword_Heavy_A': 'MX_SS_Slash', 'Sword_Heavy_B': 'MX_SS_Slash3', 'Sword_Heavy_C': 'MX_SS_Slash5', 'Sword_Attack': 'MX_SS_Attack4',
         'Sword_GroundPound': 'MX_SS_Leap', 'Shield_OneShot': 'MX_SS_Block', 'Shield_Dash': 'MX_SS_Block', 'Sword_Dash': 'MX_SS_Run',
@@ -301,7 +308,7 @@ S = {
         'Idle_Loop': 'MX_BW_Idle', 'Sword_Idle': 'MX_BW_Idle', 'Zombie_Idle_Loop': 'MX_BW_Idle', 'Bow_Aim_Neutral': 'MX_BW_Aim',
         'Walk_Fwd_Loop': 'MX_BW_Walk', 'Walk_Bwd_Loop': 'MX_BW_WalkBack', 'Walk_L_Loop': 'MX_BW_WalkL', 'Walk_R_Loop': 'MX_BW_WalkR',
         'Run_Bwd_Loop': 'MX_BW_RunBack', 'Run_L_Loop': 'MX_BW_RunL', 'Run_R_Loop': 'MX_BW_RunR',
-        'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_BW_Run', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
+        'Jog_Fwd_Loop': 'MX_BW_Run', 'Sprint_Loop': 'MX_Sprint', 'Sprint_Shield_Loop': 'MX_BW_Run', 'Walk_Formal_Loop': 'MX_BW_Walk',
         'Zombie_Walk_Fwd_Loop': 'MX_BW_Walk', 'Zombie_Run_Fwd_Loop': 'MX_BW_Run',
         'Zombie_Walk_L_Loop': 'MX_BW_WalkL', 'Zombie_Walk_R_Loop': 'MX_BW_WalkR', 'Zombie_Walk_Bwd_Loop': 'MX_BW_WalkBack',
         'Zombie_Walk_Fwd_L_Loop': '', 'Zombie_Walk_Fwd_R_Loop': '', 'Zombie_Walk_Bwd_L_Loop': '', 'Zombie_Walk_Bwd_R_Loop': '',
@@ -312,6 +319,7 @@ S = {
         'Bow_Shoot': 'MX_BW_Shoot', 'Death01': 'MX_BW_Death', 'Hit_Head': 'MX_ReactHead', 'Death_Front': 'MX_BW_Death', 'Death_Front2': 'MX_DeathBack',
     }),
     'Zombie': dict(H, **NOSTRAFE, **{
+        'Run_Fast_Loop': '',
         'Boss_Roar': 'MX_ZB_Scream', 'Boss_Slam': 'MX_ZB_Attack', 'Boss_Move': 'MX_ZB_Bite', 'Boss_Cast': 'MX_ZB_Scream',
         'Zombie_Idle_Loop': 'MX_ZB_Idle', 'Idle_Loop': 'MX_ZB_Idle', 'Sword_Idle': 'MX_ZB_Idle', 'Idle_Shield_Loop': 'MX_ZB_Idle',
         'Spell_Simple_Idle_Loop': 'MX_ZB_Idle', 'Crouch_Idle_Loop': 'MX_ZB_Idle',
@@ -340,6 +348,7 @@ S = {
         'Step_Up': '', 'Step_Down': '', 'Step_Down_Run': '', 'Pivot_180': '', 'Interact': '',
     }),
     'Creature': dict(H, **NOSTRAFE, **{
+        'Run_Fast_Loop': '',
         'Boss_Roar': 'MX_CR_Roar', 'Boss_Slam': 'MX_CR_JumpAttack', 'Boss_Move': 'MX_CR_Leap', 'Boss_Cast': 'MX_CR_Roar',
         'Idle_Loop': 'MX_CR_Idle', 'Sword_Idle': 'MX_CR_Breath', 'Idle_Shield_Loop': 'MX_CR_Breath', 'Zombie_Idle_Loop': 'MX_CR_Breath',
         'Crouch_Idle_Loop': 'MX_CR_Breath',

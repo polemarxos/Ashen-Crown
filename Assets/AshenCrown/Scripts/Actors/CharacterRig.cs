@@ -947,14 +947,14 @@ namespace AshenCrown
             { dirs[0] = fwd; dirs[1] = fr; dirs[2] = r; dirs[3] = br; dirs[4] = b; dirs[5] = bl; dirs[6] = l; dirs[7] = fl; }
 
             static string[] A(params string[] s) => s;
-            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
+            public static readonly LocoSet Human = new LocoSet(A("Walk_Fwd_Loop", "Jog_Fwd_Loop", "Run_Fast_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
             public static readonly LocoSet Shield = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
             public static readonly LocoSet Walker = new LocoSet(A("Walk_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Formal = new LocoSet(A("Walk_Formal_Loop", "Sprint_Shield_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
             public static readonly LocoSet Crouch = new LocoSet(A("Crouch_Fwd_Loop", "Jog_Fwd_Loop"), A("Walk_Fwd_R_Loop"), A("Walk_R_Loop"), A("Walk_Bwd_R_Loop"), A("Walk_Bwd_Loop"), A("Walk_Bwd_L_Loop"), A("Walk_L_Loop"), A("Walk_Fwd_L_Loop"));
             public static readonly LocoSet Zombie = new LocoSet(A("Zombie_Walk_Fwd_Loop", "Zombie_Run_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop", "Zombie_Run_Fwd_R_Loop"), A("Zombie_Walk_R_Loop", "Zombie_Run_R_Loop"), A("Zombie_Walk_Bwd_R_Loop", "Zombie_Run_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop", "Zombie_Run_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop", "Zombie_Run_Bwd_L_Loop"), A("Zombie_Walk_L_Loop", "Zombie_Run_L_Loop"), A("Zombie_Walk_Fwd_L_Loop", "Zombie_Run_Fwd_L_Loop"));
             public static readonly LocoSet ZombieWalk = new LocoSet(A("Zombie_Walk_Fwd_Loop"), A("Zombie_Walk_Fwd_R_Loop"), A("Zombie_Walk_R_Loop"), A("Zombie_Walk_Bwd_R_Loop"), A("Zombie_Walk_Bwd_Loop"), A("Zombie_Walk_Bwd_L_Loop"), A("Zombie_Walk_L_Loop"), A("Zombie_Walk_Fwd_L_Loop"));
-            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
+            public static readonly LocoSet Sprinter = new LocoSet(A("Walk_Fwd_Loop", "Run_Fast_Loop", "Sprint_Loop"), A("Walk_Fwd_R_Loop", "Run_Fwd_R_Loop"), A("Walk_R_Loop", "Run_R_Loop"), A("Walk_Bwd_R_Loop", "Run_Bwd_R_Loop"), A("Walk_Bwd_Loop", "Run_Bwd_Loop"), A("Walk_Bwd_L_Loop", "Run_Bwd_L_Loop"), A("Walk_L_Loop", "Run_L_Loop"), A("Walk_Fwd_L_Loop", "Run_Fwd_L_Loop"));
         }
 
         readonly Dictionary<int, float> locoW = new Dictionary<int, float>();
@@ -1067,7 +1067,7 @@ namespace AshenCrown
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
                 float gs = GaitSpeed(baseMix.clipOf[i]);
-                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.5f, 2.2f) : 1f;
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.7f, 1.5f) : 1f;   // past this the legs look sped up or slowed down: better a gait change
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -1148,7 +1148,14 @@ namespace AshenCrown
                 if (g == 0 && s <= sp) { Put(gaits[0], w, s, depth); return; }
                 if (g == gaits.Length - 1) { Put(gaits[g], w, s, depth); return; }
                 float spNext = GaitSpeed(gaits[g + 1]) * scale;
-                if (s <= spNext) { float k = Mathf.Clamp01((s - sp) / Mathf.Max(0.1f, spNext - sp)); Put(gaits[g], w * (1 - k), s, depth); Put(gaits[g + 1], w * k, s, depth); return; }
+                if (s <= spNext)
+                {
+                    // real gaits are discrete: a walk becomes a run at one speed (where both are equally far from
+                    // their own pace), crossing over in a short band instead of a long half-walk-half-run mix
+                    float sw = Mathf.Sqrt(sp * spNext), band = 0.12f * sw;
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((s - (sw - band)) / (2f * band)));
+                    Put(gaits[g], w * (1 - k), s, depth); Put(gaits[g + 1], w * k, s, depth); return;
+                }
             }
         }
 
@@ -1515,7 +1522,7 @@ namespace AshenCrown
                     if (fpY - pos.y < ankle + 0.06f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
-                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 2.5f), 0.7f, 1.45f);
+                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 1.5f), 0.9f, 1.12f);   // a light trim only: big swings made the legs pulse
                         lastSlip = slip;
                     }
                 }

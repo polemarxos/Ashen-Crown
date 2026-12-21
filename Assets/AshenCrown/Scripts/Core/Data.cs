@@ -156,6 +156,7 @@ namespace AshenCrown
 
     public class EnemyDef
     {
+        public EnemyDef Copy() => (EnemyDef)MemberwiseClone();
         public EnemyType id;
         public string name, mat, weaponR, weaponL;
         public float hp, speed, damage, range, windup, recover, scale, radius;

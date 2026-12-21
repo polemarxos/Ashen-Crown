@@ -216,6 +216,9 @@ namespace AshenCrown
             Sky.Apply(castle.biome, view.transform, 0);
             roomState = new byte[castle.rooms.Count];
             camp = CampView.Build(view.transform, castle.rooms[0]);
+            // a real target to test blows on: the host resolves them as in a run, everyone sees the numbers
+            sim = IsHost ? new Sim(this) : null;
+            TrainingDummy.Spawn(camp.dummyAt, camp.dummyYaw);
             // the camp is a dry, quiet evening: no rain, no storm
             foreach (var wf in view.GetComponentsInChildren<WeatherFx>()) Destroy(wf.gameObject);
             foreach (var sm in view.GetComponentsInChildren<SkyMotion>()) sm.storm = false;
@@ -663,6 +666,11 @@ namespace AshenCrown
             }
             else if (InCamp)
             {
+                if (IsHost) sim?.CampTick(Time.deltaTime);
+                foreach (var z in zones.Values) z.Tick(Time.deltaTime);
+                var gone = new List<ushort>();
+                foreach (var kv in zones) if (kv.Value.Expired) gone.Add(kv.Key);
+                foreach (var id in gone) { zones[id].Destroy(); zones.Remove(id); }
                 // walking the camp together
                 sendT -= Time.deltaTime;
                 if (sendT <= 0 && net != null)

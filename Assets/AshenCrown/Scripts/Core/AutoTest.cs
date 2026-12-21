@@ -1212,10 +1212,44 @@ namespace AshenCrown
                 g.hud.CloseCampPanels();
                 yield return new WaitForSeconds(0.2f);
             }
+            yield return DummyCheck(g);
             g.hud.partyMenu = true;
             yield return new WaitForSeconds(0.3f);
             yield return Shot("camp_party_menu");
             g.hud.partyMenu = false;
+            g.SetClass(HeroClass.Knight);
+            yield return new WaitForSeconds(0.6f);
+        }
+
+        /// <summary>The training dummy: every class hits it with its attack and skills; it must take the damage, show it and stay up.</summary>
+        IEnumerator DummyCheck(Game g)
+        {
+            var d = TrainingDummy.I;
+            if (!d || !g.enemies.ContainsKey(TrainingDummy.Id)) { Log("ERROR: no training dummy in the camp"); errors++; yield break; }
+            var e = g.enemies[TrainingDummy.Id];
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(0.8f);
+                var h = g.me.hero;
+                TrainingDummy.ResetCount();
+                var to = Hero.Flat(g.camp.dummyAt - g.camp.center).normalized;
+                float stand = cls == HeroClass.Pyromancer ? 5f : 1.5f;
+                var at = g.camp.dummyAt - to * stand;
+                h.Teleport(at); h.yaw = Quaternion.LookRotation(Hero.Flat(g.camp.dummyAt - at)).eulerAngles.y;
+                h.transform.rotation = Quaternion.Euler(0, h.yaw, 0);
+                g.cam.Follow(h);
+                h.testAim = g.camp.dummyAt + Vector3.up;
+                yield return new WaitForSeconds(0.4f);
+                for (int i = 0; i < 6; i++) { h.AutoCast(0); yield return new WaitForSeconds(0.45f); }
+                for (int slot = 1; slot <= 4; slot++) { h.cd[slot] = 0; h.AutoCast(slot); yield return new WaitForSeconds(0.9f); }
+                yield return new WaitForSeconds(1f);
+                if (cls == HeroClass.Knight || cls == HeroClass.Pyromancer) yield return Shot("camp_dummy_" + cls.ToString().ToLowerInvariant());
+                h.testAim = null;
+                Log($"dummy: {cls} hits {d.Hits} total {d.Total} best {d.Best} dps {d.Dps:0}, dummy hp {e.hp}/{e.maxHp} alive {e.Alive}");
+                if (d.Hits == 0) { Log($"ERROR: {cls} could not hurt the training dummy"); errors++; }
+                if (!e || !e.Alive) { Log("ERROR: the training dummy died"); errors++; yield break; }
+            }
             g.SetClass(HeroClass.Knight);
             yield return new WaitForSeconds(0.6f);
         }

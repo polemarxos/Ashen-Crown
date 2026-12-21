@@ -59,6 +59,16 @@ namespace AshenCrown
         public Vector3 moveVel; // host: current walking velocity (eases in and out)
         bool met;
 
+        /// <summary>The camp's training dummy (a straw man standing in for this body).</summary>
+        public TrainingDummy dummy;
+        public void MakeDummy(TrainingDummy d, EnemyDef asDef)
+        {
+            dummy = d; def = asDef; met = true; typeShown = true;
+            riseT = 1f; state = 6;
+            modelRoot.localPosition = Vector3.zero;
+            rig.SetVisible(false);
+        }
+
         public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room, bool elite = false)
         {
             var def = EnemyDef.Get(type);
@@ -499,6 +509,7 @@ namespace AshenCrown
         public void ShowDamage(int amount, int flags, Vector3 from)
         {
             lastHitFrom = from; lastHitAmount = amount;
+            if (dummy) dummy.Record(amount, flags, from);
             if ((flags & 4) != 0)
             {
                 // blocked by a shield: sparks, a clang, a small number
@@ -516,7 +527,7 @@ namespace AshenCrown
             bool weak = (flags & 16) != 0, resist = (flags & 32) != 0;
             // run summary: blows that came from our own hero (the nearest hero to where the blow came from)
             var g0 = Game.I;
-            if (g0.me?.hero)
+            if (g0.me?.hero && !dummy)
             {
                 Hero nearest = null; float nd = float.MaxValue;
                 foreach (var p in g0.players) if (p.hero) { float d = Hero.Flat(p.hero.Pos - from).sqrMagnitude; if (d < nd) { nd = d; nearest = p.hero; } }

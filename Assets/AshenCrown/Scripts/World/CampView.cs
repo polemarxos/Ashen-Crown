@@ -12,7 +12,8 @@ namespace AshenCrown
     {
         public class Station { public Vector3 pos; public string name; public System.Func<string> prompt; public System.Action use; public HeroClass cls = (HeroClass)255; }
         public readonly List<Station> stations = new List<Station>();
-        public Vector3 center, spawn;
+        public Vector3 center, spawn, dummyAt;
+        public float dummyYaw = -150f;
         readonly Dictionary<HeroClass, Transform> bannerHeroes = new Dictionary<HeroClass, Transform>();
 
         public static CampView Build(Transform parent, Room r)
@@ -65,7 +66,9 @@ namespace AshenCrown
 
             // the trainer and a straw dummy, south-east
             var tr = c + new Vector3(hw - 3.5f, 0, -hd + 3f);
-            Dummy(tr + new Vector3(-2.2f, 0, 0.8f));
+            // the training dummy stands clear of the trainer so there is room to swing (TrainingDummy, built by the game)
+            dummyAt = tr + new Vector3(-4.6f, 0, 1.6f);
+            Add("Training dummy", dummyAt + new Vector3(-0.2f, 0, -1.6f), () => "<b>Training dummy</b>: hit it to test your damage  <color=#bbbbbb>(use: reset the count)</color>", () => TrainingDummy.ResetCount());
             Npc(tr + new Vector3(0.6f, 0, 0), -60, "K_Captain", "ornate_medieval_mace", null, "Idle_FoldArms_Loop");
             Add("Trainer", tr + new Vector3(-0.6f, 0, -1.2f), () =>
             {
