@@ -166,7 +166,7 @@ namespace AshenCrown
         }
 
         public bool Alive => state != 5 && hp > 0;
-        ImpactKind Impact => def.undead ? ImpactKind.Bone : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? ImpactKind.Spark : def.id == EnemyType.Wretch || def.id == EnemyType.BogMother ? ImpactKind.Ichor : ImpactKind.Blood;
+        ImpactKind Impact => dummy ? ImpactKind.Dust : def.undead ? ImpactKind.Bone : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? ImpactKind.Spark : def.id == EnemyType.Wretch || def.id == EnemyType.BogMother ? ImpactKind.Ichor : ImpactKind.Blood;
         Color BloodColor => def.undead ? new Color(0.09f, 0.08f, 0.04f, 0.9f) : def.id == EnemyType.Golem || def.id == EnemyType.Forgemaster ? new Color(0.05f, 0.04f, 0.035f, 0.85f) : new Color(0.32f, 0.02f, 0.02f, 0.92f);
         public bool Burning => Game.I.IsHost ? burnT > 0 : burnShowT > 0;
         public bool Slowed => Game.I.IsHost && slowT > 0;
@@ -546,7 +546,7 @@ namespace AshenCrown
             {
                 Hero by = null; float bd = 6f;
                 foreach (var p in Game.I.players) { if (!p.hero) continue; float d2 = Hero.Flat(p.hero.Pos - from).magnitude; if (d2 < bd) { bd = d2; by = p.hero; } }
-                string body = Impact switch { ImpactKind.Bone => "hit_bone", ImpactKind.Spark => "hit_metal", _ => "hit_flesh" };
+                string body = Impact switch { ImpactKind.Bone => "hit_bone", ImpactKind.Spark => "hit_metal", ImpactKind.Dust => "hit_wood", _ => "hit_flesh" };
                 if (by && by.def.id == HeroClass.Knight && Impact != ImpactKind.Spark) body = "hit_blunt";
                 // the weapon is heard in it: daggers bite high and quick, the axe chops low, the mace thuds lowest
                 float pitch = !by ? 1f : by.def.id switch { HeroClass.Rogue => 1.18f, HeroClass.Warden => 0.88f, HeroClass.Knight => 0.82f, _ => 1f };
@@ -554,7 +554,7 @@ namespace AshenCrown
                 Sfx.Play(body, transform.position, vol, 1f, pitch);
                 if (amount >= 30) Sfx.Play("hit_blunt", transform.position, 0.35f, 1f, 0.7f);   // a deep thump under the big ones
                 if (def.boss || def.weaponL == "kite_shield" || def.id == EnemyType.Soldier) Sfx.Play("hit_metal", transform.position, 0.3f);
-                if (amount >= 8) Sfx.Voice(def.undead ? "growl" : rig.Voice("pain"), transform.position, 0.35f, 0.18f, 1f, 3f);
+                if (amount >= 8 && !dummy) Sfx.Voice(def.undead ? "growl" : rig.Voice("pain"), transform.position, 0.35f, 0.18f, 1f, 3f);
             }
             // sparks where the blow lands: on the side it came from, at the height of the blade that struck
             Hero striker = null; float sd = 6f;
@@ -574,7 +574,7 @@ namespace AshenCrown
             rig.Flinch(from, amount * (def.boss ? 0.25f : 0.9f) / def.scale, atH);
             // a heavy blow stops the one it hits for a heartbeat
             if ((flags & 2) == 0 && amount >= 18) rig.HitFreeze(Mathf.Clamp(0.03f + amount * 0.0012f, 0.04f, 0.11f) * (def.boss ? 0.6f : 1f));
-            if (amount >= 10 && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, Mathf.Min(1.8f, 0.5f + amount * 0.012f), BloodColor);   // capped: a 9999 blow once painted the whole floor red
+            if (amount >= 10 && !dummy && Random.value < 0.35f) Decals.Add(DecalKind.Blood, transform.position + Random.insideUnitSphere * 0.5f, Mathf.Min(1.8f, 0.5f + amount * 0.012f), BloodColor);   // capped: a 9999 blow once painted the whole floor red
             if ((flags & 8) != 0) { rig.Knockdown(1.1f); Vfx.Impact(transform.position + Vector3.up * 0.3f, Vector3.up, ImpactKind.Dust, 14); }
             else if (state != 2 && state != 7 && !def.boss && amount >= 10 && !rig.Busy)
             {
