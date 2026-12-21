@@ -1067,7 +1067,7 @@ namespace AshenCrown
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
                 float gs = GaitSpeed(baseMix.clipOf[i]);
-                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.7f, 1.5f) : 1f;   // past this the legs look sped up or slowed down: better a gait change
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.62f, 1.5f) : 1f;   // past this the legs look sped up or slowed down: better a gait change
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -1152,7 +1152,7 @@ namespace AshenCrown
                 {
                     // real gaits are discrete: a walk becomes a run at one speed (where both are equally far from
                     // their own pace), crossing over in a short band instead of a long half-walk-half-run mix
-                    float sw = Mathf.Sqrt(sp * spNext), band = 0.12f * sw;
+                    float sw = Mathf.Min(Mathf.Sqrt(sp * spNext), sp * 1.35f), band = 0.1f * sw;   // and before a walk would have to hurry past ×1.35
                     float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((s - (sw - band)) / (2f * band)));
                     Put(gaits[g], w * (1 - k), s, depth); Put(gaits[g + 1], w * k, s, depth); return;
                 }
@@ -1522,7 +1522,7 @@ namespace AshenCrown
                     if (fpY - pos.y < ankle + 0.06f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
-                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 1.5f), 0.9f, 1.12f);   // a light trim only: big swings made the legs pulse
+                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 1.8f), 0.88f, 1.18f);   // a light trim only: big swings made the legs pulse
                         lastSlip = slip;
                     }
                 }
