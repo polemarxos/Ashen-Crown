@@ -925,7 +925,7 @@ namespace AshenCrown
                 GUI.Label(new Rect(cr.x + 12 * k, cr.y + 10 * k, cr.width - 24 * k, 30 * k), ab.name, new GUIStyle(big) { fontSize = Mathf.RoundToInt(20 * k), alignment = TextAnchor.UpperLeft });
                 string kind = s == 0 ? "Basic attack · tap for swings, hold to charge a heavy blow" : s == 4 ? "Ultimate" : "Ability";
                 GUI.Label(new Rect(cr.x + 12 * k, cr.y + 40 * k, cr.width - 24 * k, 40 * k), kind, new GUIStyle(small) { fontSize = Mathf.RoundToInt(13 * k), normal = { textColor = new Color(0.75f, 0.68f, 0.55f) } });
-                GUI.Label(new Rect(cr.x + 12 * k, cr.y + (s == 0 ? 78 : 62) * k, cr.width - 24 * k, chh - 110 * k), ab.desc, new GUIStyle(small) { wordWrap = true, fontSize = Mathf.RoundToInt(15 * k) });
+                GUI.Label(new Rect(cr.x + 12 * k, cr.y + (s == 0 ? 78 : 62) * k, cr.width - 24 * k, chh - 110 * k), ab.desc, new GUIStyle(small) { wordWrap = true, fontSize = Mathf.RoundToInt(18 * k) });
                 string cd = ab.cooldown > 0.05f ? $"Cooldown {ab.cooldown * Game.I.cdMul:0.#} s" : "No cooldown";
                 GUI.Label(new Rect(cr.x + 12 * k, cr.yMax - 32 * k, cr.width - 24 * k, 24 * k), $"<color=#eec777>{Controls.SlotKeys[s]}</color>   ·   {cd}", new GUIStyle(small) { fontSize = Mathf.RoundToInt(14 * k) });
             }
