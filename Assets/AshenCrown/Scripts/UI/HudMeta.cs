@@ -84,12 +84,12 @@ namespace AshenCrown
         {
             var r = new Rect(px, py, 420 * k, 92 * k);
             Box(r, Panel);
-            GUI.Label(new Rect(r.x + 12 * k, r.y + 4 * k, 200 * k, 26 * k), "<b>Difficulty</b>", label);
+            GUI.Label(new Rect(r.x + 12 * k, r.y + 2 * k, 200 * k, 26 * k), "<b>Difficulty</b>", new GUIStyle(label) { fontSize = Mathf.RoundToInt(19 * k) });
             if (g.IsHost)
             {
                 float bw = (r.width - 24 * k) / 3;
                 for (int i = 0; i < 3; i++)
-                    if (Toggle(new Rect(r.x + 12 * k + i * bw, r.y + 32 * k, bw - 6 * k, 30 * k), (int)Difficulty.level == i, ((Diff)i).ToString()))
+                    if (Toggle(new Rect(r.x + 12 * k + i * bw, r.y + 34 * k, bw - 6 * k, 30 * k), (int)Difficulty.level == i, ((Diff)i).ToString()))
                     { Difficulty.level = (Diff)i; if (Difficulty.level != Diff.Hard) Difficulty.torment = 0; Difficulty.Save(); g.LobbyChanged(); }
                 if (Difficulty.level == Diff.Hard && Difficulty.tormentUnlocked > 0)
                 {
