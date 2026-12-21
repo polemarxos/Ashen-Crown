@@ -80,7 +80,7 @@ namespace AshenCrown
         }
 
         /// <summary>Instantiates a Poly Haven prop scaled so its largest (or given) dimension matches.</summary>
-        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick" };
+        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick", "gothic_statue" };   // authored Z-up: stood up when they measure lying down
 
         /// <summary>Plant and rock sets: each object in the file is its own variant (see Tools/Assets/optimize_models.py).</summary>
         public static bool IsVariantSet(string name) =>

@@ -174,7 +174,7 @@ namespace AshenCrown
             var inward = alongX ? new Vector3(0, 0, -side) : new Vector3(-side, 0, 0);
             var sky = new Color(0.75f, 0.82f, 0.95f);
             // the glass: a bright pane in a dark frame
-            var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky, 1.6f));
+            var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky * 0.8f, 0.5f));   // dim enough not to bloom into a white slab
             win.position = wallPos; win.rotation = Quaternion.LookRotation(inward);
             var frame = Art.Color(new Color(0.05f, 0.045f, 0.04f), 0.3f, 0.6f);
             Prim(PrimitiveType.Cube, win, new Vector3(0, 0, -0.3f), new Vector3(0.06f, 1f, 1.5f), frame);
@@ -340,6 +340,36 @@ namespace AshenCrown
             if (outdoor && biome.id != Area.Courtyard) return;   // no walls to hang torches on outdoors
             float len = hi - lo - 2 * Thick;
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 7.5f));
+            if (!outdoor)
+            {
+                // indoor walls: a plinth along the foot, pilasters between the torches and frames round the doors,
+                // so the walls have depth instead of one flat face
+                void Inset(float s0, float s1, float y0, float y1, float depth, bool solid)
+                {
+                    if (s1 - s0 < 0.05f) return;
+                    var p0 = Pt(s0, y0, 0); var p1 = Pt(s1, y1, -depth);
+                    if (solid) WallBox(b, Vector3.Min(p0, p1), Vector3.Max(p0, p1)); else b.Box(Vector3.Min(p0, p1), Vector3.Max(p0, p1));
+                }
+                float plo = lo + Thick, phi = hi - Thick, pc = plo;
+                foreach (var (c0, c1) in cuts) { Inset(pc, c0 - 0.25f, 0, 0.45f, 0.12f, false); pc = c1 + 0.25f; }
+                Inset(pc, phi, 0, 0.45f, 0.12f, false);
+                for (int i = 1; i < n; i++)
+                {
+                    float s = plo + i * len / n;
+                    bool nearDoor = false;
+                    foreach (var (c0, c1) in cuts) if (s > c0 - 1.6f && s < c1 + 1.6f) nearDoor = true;
+                    if (nearDoor) continue;
+                    Inset(s - 0.42f, s + 0.42f, 0, 0.7f, 0.5f, true);            // base
+                    Inset(s - 0.32f, s + 0.32f, 0.7f, h - 0.6f, 0.36f, true);     // shaft
+                    Inset(s - 0.45f, s + 0.45f, h - 0.6f, h - 0.35f, 0.5f, false); // capital
+                }
+                foreach (var (c0, c1) in cuts)
+                {
+                    Inset(c0 - 0.3f, c0, 0, DoorH + 0.6f, 0.22f, true);
+                    Inset(c1, c1 + 0.3f, 0, DoorH + 0.6f, 0.22f, true);
+                    if (h > DoorH + 0.9f) Inset(c0 - 0.3f, c1 + 0.3f, DoorH + 0.35f, DoorH + 0.7f, 0.24f, false);
+                }
+            }
             for (int i = 0; i < n; i++)
             {
                 float s = lo + Thick + (i + 0.5f) * len / n;
@@ -999,16 +1029,73 @@ namespace AshenCrown
                 Prim(PrimitiveType.Cube, t, new Vector3(-1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(0, 4.2f, 0), new Vector3(3.9f, 0.6f, 0.8f), stone);
-                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.55f));
+                // a dim glow filling the arch and a turning swirl in front (not one white slab under bloom)
+                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.18f));
                 vm.mainTexture = Fx.Soft;
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm);
                 Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
+                var sm = Art.Additive(new Color(col.r, col.g, col.b, 0.38f));
+                sm.mainTexture = SwirlTex();
+                for (int side = 0; side < 2; side++)
+                {
+                    var q = Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, side == 0 ? -0.02f : 0.02f), new Vector3(2.5f, 3.6f, 1f), sm);
+                    q.localRotation = Quaternion.Euler(0, side * 180, 0);
+                    q.gameObject.AddComponent<Spin>().speed = side == 0 ? 40f : -40f;
+                }
                 Fx.Embers(t, Vector3.up * 0.3f, 1.4f, col);
-                PointLight(t, new Vector3(0, 2f, -0.6f), col, 10, 2.6f).gameObject.AddComponent<Flicker>();
+                PointLight(t, new Vector3(0, 2f, -0.6f), col, 10, 1.8f).gameObject.AddComponent<Flicker>();
                 Fx.Burst(p + Vector3.up * 2, col, 2f, 60, 1f, 0.4f);
                 AddPoint(room, i, t);
             }
             Sfx.Ui("chime");
+        }
+
+        static Texture2D ashWall;
+        /// <summary>Glowing ash curtain: tongues rising from a bright foot, ragged, fading at the top and sides.</summary>
+        static Texture2D AshWallTex()
+        {
+            if (ashWall) return ashWall;
+            const int W = 64, H = 128;
+            ashWall = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = x / (float)(W - 1), v = y / (float)(H - 1);   // v 0 at the foot
+                    float tongues = Mathf.PerlinNoise(u * 6f, v * 2.2f) * 0.7f + Mathf.PerlinNoise(u * 14f + 3f, v * 5f) * 0.3f;
+                    float height = Mathf.Clamp01(1f - v * (1.25f - tongues * 0.6f));
+                    float sides = Mathf.SmoothStep(0f, 1f, Mathf.Min(u, 1f - u) * 5f);
+                    float a = Mathf.Pow(height, 1.8f) * sides * (0.55f + 0.45f * tongues);
+                    ashWall.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            ashWall.Apply();
+            return ashWall;
+        }
+
+        static Texture2D swirl;
+        /// <summary>Spiral arms fading to the rim (portals).</summary>
+        static Texture2D SwirlTex()
+        {
+            if (swirl) return swirl;
+            const int S = 128;
+            swirl = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < S; y++)
+                for (int x = 0; x < S; x++)
+                {
+                    float dx = (x - S / 2f) / (S / 2f), dy = (y - S / 2f) / (S / 2f);
+                    float r = Mathf.Sqrt(dx * dx + dy * dy), a = Mathf.Atan2(dy, dx);
+                    float arms = 0.5f + 0.5f * Mathf.Sin(a * 4f + r * 9f);
+                    float v = Mathf.Clamp01(1f - r) * (0.25f + 0.75f * arms * arms) * Mathf.Clamp01(r * 3f + 0.2f);
+                    swirl.SetPixel(x, y, new Color(1, 1, 1, v));
+                }
+            swirl.Apply();
+            return swirl;
+        }
+
+        /// <summary>Turns its object about its own forward axis.</summary>
+        public class Spin : MonoBehaviour
+        {
+            public float speed = 40f;
+            void Update() => transform.localRotation *= Quaternion.Euler(0, 0, speed * Time.deltaTime);
         }
 
         public static Color PortalColor(Area a) => a switch
@@ -1079,11 +1166,13 @@ namespace AshenCrown
             t.position = d.pos - d.outward * 0.5f;
             t.rotation = Quaternion.LookRotation(d.outward);
             var col = new Color(1f, 0.4f, 0.12f);
-            var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.45f));
-            vm.mainTexture = Fx.Soft;
-            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.8f, 0), new Vector3(Castle.CorridorWidth, 3.6f, 1f), vm);
-            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.8f, 0), new Vector3(Castle.CorridorWidth, 3.6f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
+            // a curtain of glowing ash: bright and ragged at the foot, thinning upward (not one soft ball of light)
+            var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.32f));
+            vm.mainTexture = AshWallTex();
+            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.6f, 0), new Vector3(Castle.CorridorWidth + 0.6f, 3.2f, 1f), vm);
+            Prim(PrimitiveType.Quad, t, new Vector3(0, 1.6f, 0), new Vector3(Castle.CorridorWidth + 0.6f, 3.2f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
             Fx.Embers(t, Vector3.up * 0.2f, Castle.CorridorWidth * 0.5f, col);
+            for (int i = -1; i <= 1; i++) Fx.Flame(t, new Vector3(i * Castle.CorridorWidth * 0.33f, 0.05f, 0), 0.9f, col);
             var bc = t.gameObject.AddComponent<BoxCollider>();
             bc.center = new Vector3(0, DoorH / 2, 0);
             bc.size = new Vector3(Castle.CorridorWidth, DoorH, 0.5f);

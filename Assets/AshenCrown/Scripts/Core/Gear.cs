@@ -88,6 +88,9 @@ namespace AshenCrown
             return Armour((AMod)UnityEngine.Random.Range(0, (int)AMod.Count), r);
         }
 
+        /// <summary>Souls a piece fetches when the run ends.</summary>
+        public int Value => valid ? new[] { 6, 14, 28, 50 }[(int)rarity] : 0;
+
         public void Write(Writer w) => w.U8((byte)slot).U8(mod).U8((byte)rarity);
         public static Gear Read(Reader r) => new Gear { slot = (GearSlot)r.U8(), mod = (byte)r.U8(), rarity = (Rarity)r.U8(), valid = true };
 

@@ -46,12 +46,13 @@ namespace AshenCrown
         Parry,            // C->S enemy id, parry flag (a hero parried / perfectly dodged it)
         SwingHit,         // C->S enemy id the owner's blade passed through (swept melee)
         Escape,           // S->C enemy id slipped away (the thief)
+        EquipGear,        // C->S wear this piece from my bag (slot, mod, rarity)
     }
 
     public static class Proto
     {
-        public const int Version = 11;   // 11: crawler + skulker enemies, boss phase moves
-        public const int VersionPrev = 10;   // 10: hero looks, difficulty, lore, blacksmith, events
+        public const int Version = 12;   // 12: gear from the bag (EquipGear)
+        public const int VersionPrev = 11;   // 11: crawler + skulker enemies, boss phase moves
     }
 
     public class Writer

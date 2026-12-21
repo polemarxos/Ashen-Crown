@@ -79,6 +79,7 @@ namespace AshenCrown
                 ["Walk_Bwd_R_Loop"] = "", ["Walk_Formal_Loop"] = "MX_MG_Walk", ["Walk_Fwd_L_Loop"] = "",
                 ["Walk_Fwd_Loop"] = "MX_MG_Walk", ["Walk_Fwd_R_Loop"] = "", ["Walk_L_Loop"] = "MX_MG_WalkL",
                 ["Walk_R_Loop"] = "MX_MG_WalkR", ["Walk_Start"] = "MX_WalkStart", ["Walk_Stop"] = "MX_WalkStop",
+                ["Zombie_Idle_Loop"] = "MX_MG_Idle",
             },
             ["Rogue"] = new Dictionary<string, string>
             {

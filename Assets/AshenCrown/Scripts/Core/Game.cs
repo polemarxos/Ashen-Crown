@@ -21,6 +21,8 @@ namespace AshenCrown
         public bool secondLifeUsed;
         public readonly Gear[] gear = new Gear[2];     // equipped weapon / armour (Gear.valid false = starting gear)
         public readonly Gear[] offer = new Gear[2];    // found but not yet taken
+        public readonly List<Gear> bag = new List<Gear>();   // gear carried (owner only): swapped in the inventory, sold when the run ends
+        public const int BagMax = 16;
         public float GearDamage => gear[0].valid ? gear[0].DamageBonus : 0f;
         public bool Has(R r) => relics.Contains(r);
         public int Lv(Up u) => ups[(int)u];
@@ -337,6 +339,8 @@ namespace AshenCrown
             if (d.gear != null && d.gear.Length >= 6)
                 for (int s = 0; s < 2; s++)
                     me.gear[s] = new Gear { slot = (GearSlot)s, valid = d.gear[s * 3] == 1, mod = (byte)d.gear[s * 3 + 1], rarity = (Rarity)d.gear[s * 3 + 2] };
+            me.bag.Clear();
+            if (d.bag != null) for (int i = 0; i + 2 < d.bag.Length; i += 3) me.bag.Add(new Gear { slot = (GearSlot)d.bag[i], mod = (byte)d.bag[i + 1], rarity = (Rarity)d.bag[i + 2], valid = true });
             me.secondLifeUsed = d.secondLifeUsed;
             Camp.runSouls = d.runSouls;
             RunStats.Reset();
@@ -363,6 +367,7 @@ namespace AshenCrown
             var vis = new List<int>(); foreach (var a in visited) vis.Add((int)a); d.visited = vis.ToArray();
             var rel = new List<int>(); foreach (var r in me.relics) rel.Add((int)r); d.relics = rel.ToArray();
             d.gear = new[] { me.gear[0].valid ? 1 : 0, me.gear[0].mod, (int)me.gear[0].rarity, me.gear[1].valid ? 1 : 0, me.gear[1].mod, (int)me.gear[1].rarity };
+            var bag = new List<int>(); foreach (var b in me.bag) { bag.Add((int)b.slot); bag.Add(b.mod); bag.Add((int)b.rarity); } d.bag = bag.ToArray();
             RunSave.Write(d);
         }
 
@@ -504,7 +509,7 @@ namespace AshenCrown
             var res = resuming; resuming = null;
             if (f == 0 && res == null)
             {
-                foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; p.gear[0] = p.gear[1] = p.offer[0] = p.offer[1] = default; }
+                foreach (var p in players) { p.relics.Clear(); p.secondLifeUsed = false; p.thunderCount = 0; p.gear[0] = p.gear[1] = p.offer[0] = p.offer[1] = default; p.bag.Clear(); }
                 Camp.runSouls = 0; Camp.runs++;
             }
             else if (res == null) Camp.Gain(10, me);

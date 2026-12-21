@@ -35,6 +35,7 @@ The game updates itself from GitHub releases when it starts.
   - Seven bosses, each with a signature move and a second-phase move (leaps, a whirlwind, a drowning scream, grave lines, a hammer march).
 - **Progression:**
   - Relics and gear (elemental weapons, armour finishes, rarities).
+  - An inventory (I): gear you find goes into your bag, you swap your weapon and armour with anything in it, and everything is sold for souls when the run ends.
   - Souls spent at the walkable camp.
   - Class XP and skill points.
   - Difficulty from Easy to Torment X.
@@ -42,6 +43,7 @@ The game updates itself from GitHub releases when it starts.
 - **Co-op:** Steam invites (test App ID 480) or LAN / direct IP (UDP 27789). The host runs enemies, rooms and damage; each player owns their own movement, dodges and health.
 
 ## Look and motion
+- **Interface:** dark-fantasy menus and HUD drawn in code (framed panels, bronze buttons, gradient bars), Cinzel and Alegreya Sans fonts, painted ability icons.
 - **Characters:** Mixamo scans for the heroes and enemies, with motion-captured animation for movement, attacks, casts, hits, deaths, knockdowns and get-ups, starts, stops and turns. Captured moves keep their own footwork and travel, so swings step in and leaps follow their arc.
 - **Animation on top of the clips:**
   - Each walk and run is measured on the body that plays it, so feet don't slide.
@@ -67,6 +69,7 @@ The game updates itself from GitHub releases when it starts.
 | Sprint | Shift | Left stick click |
 | Lock on | Tab / middle mouse | LB / right stick click |
 | Interact / take gear | F / G | D-pad up / down |
+| Inventory | I | D-pad down (nothing on offer) |
 | Map | M | D-pad left / right |
 | Photo mode | P | Back |
 | Menu | Esc | Start |
@@ -92,3 +95,4 @@ The game updates itself from GitHub releases when it starts.
 - Mixamo characters and animations (Adobe).
 - Freesound CC0 sounds and music (see `Resources/Audio/CREDITS.txt`).
 - Icons from game-icons.net (CC BY 3.0; see `Resources/Art/Icons/CREDITS.txt`).
+- Fonts: Cinzel and Alegreya Sans (SIL Open Font License; see `Resources/Fonts`).

@@ -91,26 +91,64 @@ namespace AshenCrown
         {
             k = Screen.height / 1080f;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+            // text in Alegreya Sans (its bold cut for bold styles), titles in Cinzel (UiSkin)
             GUIStyle S(int size, FontStyle fs, TextAnchor a, Color c) =>
-                new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(size * k), fontStyle = fs, alignment = a, normal = { textColor = c }, wordWrap = true, richText = true };
-            title = S(96, FontStyle.Bold, TextAnchor.MiddleCenter, Gold);
-            big = S(34, FontStyle.Bold, TextAnchor.MiddleCenter, Gold);
+                new GUIStyle(GUI.skin.label) { font = fs == FontStyle.Bold && UiSkin.BodyBold ? UiSkin.BodyBold : UiSkin.Body, fontSize = Mathf.RoundToInt(size * 1.08f * k), fontStyle = UiSkin.Body ? FontStyle.Normal : fs, alignment = a, normal = { textColor = c }, wordWrap = true, richText = true };
+            GUIStyle T(int size, Color c) =>
+                new GUIStyle(GUI.skin.label) { font = UiSkin.Title, fontSize = Mathf.RoundToInt(size * (UiSkin.Title ? 0.9f : 1f) * k), fontStyle = UiSkin.Title ? FontStyle.Normal : FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = c }, wordWrap = true, richText = true };
+            title = T(96, Gold);
+            big = T(34, Gold);
             label = S(22, FontStyle.Normal, TextAnchor.UpperLeft, new Color(0.9f, 0.86f, 0.8f));
             small = S(17, FontStyle.Normal, TextAnchor.UpperLeft, new Color(0.8f, 0.76f, 0.7f));
             center = S(24, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
             num = S(24, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-            button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(24 * k), fontStyle = FontStyle.Bold };
-            button.normal.textColor = Gold; button.hover.textColor = Color.white;
+            button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(21 * k) };
             panel = new GUIStyle();
         }
 
-        void Box(Rect r, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = old; }
+        /// <summary>A filled rectangle; the menu panel colour draws the framed panel (UiSkin) instead.</summary>
+        void Box(Rect r, Color c)
+        {
+            if (c == Panel && UiSkin.PanelStyle != null) { if (Event.current.type == EventType.Repaint) UiSkin.PanelStyle.Draw(r, false, false, false, false); return; }
+            var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, white); GUI.color = old;
+        }
 
+        /// <summary>An inset slot with a bronze line (hot: lit gold); `edge` paints a coloured inner border (rarity).</summary>
+        void Slot(Rect r, bool hot, Color? edge = null)
+        {
+            if (Event.current.type == EventType.Repaint) (hot ? UiSkin.SlotHot : UiSkin.SlotStyle)?.Draw(r, false, false, false, false);
+            if (edge.HasValue)
+            {
+                var e = edge.Value; e.a = hot ? 0.95f : 0.6f;
+                float t = 2 * k;
+                Box(new Rect(r.x + 3 * k, r.y + 3 * k, r.width - 6 * k, t), e); Box(new Rect(r.x + 3 * k, r.yMax - 3 * k - t, r.width - 6 * k, t), e);
+                Box(new Rect(r.x + 3 * k, r.y + 3 * k, t, r.height - 6 * k), e); Box(new Rect(r.xMax - 3 * k - t, r.y + 3 * k, t, r.height - 6 * k), e);
+            }
+        }
+
+        /// <summary>A bar in a framed inset: gradient fill, a gloss on the upper half, a bright tip.</summary>
         void Bar(Rect r, float frac, Color c, string text = null)
         {
-            Box(r, new Color(0, 0, 0, 0.7f));
-            Box(new Rect(r.x + 2, r.y + 2, (r.width - 4) * Mathf.Clamp01(frac), r.height - 4), c);
-            if (text != null) GUI.Label(r, text, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } });
+            if (Event.current.type == EventType.Repaint && UiSkin.BarBack != null) UiSkin.BarBack.Draw(r, false, false, false, false);
+            else Box(r, new Color(0, 0, 0, 0.7f));
+            float p = Mathf.Max(2f, 3f * k);
+            var fr = new Rect(r.x + p, r.y + p, (r.width - 2 * p) * Mathf.Clamp01(frac), r.height - 2 * p);
+            if (fr.width > 0.5f)
+            {
+                var old = GUI.color;
+                GUI.color = c; GUI.DrawTexture(fr, UiSkin.BarFill ? UiSkin.BarFill : white);
+                GUI.color = Color.white;
+                if (UiSkin.Gloss) GUI.DrawTexture(new Rect(fr.x, fr.y, fr.width, fr.height * 0.5f), UiSkin.Gloss);
+                GUI.color = new Color(1f, 0.95f, 0.8f, 0.55f); GUI.DrawTexture(new Rect(fr.xMax - 2 * k, fr.y, 2 * k, fr.height), white);
+                GUI.color = old;
+            }
+            if (text != null)
+            {
+                var st = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(0, 0, 0, 0.8f) } };
+                GUI.Label(new Rect(r.x + 1.5f * k, r.y + 1.5f * k, r.width, r.height), text, st);
+                st.normal.textColor = Color.white;
+                GUI.Label(r, text, st);
+            }
         }
 
         // gamepad cursor for menus: the left stick moves it, A clicks the button under it
@@ -121,17 +159,27 @@ namespace AshenCrown
         bool Button(Rect r, string text)
         {
             bool hot = PadMenus && r.Contains(padCursor);
-            var st = hot ? new GUIStyle(button) { normal = button.hover } : button;
+            var st = Fit(hot ? new GUIStyle(button) { normal = button.hover } : button, text, r.width);
             bool b = GUI.Button(r, text, st);
             if (hot && padClick && Event.current.type == EventType.Repaint) { padClick = false; b = true; }
             if (b) Sfx.Ui("click");
             return b;
         }
 
+        /// <summary>The style with its font shrunk until the text fits the width (Cinzel runs wide).</summary>
+        GUIStyle Fit(GUIStyle st, string text, float width)
+        {
+            var c = new GUIContent(text);
+            if (st.CalcSize(c).x <= width - 4) return st;
+            var s = new GUIStyle(st);
+            while (s.fontSize > 9 && s.CalcSize(c).x > width - 4) s.fontSize--;
+            return s;
+        }
+
         /// <summary>A pressed-looking button for option rows (graphics preset, frame cap).</summary>
         bool Toggle(Rect r, bool on, string text)
         {
-            if (on) Box(r, new Color(0.45f, 0.33f, 0.15f, 0.9f));
+            if (on) { GUI.Button(r, text, Fit(new GUIStyle(button) { normal = button.onNormal, hover = button.onHover }, text, r.width)); return false; }
             return Button(r, text) && !on;
         }
 
@@ -139,7 +187,8 @@ namespace AshenCrown
         {
             var g = Game.I;
             CampKeys(g);
-            if (Controls.Pause && g.state == GameState.Play && !photo) MenuOpen = !MenuOpen;
+            if (Controls.Pause && invOpen) invOpen = false;
+            else if (Controls.Pause && g.state == GameState.Play && !photo) MenuOpen = !MenuOpen;
             // pad cursor
             if (PadMenus)
             {
@@ -155,8 +204,14 @@ namespace AshenCrown
             if (photo && g.state != GameState.Play) SetPhoto(false);
             if (photo && Input.GetKeyDown(KeyCode.Escape)) SetPhoto(false);
             if (g.offerT > 0) g.offerT -= Time.deltaTime;
-            if (g.state == GameState.Play && !MenuOpen && Controls.TakeGear) g.TakeOffer();
-            if (g.state != GameState.Play) MenuOpen = false;
+            // G / D-pad down takes what was just found; I (or D-pad down with nothing on offer) opens the bag
+            bool offering = g.offerT > 0 && g.offerSlot >= 0 && g.me != null && g.me.offer[g.offerSlot].valid;
+            if (g.state == GameState.Play && !MenuOpen && !photo)
+            {
+                if (Controls.Inventory || (Controls.UsingPad && Controls.TakeGear && !offering && !invOpen) || (invOpen && Controls.UsingPad && Controls.TakeGear)) { invOpen = !invOpen; invSel = -1; Sfx.Ui("click"); }
+                else if (Controls.TakeGear) g.TakeOffer();
+            }
+            if (g.state != GameState.Play) { MenuOpen = false; invOpen = false; }
         }
 
         // ------------------------------------------------------------ loading screen
@@ -229,6 +284,7 @@ namespace AshenCrown
 
         void HudGUI()
         {
+            GUI.skin = UiSkin.Get();
             Styles();
             if (Loading) return;
             var g = Game.I;
@@ -239,12 +295,12 @@ namespace AshenCrown
             {
                 case GameState.Menu: MainMenu(g); break;
                 case GameState.Lobby: if (g.InCamp) CampHud(g); else Lobby(g); break;
-                case GameState.Play: Play(g); if (MenuOpen) Pause(g); break;
+                case GameState.Play: Play(g); if (invOpen && !MenuOpen) Inventory(g); if (MenuOpen) Pause(g); break;
                 case GameState.End: Play(g); End(g); break;
             }
             Toasts();
             if (g.state == GameState.Play && !MenuOpen) { TutorialPanel(); LorePanel(); }
-            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen)
+            if (g.noticeT > 0 && !string.IsNullOrEmpty(g.notice) && !MenuOpen && !campOpen && !skillsOpen && !settingsOpen && !invOpen)
             {
                 var c = GUI.color;
                 float alpha = Mathf.Clamp01(g.noticeT);
@@ -460,7 +516,7 @@ namespace AshenCrown
                 var cd = ClassDef.All[i];
                 var tr = new Rect(r.x + 24 * k + i * 172 * k, r.y + 70 * k, 164 * k, 40 * k);
                 if (cd.id == c) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), cd.color);
-                if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = cd.id == c ? FontStyle.Bold : FontStyle.Normal })) { skillView = cd.id; Sfx.Ui("click"); }
+                if (GUI.Button(tr, $"{cd.name} · {Skills.Level(cd.id)}", Fit(new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), normal = cd.id == c ? GUI.skin.button.onNormal : GUI.skin.button.normal }, $"{cd.name} · {Skills.Level(cd.id)}", tr.width))) { skillView = cd.id; Sfx.Ui("click"); }
             }
             // level and xp bar
             var xb = new Rect(r.xMax - 520 * k, r.y + 74 * k, 360 * k, 18 * k);
@@ -595,8 +651,8 @@ namespace AshenCrown
             if (g.net == null) GUI.Label(new Rect(x - 60 * k, y + bh + 2 * k, bw + 120 * k, 24 * k), "Solo runs are saved at the start of each floor", new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
             y += bh + 30 * k;
             GUI.Label(new Rect(x - 160 * k, y, bw + 320 * k, 200 * k),
-                "<b>Keyboard</b>  WASD move · Shift sprint · Mouse look · Space dodge · LMB attack (hold to charge) · Q/RMB, E, C abilities · R ultimate · F use · G take gear · Tab lock on · P photo mode\n\n" +
-                "<b>Gamepad</b>  L stick move (click: sprint) · R stick look · A dodge · RT attack (hold to charge) · X, Y, B abilities · LT ultimate · D-pad \u2191 use · D-pad \u2193 take gear · D-pad \u2190\u2192 map · LB lock on · Back photo mode",
+                "<b>Keyboard</b>  WASD move · Shift sprint · Mouse look · Space dodge · LMB attack (hold to charge) · Q/RMB, E, C abilities · R ultimate · F use · G take gear · I bag · Tab lock on · P photo mode\n\n" +
+                "<b>Gamepad</b>  L stick move (click: sprint) · R stick look · A dodge · RT attack (hold to charge) · X, Y, B abilities · LT ultimate · D-pad \u2191 use · D-pad \u2193 take gear / bag · D-pad \u2190\u2192 map · LB lock on · Back photo mode",
                 new GUIStyle(small) { alignment = TextAnchor.UpperCenter, wordWrap = true });
         }
 
@@ -605,7 +661,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
-            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {Castle.FloorsPerAct}).") + $"\nSouls gathered: {Camp.runSouls}  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {Castle.FloorsPerAct}).") + $"\nSouls gathered: {Camp.runSouls}" + (g.lastSaleCount > 0 ? $"  ·  gear sold: {g.lastSaleCount} pieces for {g.lastSaleSouls}" : "") + $"  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             if (g.me != null)
             {
                 var cd = ClassDef.Get(g.me.cls);
@@ -798,14 +854,14 @@ namespace AshenCrown
             {
                 var ab = hero.Ability(s);
                 var r = new Rect(sx + s * (sw + gap), sy, sw, sw);
-                Box(new Rect(r.x - 2 * k, r.y - 2 * k, r.width + 4 * k, r.height + 4 * k), s == 4 ? hero.def.color * 0.9f : new Color(0, 0, 0, 0.8f));
+                Slot(new Rect(r.x - 5 * k, r.y - 5 * k, r.width + 10 * k, r.height + 10 * k), s == 4, s == 4 ? hero.def.color : (Color?)null);
                 var ic = Art.Icon(ab.name);
                 if (ic) GUI.DrawTexture(r, ic);
                 else { Box(r, Panel); GUI.Label(new Rect(r.x + 4 * k, r.y + 8 * k, r.width - 8 * k, 50 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold, fontSize = Mathf.RoundToInt(14 * k) }); }
                 // name above the slot, key in a chip at the corner
                 GUI.Label(new Rect(r.x - 10 * k, r.y - 22 * k, r.width + 20 * k, 20 * k), ab.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(13 * k), normal = { textColor = new Color(0.9f, 0.86f, 0.78f, 0.85f) } });
-                var kr = new Rect(r.xMax - 30 * k, r.yMax - 24 * k, 30 * k, 24 * k);
-                Box(kr, new Color(0, 0, 0, 0.75f));
+                var kr = new Rect(r.xMax - 34 * k, r.yMax - 26 * k, 34 * k, 26 * k);
+                Slot(kr, false);
                 GUI.Label(kr, Controls.SlotKeys[s], new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(14 * k), fontStyle = FontStyle.Bold, normal = { textColor = Gold } });
                 if (hero.cd[s] > 0)
                 {
@@ -840,7 +896,8 @@ namespace AshenCrown
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 6 * k, pr.width - 30 * k, 30 * k), $"Found: <b><color=#{hex}>{off.Name(g.me.cls)}</color></b>", label);
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 36 * k, pr.width - 30 * k, 26 * k), off.Describe(), small);
                 GUI.Label(new Rect(pr.x + 18 * k, pr.y + 62 * k, pr.width - 30 * k, 26 * k),
-                    $"<b><color=#eec777>[{Controls.GearKey}] Equip</color></b>   ·   now: {(cur.valid ? cur.Name(g.me.cls) : "starting gear")}   ·   {Mathf.CeilToInt(g.offerT)} s", small);
+                    (cur.valid ? $"<b><color=#eec777>[{Controls.GearKey}] Take</color></b> (into your bag, swap it with {Controls.BagKey})   ·   now: {cur.Name(g.me.cls)}"
+                               : $"<b><color=#eec777>[{Controls.GearKey}] Equip</color></b>   ·   now: starting gear") + $"   ·   {Mathf.CeilToInt(g.offerT)} s", small);
             }
         }
 

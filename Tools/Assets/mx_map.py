@@ -267,7 +267,7 @@ S = {
     }),
     'Magic': dict(H2, **MG_LOCO, **{
         **UNF, 'Boss_Roar': 'MX_MG_Channel', 'Boss_Cast': 'MX_MG_Channel', 'Boss_Slam': 'MX_MG_Area', 'Boss_Move': 'MX_MG_Cast2H',
-        'Idle_Loop': 'MX_MG_Idle', 'Sword_Idle': 'MX_MG_Idle', 'Spell_Simple_Idle_Loop': 'MX_MG_Idle2', 'Idle_Shield_Loop': 'MX_MG_Idle',
+        'Idle_Loop': 'MX_MG_Idle', 'Sword_Idle': 'MX_MG_Idle', 'Zombie_Idle_Loop': 'MX_MG_Idle', 'Spell_Simple_Idle_Loop': 'MX_MG_Idle2', 'Idle_Shield_Loop': 'MX_MG_Idle',
         'Spell_Simple_Shoot': 'MX_MG_Cast1H', 'OverhandThrow': 'MX_MG_Cast2H', 'Flourish_Pyro': 'MX_WideCast',
         'Cast_A': 'MX_MG_Cast1H', 'Cast_B': 'MX_MG_Atk1H2', 'Cast_C': 'MX_MG_Atk1H3',
         'Hit_Head': 'MX_ReactLeft',

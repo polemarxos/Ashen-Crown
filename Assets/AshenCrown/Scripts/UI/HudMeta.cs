@@ -84,12 +84,12 @@ namespace AshenCrown
         {
             var r = new Rect(px, py, 420 * k, 92 * k);
             Box(r, Panel);
-            GUI.Label(new Rect(r.x + 12 * k, r.y + 4 * k, 200 * k, 26 * k), "<b>Difficulty</b>", label);
+            GUI.Label(new Rect(r.x + 12 * k, r.y + 2 * k, 200 * k, 26 * k), "<b>Difficulty</b>", new GUIStyle(label) { fontSize = Mathf.RoundToInt(19 * k) });
             if (g.IsHost)
             {
                 float bw = (r.width - 24 * k) / 3;
                 for (int i = 0; i < 3; i++)
-                    if (Toggle(new Rect(r.x + 12 * k + i * bw, r.y + 32 * k, bw - 6 * k, 30 * k), (int)Difficulty.level == i, ((Diff)i).ToString()))
+                    if (Toggle(new Rect(r.x + 12 * k + i * bw, r.y + 34 * k, bw - 6 * k, 30 * k), (int)Difficulty.level == i, ((Diff)i).ToString()))
                     { Difficulty.level = (Diff)i; if (Difficulty.level != Diff.Hard) Difficulty.torment = 0; Difficulty.Save(); g.LobbyChanged(); }
                 if (Difficulty.level == Diff.Hard && Difficulty.tormentUnlocked > 0)
                 {
@@ -265,7 +265,7 @@ namespace AshenCrown
             {
                 var tr = new Rect(r.x + 24 * k + i * 250 * k, r.y + 66 * k, 240 * k, 40 * k);
                 if (journalTab == i) Box(new Rect(tr.x, tr.yMax - 4 * k, tr.width, 4 * k), Gold);
-                if (GUI.Button(tr, tabs[i], new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), fontStyle = journalTab == i ? FontStyle.Bold : FontStyle.Normal })) { journalTab = i; journalScroll = Vector2.zero; Sfx.Ui("click"); }
+                if (GUI.Button(tr, tabs[i], Fit(new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(17 * k), normal = journalTab == i ? GUI.skin.button.onNormal : GUI.skin.button.normal }, tabs[i], tr.width))) { journalTab = i; journalScroll = Vector2.zero; Sfx.Ui("click"); }
             }
             var view = new Rect(r.x + 20 * k, r.y + 120 * k, r.width - 40 * k, r.height - 200 * k);
             if (journalTab == 0)

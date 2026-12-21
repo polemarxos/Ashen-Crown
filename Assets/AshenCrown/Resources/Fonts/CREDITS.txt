@@ -1,0 +1,3 @@
+Fonts (SIL Open Font License 1.1, see the OFL texts in this folder):
+- Cinzel-Bold.ttf: Cinzel by Natanael Gama (static 700 instance made with fontTools)
+- AlegreyaSans-Medium.ttf, AlegreyaSans-Bold.ttf: Alegreya Sans by Huerta Tipografica
