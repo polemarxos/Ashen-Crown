@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -104,6 +106,76 @@ namespace AshenCrown
                 // would have to slide home again)
                 rmKind = 3; rmScale = Mathf.Min(1f, 0.4f / end.magnitude); rmLimit = 0.45f;
             }
+        }
+
+        Mesh telBake; SkinnedMeshRenderer[] telSmr;
+        /// <summary>Test telemetry: the lowest point of the skinned mesh near each foot (world y), from the posed mesh itself.</summary>
+        public string MeshSoles()
+        {
+            if (telSmr == null) telSmr = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (!telBake) telBake = new Mesh();
+            float l = float.PositiveInfinity, r = float.PositiveInfinity;
+            var fl = footL ? footL.position : transform.position; var fr = footR ? footR.position : transform.position;
+            var verts = new List<Vector3>();
+            foreach (var smr in telSmr)
+            {
+                if (!smr || !smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                smr.BakeMesh(telBake, false);
+                telBake.GetVertices(verts);
+                var m = smr.transform.localToWorldMatrix;
+                foreach (var v in verts)
+                {
+                    var w = m.MultiplyPoint3x4(v);
+                    if (w.y > fl.y + 0.03f && w.y > fr.y + 0.03f) continue;
+                    if (w.y < Mathf.Min(fl.y, fr.y) - 0.3f) continue;   // stray vertices (unweighted, masked) far under the body
+                    float dl = new Vector2(w.x - fl.x, w.z - fl.z).sqrMagnitude, dr = new Vector2(w.x - fr.x, w.z - fr.z).sqrMagnitude;
+                    if (dl < 0.04f && dl <= dr) l = Mathf.Min(l, w.y);
+                    else if (dr < 0.04f) r = Mathf.Min(r, w.y);
+                }
+            }
+            return FormattableString.Invariant($"{(float.IsInfinity(l) ? float.NaN : l):0.000},{(float.IsInfinity(r) ? float.NaN : r):0.000}");
+        }
+
+        /// <summary>Test telemetry, one CSV row: the leading base clip and its weight, the step rate, stride trim, hip drop,
+        /// each foot (world x,y,z, ground y under it, knee angle) and the pre-IK feet.</summary>
+        public string Telemetry()
+        {
+            string lead = "-"; float lw = 0f;
+            for (int i = 0; i < baseMix.weights.Count; i++)
+                if (baseMix.weights[i] > lw) { lw = baseMix.weights[i]; lead = baseMix.clipOf[i] ?? "?"; }
+            string Foot(Transform th, Transform ca, Transform fo, Vector3 pre)
+            {
+                if (!fo) return "0,0,0,0,0,0,0,0";
+                var p = fo.position; float gy = float.NaN;
+                if (Physics.Raycast(p + Vector3.up * 1f, Vector3.down, out var h, 3f, Layers.SolidMask, QueryTriggerInteraction.Ignore)) gy = h.point.y;
+                float knee = Vector3.Angle(ca.position - th.position, fo.position - ca.position);
+                return FormattableString.Invariant($"{p.x:0.000},{p.y:0.000},{p.z:0.000},{gy:0.000},{knee:0.0},{pre.x:0.000},{pre.y:0.000},{pre.z:0.000}");
+            }
+            return FormattableString.Invariant($"{lead},{lw:0.00},{phaseRate:0.000},{strideMul:0.000},{hipOff:0.000},{ankle:0.000},{transform.position.y:0.000},")
+                + Foot(thighL, calfL, footL, aFL) + "," + Foot(thighR, calfR, footR, aFR);
+        }
+
+        // ------------------------------------------------------------ the body on the ground
+
+        float groundGap; int hasCC = -1;
+        /// <summary>
+        /// A character controller keeps its capsule a skin's width (8 cm) off the ground, and on a slope the
+        /// capsule's lowest point is beside its centre, so a body drawn at the controller's position hovers. The
+        /// rig lowers itself onto the ground actually under it (never more than 15 cm; bodies without a controller are also lifted up to 25 cm out of a hill).
+        /// </summary>
+        void StandOnGround()
+        {
+            var par = transform.parent;
+            if (!par || dead) return;
+            float want = 0f;
+            var o = par.position;
+            if (Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var hit, 0.8f, Layers.SolidMask, QueryTriggerInteraction.Ignore))
+                // bodies without a controller (enemies placed by the host) may also stand a little low on a hill: lift them
+                want = Mathf.Clamp(o.y - hit.point.y, (hasCC < 0 ? (hasCC = par.GetComponent<CharacterController>() ? 1 : 0) : hasCC) == 1 ? 0f : -0.25f, 0.15f);
+            float dt = Time.deltaTime;
+            groundGap = dt > 0f ? Mathf.Lerp(groundGap, want, 1f - Mathf.Exp(-20f * dt)) : want;
+            var lp = transform.localPosition;
+            transform.localPosition = new Vector3(lp.x, -groundGap, lp.z);
         }
 
         // ------------------------------------------------------------ planted feet
