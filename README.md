@@ -6,7 +6,7 @@ Built with Unity 6000.0.84f1 (built-in render pipeline).
 Fight through five floors of a burning kingdom (the castle courtyard, a drowned wood, a marsh, a mountain pass, the catacombs and a forge) to the Ashen King's throne. Each run is about 40–60 minutes.
 
 ## Download
-Get `AshenCrown-Windows.zip` from [Releases](../../releases/latest), unzip it and run `AshenCrown.exe`.
+Get `AshenCrown-Setup-x.y.z.exe` (installer: own folder, Start menu entry, uninstall from Windows Settings, no administrator needed) or `AshenCrown-Windows.zip` (unzip it into a folder of its own and run `AshenCrown.exe`) from [Releases](../../releases/latest).
 The game updates itself from GitHub releases when it starts.
 
 ## The game
@@ -75,7 +75,7 @@ The game updates itself from GitHub releases when it starts.
 | Menu | Esc | Start |
 
 ## Builds and tests
-- **Release builds:** every push to `main` builds Windows with GameCI (`.github/workflows/build.yml`) and publishes a release `v<version.txt>.<run>` with `AshenCrown-Windows.zip`.
+- **Release builds:** every push to `main` builds Windows with GameCI (`.github/workflows/build.yml`) and publishes a release `v<version.txt>.<run>` with `AshenCrown-Windows.zip`; a second job on Windows then adds `AshenCrown-Setup-<version>.exe` (Inno Setup, `installer/AshenCrown.iss`).
 - **Visual tests:** `Visual test` (`.github/workflows/visual.yml`, run by hand) builds Linux, lets the game play itself (`-autotest <scenario>`) under a virtual display and uploads screenshots and logs.
   - **Scenarios:** `all`, `gui`, `coop` (a host and a client over UDP), `events`, `anim`, `moves`, `pose`, `fights`, `lineup`, `skills`, `boss`, `balance`, `world1`–`world3`.
   - **What fails a run:** missing clips, motion that isn't motion capture on a scanned body, skating feet and bad weapon grips are all reported as errors.
