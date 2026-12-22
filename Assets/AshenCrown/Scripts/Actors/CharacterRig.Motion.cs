@@ -127,6 +127,7 @@ namespace AshenCrown
                 {
                     var w = m.MultiplyPoint3x4(v);
                     if (w.y > fl.y + 0.03f && w.y > fr.y + 0.03f) continue;
+                    if (w.y < Mathf.Min(fl.y, fr.y) - 0.3f) continue;   // stray vertices (unweighted, masked) far under the body
                     float dl = new Vector2(w.x - fl.x, w.z - fl.z).sqrMagnitude, dr = new Vector2(w.x - fr.x, w.z - fr.z).sqrMagnitude;
                     if (dl < 0.04f && dl <= dr) l = Mathf.Min(l, w.y);
                     else if (dr < 0.04f) r = Mathf.Min(r, w.y);
