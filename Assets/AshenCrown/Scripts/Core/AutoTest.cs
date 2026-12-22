@@ -1225,12 +1225,13 @@ namespace AshenCrown
             yield return new WaitForSeconds(1.5f);
             int fr0 = Time.captureFramerate;
             var eof = new WaitForEndOfFrame();
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = false;   // nothing to look at: only the numbers, and the CPU renderer is slow
             foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
             {
                 g.SetClass(cls);
                 yield return new WaitForSeconds(1f);
                 foreach (var (mode, stick, spr) in new[] { ("run", 1f, false), ("sprint", 1f, true), ("walk", 0.4f, false) })
-                    foreach (var m in new[] { 0.6f, 0.75f, 0.9f, 1.0f, 1.1f, 1.25f, 1.4f, 1.6f })
+                    foreach (var m in new[] { 0.7f, 0.85f, 1.0f, 1.15f, 1.3f })
                     {
                         var h = g.me.hero;
                         h.Teleport(g.camp.center + new Vector3(-9f, 0, -6f)); h.yaw = 50f; h.transform.rotation = Quaternion.Euler(0, 50f, 0);
@@ -1244,7 +1245,8 @@ namespace AshenCrown
                         {
                             h.autoMove = dir * stick; h.autoSprint = spr;
                             yield return eof;
-                            var fl = h.rig.Bone("foot_l").position; var frp = h.rig.Bone("foot_r").position; var b = h.Pos;
+                            // the ball of the foot: in a run the ankle rolls forward over it while the foot is down
+                            var fl = (h.rig.Bone("ball_l") ?? h.rig.Bone("foot_l")).position; var frp = (h.rig.Bone("ball_r") ?? h.rig.Bone("foot_r")).position; var b = h.Pos;
                             if (init && i > 50)
                             {
                                 float sp = Hero.Flat(b - pb).magnitude * 60f;
@@ -1263,6 +1265,7 @@ namespace AshenCrown
                     }
             }
             CharacterRig.TestRateMul = 1f;
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = true;
         }
 
         /// <summary>
