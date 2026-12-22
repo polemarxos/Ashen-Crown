@@ -128,11 +128,11 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ the body on the ground
 
-        float groundGap;
+        float groundGap; int hasCC = -1;
         /// <summary>
         /// A character controller keeps its capsule a skin's width (8 cm) off the ground, and on a slope the
         /// capsule's lowest point is beside its centre, so a body drawn at the controller's position hovers. The
-        /// rig lowers itself onto the ground actually under it (never more than 15 cm, never up).
+        /// rig lowers itself onto the ground actually under it (never more than 15 cm; bodies without a controller are also lifted up to 25 cm out of a hill).
         /// </summary>
         void StandOnGround()
         {
@@ -141,7 +141,8 @@ namespace AshenCrown
             float want = 0f;
             var o = par.position;
             if (Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var hit, 0.8f, Layers.SolidMask, QueryTriggerInteraction.Ignore))
-                want = Mathf.Clamp(o.y - hit.point.y, 0f, 0.15f);
+                // bodies without a controller (enemies placed by the host) may also stand a little low on a hill: lift them
+                want = Mathf.Clamp(o.y - hit.point.y, (hasCC < 0 ? (hasCC = par.GetComponent<CharacterController>() ? 1 : 0) : hasCC) == 1 ? 0f : -0.25f, 0.15f);
             float dt = Time.deltaTime;
             groundGap = dt > 0f ? Mathf.Lerp(groundGap, want, 1f - Mathf.Exp(-20f * dt)) : want;
             var lp = transform.localPosition;
