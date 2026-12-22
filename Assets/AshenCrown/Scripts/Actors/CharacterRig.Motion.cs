@@ -120,9 +120,9 @@ namespace AshenCrown
             foreach (var smr in telSmr)
             {
                 if (!smr || !smr.enabled || !smr.gameObject.activeInHierarchy) continue;
-                smr.BakeMesh(telBake, true);
+                smr.BakeMesh(telBake, false);
                 telBake.GetVertices(verts);
-                var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                var m = smr.transform.localToWorldMatrix;
                 foreach (var v in verts)
                 {
                     var w = m.MultiplyPoint3x4(v);

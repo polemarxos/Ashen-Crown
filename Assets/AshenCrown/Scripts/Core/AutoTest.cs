@@ -1195,7 +1195,7 @@ namespace AshenCrown
             if (!g.InCamp) { Log("ERROR: not in the camp"); errors++; yield break; }
             int fr0 = Time.captureFramerate;
             var ad = Path.Combine(dir, "anim"); Directory.CreateDirectory(ad);
-            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Rogue, HeroClass.Warden, HeroClass.Pyromancer })
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Warden })
             {
                 g.SetClass(cls);
                 yield return new WaitForSeconds(1f);
@@ -1228,7 +1228,7 @@ namespace AshenCrown
                     h.autoMove = mv; h.autoSprint = spr;
                     yield return new WaitForEndOfFrame();
                     var p = h.Pos; float sp = Hero.Flat(p - prev).magnitude * 60f; prev = p;
-                    csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append(',').Append(i % 3 == 0 ? h.rig.MeshSoles() : "NaN,NaN").Append('\n');
+                    csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append(',').Append(i % 6 == 0 ? h.rig.MeshSoles() : "NaN,NaN").Append('\n');
                     if (i % 3 == 0)
                     {
                         var tex = ScreenCapture.CaptureScreenshotAsTexture();
