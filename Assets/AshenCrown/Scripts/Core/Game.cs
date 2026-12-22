@@ -577,9 +577,9 @@ namespace AshenCrown
 
         public PlayerInfo Player(int pid) => players.Find(p => p.pid == pid);
 
-        public bool enemiesNear(Vector3 p, float r)
+        public bool enemiesNear(Vector3 p, float r, bool realOnly = false)
         {
-            foreach (var e in enemies.Values) if (e && e.Alive && Hero.Flat(e.transform.position - p).sqrMagnitude < r * r) return true;
+            foreach (var e in enemies.Values) if (e && e.Alive && !(realOnly && e.dummy) && Hero.Flat(e.transform.position - p).sqrMagnitude < r * r) return true;
             return false;
         }
 
