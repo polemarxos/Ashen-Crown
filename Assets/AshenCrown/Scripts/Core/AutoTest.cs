@@ -1207,7 +1207,7 @@ namespace AshenCrown
                 yield return new WaitForSeconds(0.6f);
                 Time.captureFramerate = 60;
                 string n = cls.ToString().ToLowerInvariant();
-                var csv = new System.Text.StringBuilder("frame,t,phase,x,y,z,speed,lead,leadW,rate,stride,hip,ankle,rootY,lx,ly,lz,lg,lknee,plx,ply,plz,rx,ry,rz,rg,rknee,prx,pry,prz\n");
+                var csv = new System.Text.StringBuilder("frame,t,phase,x,y,z,speed,lead,leadW,rate,stride,hip,ankle,rootY,lx,ly,lz,lg,lknee,plx,ply,plz,rx,ry,rz,rg,rknee,prx,pry,prz,meshL,meshR\n");
                 Vector3 prev = h.Pos;
                 const int N = 600;   // 10 s
                 for (int i = 0; i < N; i++)
@@ -1228,7 +1228,7 @@ namespace AshenCrown
                     h.autoMove = mv; h.autoSprint = spr;
                     yield return new WaitForEndOfFrame();
                     var p = h.Pos; float sp = Hero.Flat(p - prev).magnitude * 60f; prev = p;
-                    csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append('\n');
+                    csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append(',').Append(i % 3 == 0 ? h.rig.MeshSoles() : "NaN,NaN").Append('\n');
                     if (i % 3 == 0)
                     {
                         var tex = ScreenCapture.CaptureScreenshotAsTexture();

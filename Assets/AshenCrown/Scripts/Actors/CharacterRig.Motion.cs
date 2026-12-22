@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -105,6 +106,33 @@ namespace AshenCrown
                 // would have to slide home again)
                 rmKind = 3; rmScale = Mathf.Min(1f, 0.4f / end.magnitude); rmLimit = 0.45f;
             }
+        }
+
+        Mesh telBake; SkinnedMeshRenderer[] telSmr;
+        /// <summary>Test telemetry: the lowest point of the skinned mesh near each foot (world y), from the posed mesh itself.</summary>
+        public string MeshSoles()
+        {
+            if (telSmr == null) telSmr = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (!telBake) telBake = new Mesh();
+            float l = float.PositiveInfinity, r = float.PositiveInfinity;
+            var fl = footL ? footL.position : transform.position; var fr = footR ? footR.position : transform.position;
+            var verts = new List<Vector3>();
+            foreach (var smr in telSmr)
+            {
+                if (!smr || !smr.enabled || !smr.gameObject.activeInHierarchy) continue;
+                smr.BakeMesh(telBake, true);
+                telBake.GetVertices(verts);
+                var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+                foreach (var v in verts)
+                {
+                    var w = m.MultiplyPoint3x4(v);
+                    if (w.y > fl.y + 0.03f && w.y > fr.y + 0.03f) continue;
+                    float dl = new Vector2(w.x - fl.x, w.z - fl.z).sqrMagnitude, dr = new Vector2(w.x - fr.x, w.z - fr.z).sqrMagnitude;
+                    if (dl < 0.04f && dl <= dr) l = Mathf.Min(l, w.y);
+                    else if (dr < 0.04f) r = Mathf.Min(r, w.y);
+                }
+            }
+            return FormattableString.Invariant($"{(float.IsInfinity(l) ? float.NaN : l):0.000},{(float.IsInfinity(r) ? float.NaN : r):0.000}");
         }
 
         /// <summary>Test telemetry, one CSV row: the leading base clip and its weight, the step rate, stride trim, hip drop,
