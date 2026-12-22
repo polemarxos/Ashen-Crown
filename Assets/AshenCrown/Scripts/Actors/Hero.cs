@@ -820,6 +820,10 @@ namespace AshenCrown
             yield return Quaternion.Euler(0, -12, 0) * d;
         }
 
+        /// <summary>Animation debug log: this hero's movement state (velocity, sprint, roll, guard, cast lock, lock-on, stamina, local or remote).</summary>
+        public string Telemetry() => System.FormattableString.Invariant(
+            $"{(local ? 1 : 0)},{curVel.x:0.00},{curVel.z:0.00},{(sprinting ? 1 : 0)},{rollT:0.00},{guardT:0.00},{castLock:0.00},{(Game.I.cam.Locked ? 1 : 0)},{stamina:0},{yaw:0.0}");
+
         public void Teleport(Vector3 p)
         {
             p.y = 0;

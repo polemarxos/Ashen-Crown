@@ -108,6 +108,41 @@ namespace AshenCrown
             }
         }
 
+        /// <summary>More telemetry for the in-game recorder: moving, the one-shot playing, how far the body was lowered to the ground.</summary>
+        public string TelemetryExtra() => FormattableString.Invariant($"{(moving ? 1 : 0)},{(oneShot ?? "-").Replace(',', ' ')},{groundGap:0.000}");
+
+        /// <summary>Animation debug log, the whole picture: the three strongest base clips (name:weight:cycle),
+        /// the action (clip, layer weight, cycle, legs, upper-only), facing (body yaw, model yaw, turn rate, turning),
+        /// lean, hip drop, ground lowering, root-motion offset, head turn from the body, weapon grip angle.</summary>
+        public string TelemetryFull()
+        {
+            var top = new List<(float w, string s)>();
+            for (int i = 0; i < baseMix.weights.Count; i++)
+                if (baseMix.weights[i] > 0.02f)
+                {
+                    var pl = baseMix.players[i]; var c = pl.IsValid() ? pl.GetAnimationClip() : null;
+                    float cyc = c && c.length > 0 ? (float)(pl.GetTime() % c.length) / c.length : 0f;
+                    top.Add((baseMix.weights[i], FormattableString.Invariant($"{baseMix.clipOf[i]}:{baseMix.weights[i]:0.00}:{cyc:0.00}")));
+                }
+            top.Sort((a, b) => b.w.CompareTo(a.w));
+            string B(int k) => k < top.Count ? top[k].s : "-";
+            float actCyc = 0f;
+            if (oneShot != null && oneShotIdx >= 0 && oneShotIdx < actMix.players.Count && actMix.players[oneShotIdx].IsValid())
+            {
+                var c = actMix.players[oneShotIdx].GetAnimationClip();
+                if (c && c.length > 0) actCyc = (float)actMix.players[oneShotIdx].GetTime() / c.length;
+            }
+            float headTurn = head ? Vector3.SignedAngle(Vector3.ProjectOnPlane(transform.forward, Vector3.up), Vector3.ProjectOnPlane(head.forward, Vector3.up), Vector3.up) : 0f;
+            float modelYaw = model ? Mathf.DeltaAngle(transform.eulerAngles.y, model.eulerAngles.y) : 0f;
+            return FormattableString.Invariant(
+                $"{B(0)},{B(1)},{B(2)},{(oneShot ?? "-").Replace(',', ' ')},{actWeight:0.00},{actCyc:0.00},{legs:0.00},{upperOnly:0.00},") +
+                FormattableString.Invariant($"{transform.eulerAngles.y:0.0},{modelYaw:0.0},{yawRate:0},{turning},{leanFwd:0.0},{leanSide:0.0},{hipOff:0.000},{groundGap:0.000},{rmOff.magnitude:0.000},{headTurn:0},{GripAngle():0},{(moving ? 1 : 0)},{(dead ? 1 : 0)},{style},{(mx != null ? mx.slug : "ual")}");
+        }
+
+        /// <summary>Animation debug log: which body this is.</summary>
+        public string Describe() => FormattableString.Invariant(
+            $"scan {(mx != null ? mx.slug : "none (UAL/Quaternius)")}, style {style ?? "-"}, ankle {ankle:0.000}, scale {transform.lossyScale.y:0.00}, height {height:0.00}, female {Female}, armsIn {(mx != null ? mx.armsIn : 0f):0}");
+
         Mesh telBake; SkinnedMeshRenderer[] telSmr;
         /// <summary>Test telemetry: the lowest point of the skinned mesh near each foot (world y), from the posed mesh itself.</summary>
         public string MeshSoles()

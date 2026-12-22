@@ -78,6 +78,31 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "recorder")
+            {
+                // the player's animation debug log (F9 / F11): record a short run in the camp, check the files
+                g.HostGame(false, true);
+                yield return new WaitForSeconds(1.5f);
+                var h = g.me.hero;
+                AnimRecorder.I.StartRec();
+                for (float t = 0; t < 6f; t += Time.deltaTime)
+                {
+                    h.autoMove = t < 0.5f || t > 5f ? Vector3.zero : Quaternion.Euler(0, t * 40f, 0) * Vector3.forward;
+                    if (Mathf.Abs(t - 3f) < 0.02f) AnimRecorder.I.Mark();
+                    yield return null;
+                }
+                h.autoMove = null;
+                AnimRecorder.I.Stop();
+                yield return new WaitForSeconds(1f);
+                var p0 = AnimRecorder.I.LastPath;
+                var lines = File.Exists(p0) ? File.ReadAllLines(p0) : new string[0];
+                int cols = lines.Length > 0 ? lines[0].Split(',').Length : 0;
+                Log($"recorder: {p0} {lines.Length} lines, {cols} columns; first row: {(lines.Length > 1 ? lines[1] : "-")}");
+                foreach (var l in lines) if (!l.Contains(",MARK") && l.Split(',').Length != cols && !l.Contains(",camera,")) { Log("ERROR: recorder row with a different column count: " + l); errors++; break; }
+                if (lines.Length < 100) { Log("ERROR: recorder wrote too few rows"); errors++; }
+                foreach (var f in Directory.GetFiles(AnimRecorder.Folder)) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
+                Finish(); yield break;
+            }
             if (scenario == "moves")
             {
                 // every hero and enemy move filmed from the side at 30 fps (screens/anim): starts, stops, turns,
