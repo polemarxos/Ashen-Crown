@@ -1229,10 +1229,10 @@ namespace AshenCrown
                     yield return new WaitForEndOfFrame();
                     var p = h.Pos; float sp = Hero.Flat(p - prev).magnitude * 60f; prev = p;
                     csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append('\n');
-                    if (i % 2 == 0)
+                    if (i % 3 == 0)
                     {
                         var tex = ScreenCapture.CaptureScreenshotAsTexture();
-                        File.WriteAllBytes(Path.Combine(ad, $"cw_{n}_{i / 2:000}.jpg"), tex.EncodeToJPG(75));
+                        File.WriteAllBytes(Path.Combine(ad, $"cw_{n}_{i / 3:000}.jpg"), tex.EncodeToJPG(75));
                         Destroy(tex);
                     }
                     yield return null;

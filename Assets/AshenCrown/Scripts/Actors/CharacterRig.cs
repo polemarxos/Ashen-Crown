@@ -218,6 +218,12 @@ namespace AshenCrown
                 float a = (footL.position.y + footR.position.y) * 0.5f - transform.position.y;
                 if (a > 0.02f * scale && a < 0.25f * scale) ankle = a;
             }
+            // a humanoid knows how far its ankle sits above its soles: better than a pose measured on spawn
+            if (animator && animator.isHuman)
+            {
+                float fb = Mathf.Max(animator.leftFeetBottomHeight, animator.rightFeetBottomHeight) * transform.lossyScale.y;
+                if (fb > 0.02f * scale && fb < 0.25f * scale) ankle = fb;
+            }
             clothVerts = ScanCloth.Add(this);
             // eyes (scanned faces): where they look at rest, in each eye's own space
             if (mx != null && head)
@@ -1600,6 +1606,7 @@ namespace AshenCrown
             // keep dashes and lunges in place: the game moves the character, not the clip
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
             if (ragdolled) return;
+            StandOnGround();
             RootMotion();
             if (footL && footR) { aFL = footL.position; aFR = footR.position; }
             TrackTurn();

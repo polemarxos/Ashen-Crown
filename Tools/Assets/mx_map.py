@@ -232,7 +232,7 @@ H = {
 MG_LOCO = {
     'Walk_Fwd_Loop': 'MX_MG_Walk', 'Walk_Bwd_Loop': 'MX_MG_WalkBack', 'Walk_L_Loop': 'MX_MG_WalkL', 'Walk_R_Loop': 'MX_MG_WalkR',
     'Run_Bwd_Loop': 'MX_MG_RunBack', 'Run_L_Loop': 'MX_MG_RunL', 'Run_R_Loop': 'MX_MG_RunR',
-    'Jog_Fwd_Loop': 'MX_MG_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_MG_Run', 'Walk_Formal_Loop': 'MX_MG_Walk',
+    'Jog_Fwd_Loop': 'MX_MG_Run', 'Sprint_Loop': 'MX_RunFast', 'Sprint_Shield_Loop': 'MX_MG_Run', 'Walk_Formal_Loop': 'MX_MG_Walk',
     'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
 }
 # running diagonals (the walking ones stay a blend of the two straight walks), a start from a stand, a 180 out of a run
@@ -254,7 +254,7 @@ UNF = {'Idle_Fidget_A': 'MX_UN_Fidget1', 'Idle_Fidget_B': 'MX_UN_Fidget2'}
 # one-handed weapon held low (axe pack): daggers walk and run like this too (the magic pack's walks raise a spell hand)
 AX_LOCO = {
     'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
-    'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
+    'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_RunFast', 'Sprint_Shield_Loop': 'MX_AX_Run',
     'Walk_Formal_Loop': 'MX_AX_Walk', 'Run_L_Loop': 'MX_JogL', 'Run_R_Loop': 'MX_JogR',
     'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
 }
@@ -291,7 +291,7 @@ S = {
         'Idle_Fidget_A': 'MX_AX_Fidget1', 'Idle_Fidget_B': 'MX_AX_Fidget2', 'Boss_Roar': 'MX_AX_Battlecry', 'Boss_Move': 'MX_GS_Spin', 'Boss_Slam': 'MX_GS_JumpAtk', 'Boss_Cast': 'MX_GS_Cast',
         'Idle_Loop': 'MX_AX_Idle', 'Sword_Idle': 'MX_AX_Idle',
         'Walk_Fwd_Loop': 'MX_AX_Walk', 'Walk_Bwd_Loop': 'MX_AX_WalkBack', 'Walk_L_Loop': 'MX_AX_WalkL', 'Walk_R_Loop': 'MX_AX_WalkR',
-        'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_MG_Sprint', 'Sprint_Shield_Loop': 'MX_AX_Run',
+        'Run_Bwd_Loop': 'MX_AX_RunBack', 'Jog_Fwd_Loop': 'MX_AX_Run', 'Sprint_Loop': 'MX_RunFast', 'Sprint_Shield_Loop': 'MX_AX_Run',
         'Walk_Formal_Loop': 'MX_AX_Walk',
         'Walk_Fwd_L_Loop': '', 'Walk_Fwd_R_Loop': '', 'Walk_Bwd_L_Loop': '', 'Walk_Bwd_R_Loop': '',
         'Sword_Regular_A': 'MX_AX_Horizontal', 'Sword_Regular_B': 'MX_AX_Backhand', 'Sword_Regular_C': 'MX_AX_Downward',

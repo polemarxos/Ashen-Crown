@@ -126,6 +126,28 @@ namespace AshenCrown
                 + Foot(thighL, calfL, footL, aFL) + "," + Foot(thighR, calfR, footR, aFR);
         }
 
+        // ------------------------------------------------------------ the body on the ground
+
+        float groundGap;
+        /// <summary>
+        /// A character controller keeps its capsule a skin's width (8 cm) off the ground, and on a slope the
+        /// capsule's lowest point is beside its centre, so a body drawn at the controller's position hovers. The
+        /// rig lowers itself onto the ground actually under it (never more than 15 cm, never up).
+        /// </summary>
+        void StandOnGround()
+        {
+            var par = transform.parent;
+            if (!par || dead) return;
+            float want = 0f;
+            var o = par.position;
+            if (Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var hit, 0.8f, Layers.SolidMask, QueryTriggerInteraction.Ignore))
+                want = Mathf.Clamp(o.y - hit.point.y, 0f, 0.15f);
+            float dt = Time.deltaTime;
+            groundGap = dt > 0f ? Mathf.Lerp(groundGap, want, 1f - Mathf.Exp(-20f * dt)) : want;
+            var lp = transform.localPosition;
+            transform.localPosition = new Vector3(lp.x, -groundGap, lp.z);
+        }
+
         // ------------------------------------------------------------ planted feet
 
         struct FootLock { public bool down; public Vector3 at; public float w, raise; }
