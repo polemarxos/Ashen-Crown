@@ -135,10 +135,15 @@ namespace AshenCrown
         /// <summary>One zip per F11: the last 6 s as video, the last 10 s of data, the whole log so far, a full screenshot, a readme.</summary>
         IEnumerator<object> SaveZip(int m, float t)
         {
-            yield return new WaitForEndOfFrame();
             byte[] png = null;
-            var shot = ScreenCapture.CaptureScreenshotAsTexture();
-            if (shot) { png = shot.EncodeToPNG(); Destroy(shot); }
+            // the video capture also reads the screen at the end of a frame; a clash leaves the screenshot empty, so retry
+            for (int tries = 0; tries < 4 && png == null; tries++)
+            {
+                yield return new WaitForEndOfFrame();
+                var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                if (shot) { png = shot.EncodeToPNG(); Destroy(shot); }
+                else yield return null;
+            }
             List<(float t, byte[] jpg)> frames;
             lock (clipLock) frames = new List<(float, byte[])>(clip);
             var data = new StringBuilder(Head).Append('\n');

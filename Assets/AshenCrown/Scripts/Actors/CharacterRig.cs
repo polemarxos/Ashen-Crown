@@ -1005,7 +1005,7 @@ namespace AshenCrown
             }
             g2.Destroy();
             if (graph.IsValid()) graph.Evaluate(0f);   // back to this frame's own pose
-            float dt = clip.length / n, sum = 0; int cnt = 0;
+            float dt = clip.length / n; var vs = new List<float>();
             float sc = Mathf.Max(0.3f, transform.lossyScale.y);
             foreach (var arr in new[] { L, R })
             {
@@ -1013,13 +1013,16 @@ namespace AshenCrown
                 for (int i = 0; i < n; i++)
                 {
                     int j = (i + 1) % n;
-                    if (arr[i].y > minY + 0.03f * sc || arr[j].y > minY + 0.03f * sc) continue;   // only while it is down
+                    if (arr[i].y > minY + 0.025f * sc || arr[j].y > minY + 0.025f * sc) continue;   // only while it is down
                     var d = arr[j] - arr[i]; d.y = 0;
                     if (d.magnitude > 0.5f * sc) continue;   // the loop seam
-                    sum += d.magnitude / dt; cnt++;
+                    vs.Add(d.magnitude / dt);
                 }
             }
-            return cnt >= 6 ? sum / cnt / sc : -1f;
+            // the median: touch-down and toe-off frames (the foot still swinging or already lifting) skewed the mean high
+            if (vs.Count < 6) return -1f;
+            vs.Sort();
+            return vs[vs.Count / 2] / sc;
         }
         float walkTurn, bodyTurn;
 
@@ -1510,11 +1513,27 @@ namespace AshenCrown
         /// Keeps the planted foot planted: if it drifts forward along the way we travel the legs are cycling too slowly,
         /// backward too fast; the step rate is nudged until it stays put (catches blends and odd bodies).
         /// </summary>
+        // what the trim settled on for each clip on each body: the next time that clip leads, it starts there
+        static readonly Dictionary<string, float> learnedStride = new Dictionary<string, float>();
+        string sfLead; float sfLeadT;
+
         void StrideFeedback()
         {
             if (!footL || !footR || dead) { sfInit = false; return; }
             float dt = Time.deltaTime;
             var pos = transform.position;
+            // the clip carrying the legs now
+            string lead = null; float lw = 0.6f;
+            for (int i = 0; i < baseMix.weights.Count; i++)
+                if (baseMix.phased[i] && baseMix.weights[i] > lw) { lw = baseMix.weights[i]; lead = baseMix.clipOf[i]; }
+            string body = mx != null ? mx.slug : model ? model.name : "?";
+            if (lead != sfLead)
+            {
+                if (sfLead != null && sfLeadT > 0.5f) learnedStride[body + "/" + sfLead] = strideMul;
+                sfLead = lead; sfLeadT = 0f;
+                if (lead != null && learnedStride.TryGetValue(body + "/" + lead, out var ls)) strideMul = ls;
+            }
+            if (lead != null) sfLeadT += dt;
             if (sfInit && dt > 1e-4f && dt < 0.1f && locoActive && moving && oneShot == null)
             {
                 var vel = Vector3.ProjectOnPlane(pos - sfPos, Vector3.up) / dt;
@@ -1528,12 +1547,15 @@ namespace AshenCrown
                     if (fpY - pos.y < ankle + 0.06f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
-                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 2.5f), 0.7f, 1.45f);   // a light trim only: big swings made the legs pulse
+                        // the stride measured on the body misjudges fast runs by up to half: the trim finds the real
+                        // pace within a second and remembers it per clip (learnedStride)
+                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 3f), 0.6f, 1.8f);
+                        if (sfLeadT > 0.5f && lead != null) learnedStride[body + "/" + lead] = strideMul;
                         lastSlip = slip;
                     }
                 }
             }
-            else strideMul = Mathf.MoveTowards(strideMul, 1f, dt * 0.8f);
+            else if (lead == null) strideMul = Mathf.MoveTowards(strideMul, 1f, dt * 0.8f);
             sfL = aFL; sfR = aFR; sfPos = pos; sfInit = true;
         }
         float lastSlip;

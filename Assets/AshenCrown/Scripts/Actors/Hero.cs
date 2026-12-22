@@ -291,7 +291,11 @@ namespace AshenCrown
                 if (Vector3.Dot(target, curVel) < 0) accel *= 1.8f;   // reversing: plant and push off
                 var prevVel = curVel;
                 // weight in the feet: a planted pivot when reversing out of a run, a braking stop when letting go
-                if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 3.6f)
+                // Captured starts, stops and pivots play the whole body in place while the hero is already at (or still at)
+                // full speed: the player's log showed the feet skating through every start and stop. Off; the gait blend
+                // carries starts and stops.
+                const bool footwork = false;
+                if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 3.6f)
                 {
                     if (target.sqrMagnitude > 1f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Pivot_180") != null)
                     { rig.Play("Pivot_180", 1.7f, 0.06f, true); footworkAt = Time.time + 0.9f; }
@@ -299,20 +303,20 @@ namespace AshenCrown
                     { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
                 }
                 // reversing at a walk: the shield-bearer's walking half-turn
-                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
+                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
                          && target.sqrMagnitude > 0.5f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Walk_Pivot_180") != null)
                 { rig.Play("Walk_Pivot_180", 1.5f, 0.08f, true); footworkAt = Time.time + 0.7f; }
                 // letting go at a walk: the captured walking stop (cut short as soon as you move again)
-                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
+                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
                          && target.sqrMagnitude < 0.01f && rig.Resolve("Walk_Stop") != null)
                 { rig.Play("Walk_Stop", 1.6f, 0.12f, true); footworkAt = Time.time + 1.2f; stopEnd = Time.time + 1.1f; }
                 if (stopEnd > Time.time && target.sqrMagnitude > 0.01f) { rig.Clear(); stopEnd = 0; }
                 // pushing off from a stand into a run: the first strides lean in
-                if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
+                if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
                     && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
                 { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
                 // setting off at a walk: the first captured steps (the weight shifts before the foot lifts), then the walk
-                else if (local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.5f
+                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.5f
                     && target.magnitude > 0.6f && target.magnitude <= 4f && rig.Resolve("Walk_Start") != null)
                 { rig.Play("Walk_Start", 1.35f, 0.1f, true); footworkAt = Time.time + 0.9f; walkStartEnd = Time.time + 0.75f; walkStartDir = target.normalized; }
                 if (walkStartEnd > 0f && (Time.time > walkStartEnd || target.sqrMagnitude < 0.01f || Vector3.Dot(target.normalized, walkStartDir) < 0.7f))
@@ -621,9 +625,14 @@ namespace AshenCrown
             animVel = Vector3.Lerp(animVel, mv / dt, 1f - Mathf.Exp(-dt * 14f));
             if (moving) Footsteps(mv.magnitude);
             rig.moving = animVel.magnitude > 0.35f;
-            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Guard_Loop" : Game.I.enemiesNear(Pos, 14f) ? def.idle : CalmIdle(def.id);
+            string idle = guardT > 0 && def.id == HeroClass.Knight ? "Guard_Loop" : Game.I.enemiesNear(Pos, 14f, true) ? def.idle : CalmIdle(def.id);
             var set = def.id == HeroClass.Knight && guardT > 0 ? CharacterRig.LocoSet.Shield : CharacterRig.LocoSet.Human;
-            rig.Locomote(set, animVel, idle);
+            // free running (no lock-on, no guard, not casting) always faces where it goes: while the body swings round
+            // into a new direction the legs already run forward, instead of side-stepping and crossing for a few frames
+            var legVel = animVel;
+            bool freeRun = Game.I.cam.Locked == null && guardT <= 0 && castLock <= 0 && !ChargingNow;
+            if (freeRun && legVel.sqrMagnitude > 0.04f) legVel = Flat(transform.forward).normalized * legVel.magnitude;
+            rig.Locomote(set, legVel, idle);
             rig.SetGhost(vanishT > 0);
         }
 
