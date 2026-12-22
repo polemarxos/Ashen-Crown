@@ -1239,7 +1239,7 @@ namespace AshenCrown
                 string n = cls.ToString().ToLowerInvariant();
                 var csv = new System.Text.StringBuilder("frame,t,phase,x,y,z,speed,lead,leadW,rate,stride,hip,ankle,rootY,lx,ly,lz,lg,lknee,plx,ply,plz,rx,ry,rz,rg,rknee,prx,pry,prz,meshL,meshR\n");
                 Vector3 prev = h.Pos;
-                const int N = 600;   // 10 s
+                const int N = 840;   // 14 s
                 for (int i = 0; i < N; i++)
                 {
                     float t = i / 60f;
@@ -1254,7 +1254,9 @@ namespace AshenCrown
                     else if (t < 7.0f) { mv = -fwd; spr = true; ph = "sprint"; }
                     else if (t < 7.6f) { mv = Vector3.zero; ph = "stop2"; }
                     else if (t < 9.4f) { mv = fwd * 0.45f; ph = "walk"; }
-                    else { mv = Vector3.zero; ph = "stop3"; }
+                    else if (t < 10.0f) { mv = Vector3.zero; ph = "stop3"; }
+                    else if (t < 12.6f) { mv = fwd; ph = t < 10.6f ? "run3" : "runswing"; if (i == 636 || i == 672) h.TestSwing(0); }
+                    else { mv = Vector3.zero; ph = "stop4"; }
                     h.autoMove = mv; h.autoSprint = spr;
                     yield return new WaitForEndOfFrame();
                     var p = h.Pos; float sp = Hero.Flat(p - prev).magnitude * 60f; prev = p;
