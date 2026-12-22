@@ -5,8 +5,16 @@ slides, the clip carrying the legs, step rate and stride trim, frame times.
 usage: anim_log_report.py anim_<time>.csv"""
 import csv, sys, statistics as st, collections
 
-rows = list(csv.DictReader(open(sys.argv[1], encoding='utf-8')))
-dts = [float(r['dt']) for r in rows if r['who'].startswith('hero')]
+allrows = list(csv.DictReader(open(sys.argv[1], encoding='utf-8')))
+marks = [r for r in allrows if r['who'] and r['who'].startswith('MARK')]
+rows = [r for r in allrows if r['who'] and not r['who'].startswith('MARK') and r['who'] != 'camera' and r.get('ly')]
+for m in marks:
+    t = float(m['time'])
+    near = [r for r in rows if r['who'].startswith('me') and abs(float(r['time']) - t) < 0.5]
+    print(f"{m['who']} at {t:.2f}s:")
+    for r in near[::6]:
+        print(f"   {float(r['time']):.2f} speed {float(r['speed']):.2f} {r.get('base1')} {r.get('base2')} act {r.get('act')} stride {r['stride']} yawRate {r.get('yawRate')} grip {r.get('grip')} lowered {r.get('lowered')}")
+dts = [float(r['dt']) for r in rows if r['who'].startswith('me')]
 if dts: print(f"frames {len(dts)}  mean dt {st.mean(dts)*1000:.1f} ms  worst {max(dts)*1000:.1f} ms")
 by = collections.defaultdict(list)
 for r in rows: by[r['who']].append(r)
