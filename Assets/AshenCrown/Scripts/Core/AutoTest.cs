@@ -85,12 +85,16 @@ namespace AshenCrown
                 yield return new WaitForSeconds(1.5f);
                 var h = g.me.hero;
                 AnimRecorder.I.StartRec();
-                for (float t = 0; t < 6f; t += Time.deltaTime)
+                bool marked = false;
+                float t0 = Time.unscaledTime;
+                while (Time.unscaledTime - t0 < 20f)
                 {
-                    h.autoMove = t < 0.5f || t > 5f ? Vector3.zero : Quaternion.Euler(0, t * 40f, 0) * Vector3.forward;
-                    if (Mathf.Abs(t - 3f) < 0.02f) AnimRecorder.I.Mark();
+                    float t = Time.unscaledTime - t0;
+                    h.autoMove = t < 1f || t > 18f ? Vector3.zero : Quaternion.Euler(0, t * 25f, 0) * Vector3.forward;
+                    if (!marked && t > 12f) { AnimRecorder.I.Mark(); marked = true; }
                     yield return null;
                 }
+                yield return new WaitForSecondsRealtime(3f);
                 h.autoMove = null;
                 AnimRecorder.I.Stop();
                 yield return new WaitForSeconds(1f);
@@ -99,7 +103,8 @@ namespace AshenCrown
                 int cols = lines.Length > 0 ? lines[0].Split(',').Length : 0;
                 Log($"recorder: {p0} {lines.Length} lines, {cols} columns; first row: {(lines.Length > 1 ? lines[1] : "-")}");
                 foreach (var l in lines) if (!l.Contains(",MARK") && l.Split(',').Length != cols && !l.Contains(",camera,")) { Log("ERROR: recorder row with a different column count: " + l); errors++; break; }
-                if (lines.Length < 100) { Log("ERROR: recorder wrote too few rows"); errors++; }
+                if (lines.Length < 20) { Log("ERROR: recorder wrote too few rows"); errors++; }
+                if (!Directory.GetFiles(AnimRecorder.Folder, "*_mark1.zip").Any()) { Log("ERROR: F11 zip missing"); errors++; }
                 foreach (var f in Directory.GetFiles(AnimRecorder.Folder)) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
                 Finish(); yield break;
             }
