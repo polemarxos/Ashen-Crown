@@ -282,9 +282,11 @@ namespace AshenCrown
             else
             {
                 bool strafe = locked != null && castLock <= 0;
-                float speed = def.speed * speedMul * (castLock > 0 ? 0.35f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f)
+                float speed = def.speed * speedMul * (castLock > 0 ? 0.12f : 1f) * (guardT > 0 ? 0.6f : 1f) * (slowT > 0 ? 0.6f : 1f)
                               * (sprinting ? 1.45f : 1f) * (strafe ? 0.82f : 1f) * (ChargingNow ? 0.45f : 1f) * (wading ? 0.72f : 1f);
                 var target = move * speed;
+                // moving on after a swing or cast: the action lets go at once (fades out) so the legs run, not the swing
+                if (actionAt > 0f && castLock <= 0 && move.sqrMagnitude > 0.04f && rig.Busy && rollT <= 0) { rig.Clear(); actionAt = 0f; }
                 // weight: speed builds up and bleeds off (heavier classes take longer)
                 float accel = def.id switch { HeroClass.Knight => 20f, HeroClass.Warden => 23f, HeroClass.Pyromancer => 27f, _ => 32f };
                 if (target.sqrMagnitude < curVel.sqrMagnitude) accel *= 1.4f;
@@ -442,7 +444,7 @@ namespace AshenCrown
         float standT, footworkAt, stopEnd, fidgetEnd, fidgetWait = 10f, lastY, fallDist;
         public float exhaustedT;   // ran out of stamina: slower swings, hits land harder
         Vector3 lastWaterPos;
-        Vector3 curVel; float skidFxAt;
+        Vector3 curVel; float skidFxAt, actionAt;
         Vector3 lastAnimPos;
 
         /// <summary>Faint afterimage while the dodge's invulnerability lasts.</summary>
@@ -871,7 +873,9 @@ namespace AshenCrown
                 float rec = Mathf.Clamp((cl.length * 0.92f - nat) / Mathf.Max(0.2f, ab.cooldown * (variant == 2 ? 1.35f : 1f) - w + 0.25f), 0.85f, 2.2f);
                 float startAt;
                 if (local && variant == 3 && rig.StrikeHeld) { rig.ReleaseStrike(rec); startAt = 0.02f; }
-                else startAt = rig.PlayStrike(clip, w, ab.fullBody, rec, comboFade(variant));
+                // the whole body swings (feet planted, a step in from the clip's root): the player's logs showed every
+                // upper-body swing over running legs as the thing that looked wrong
+                else startAt = rig.PlayStrike(clip, w, true, rec, comboFade(variant));
                 strikeIn = startAt;
                 if (local) sweepStartAt = startAt;
                 // a small step into the blow
@@ -880,8 +884,9 @@ namespace AshenCrown
             else
             {
                 if (slot == 0 && cl) spd = Mathf.Clamp(cl.length * 0.55f / Mathf.Max(0.2f, ab.cooldown), 0.9f, 2.4f);
-                rig.Play(clip, spd, 0.1f, ab.fullBody);
+                rig.Play(clip, spd, 0.1f, true);
             }
+            actionAt = Time.time;
             var col = def.color;
             switch (ab.fx)
             {

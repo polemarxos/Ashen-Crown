@@ -1562,7 +1562,9 @@ namespace AshenCrown
                     var vR = Vector3.ProjectOnPlane(aFR - sfR, Vector3.up) / dt;
                     var vp = vL.sqrMagnitude < vR.sqrMagnitude ? vL : vR;
                     var fpY = vL.sqrMagnitude < vR.sqrMagnitude ? aFL.y : aFR.y;
-                    if (fpY - pos.y < ankle + 0.06f * sc)
+                    // a foot on the ground neither rises nor falls: a run's swinging foot passing low is not a planted one
+                    float vy = Mathf.Abs(vL.sqrMagnitude < vR.sqrMagnitude ? aFL.y - sfL.y : aFR.y - sfR.y) / dt;
+                    if (fpY - pos.y < ankle + 0.04f * sc && vy < 0.25f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
                         // the stride measured on the body misjudges fast runs by up to half: the trim finds the real
