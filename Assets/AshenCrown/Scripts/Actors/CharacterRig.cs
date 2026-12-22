@@ -977,10 +977,25 @@ namespace AshenCrown
             if (string.IsNullOrEmpty(clipName)) return 0f;
             string key = (mx != null ? mx.slug : model ? model.name : "?") + "/" + clipName;
             if (stanceSpeed.TryGetValue(key, out var v)) return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
-            v = MeasureStance(clipName);
+            v = RootSpeed(clipName);
+            if (v <= 0.1f) v = MeasureStance(clipName);
             stanceSpeed[key] = v;
             if (v > 0.1f && AutoTest.Running) Debug.Log($"[Rig] stride {key}: {v:0.00} m/s on this body (clip data {ClipInfo.Get(clipName).speed:0.00})");
             return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
+        }
+
+        /// <summary>
+        /// The clip's own travel on this body: a humanoid clip keeps its root motion (only rotation and height are baked),
+        /// in normalised human units, so its average speed times this body's human scale is exactly how fast these legs
+        /// carry this body. The player's log showed the stance measure (and the trim built on it) off by up to 1.8×.
+        /// </summary>
+        float RootSpeed(string clipName)
+        {
+            var clip = Art.Clip(clipName);
+            if (!clip || !animator || !animator.isHuman || !clip.humanMotion) return -1f;
+            var a = clip.averageSpeed; a.y = 0f;
+            float v = a.magnitude * animator.humanScale;
+            return v > 0.2f ? v : -1f;   // humanScale is the avatar alone; the caller multiplies by the body scale
         }
 
         float MeasureStance(string clipName)
@@ -1276,6 +1291,8 @@ namespace AshenCrown
             return relDur;
         }
 
+        static bool WholeBodyMove(string clip) => clip != null && (clip.Contains("Spin") || clip.Contains("Leap") || clip.Contains("Jump") || clip.Contains("Whirl"));
+
         int StartAction(string clip, float fadeTime, bool fullBody)
         {
             // replaying the clip that is still fading out: use its second copy so the old swing can blend away
@@ -1292,7 +1309,8 @@ namespace AshenCrown
             for (int k = 0; k < actMix.targets.Count; k++) actMix.targets[k] = k == i ? 1f : 0f;
             if (actWeight < 0.05f) for (int k = 0; k < actMix.weights.Count; k++) actMix.weights[k] = k == i ? 1f : 0f;   // from nothing: no old pose to blend from
             oneShot = clip; oneShotIdx = i;
-            oneShotFull = fullBody;
+            // spins, leaps and jump attacks move the whole body: their legs can't sit under a running upper body
+            oneShotFull = fullBody || WholeBodyMove(clip);
             held = false;
             fade = Mathf.Max(0.04f, fadeTime);
             exitFade = Mathf.Clamp(fadeTime * 2.5f, 0.15f, 0.3f);
@@ -1544,12 +1562,16 @@ namespace AshenCrown
                     var vR = Vector3.ProjectOnPlane(aFR - sfR, Vector3.up) / dt;
                     var vp = vL.sqrMagnitude < vR.sqrMagnitude ? vL : vR;
                     var fpY = vL.sqrMagnitude < vR.sqrMagnitude ? aFL.y : aFR.y;
-                    if (fpY - pos.y < ankle + 0.06f * sc)
+                    // a foot on the ground neither rises nor falls: a run's swinging foot passing low is not a planted one
+                    float vy = Mathf.Abs(vL.sqrMagnitude < vR.sqrMagnitude ? aFL.y - sfL.y : aFR.y - sfR.y) / dt;
+                    if (fpY - pos.y < ankle + 0.04f * sc && vy < 0.25f * sc)
                     {
                         float slip = Mathf.Clamp(Vector3.Dot(vp, vel / spd) / spd, -1f, 1f);   // + : foot drifts forward
                         // the stride measured on the body misjudges fast runs by up to half: the trim finds the real
                         // pace within a second and remembers it per clip (learnedStride)
-                        strideMul = Mathf.Clamp(strideMul * Mathf.Exp(slip * dt * 3f), 0.6f, 1.8f);
+                        // measured only (tests and the log): it read the swinging foot of a run as a slipping one and drove the
+                        // legs up to 1.8× too fast. The step rate comes from each clip's own root travel (RootSpeed).
+                        strideMul = 1f;
                         if (sfLeadT > 0.5f && lead != null) learnedStride[body + "/" + lead] = strideMul;
                         lastSlip = slip;
                     }
