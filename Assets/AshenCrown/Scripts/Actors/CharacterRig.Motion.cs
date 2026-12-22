@@ -108,6 +108,9 @@ namespace AshenCrown
             }
         }
 
+        /// <summary>More telemetry for the in-game recorder: moving, the one-shot playing, how far the body was lowered to the ground.</summary>
+        public string TelemetryExtra() => FormattableString.Invariant($"{(moving ? 1 : 0)},{(oneShot ?? "-").Replace(',', ' ')},{groundGap:0.000}");
+
         Mesh telBake; SkinnedMeshRenderer[] telSmr;
         /// <summary>Test telemetry: the lowest point of the skinned mesh near each foot (world y), from the posed mesh itself.</summary>
         public string MeshSoles()
