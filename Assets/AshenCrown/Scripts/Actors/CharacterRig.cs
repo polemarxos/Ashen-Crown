@@ -1204,7 +1204,7 @@ namespace AshenCrown
                 any = true;
             }
             if (!any) return;
-            phase = Mathf.Repeat(phase + phaseRate * strideMul * dt, 1f);
+            phase = Mathf.Repeat(phase + phaseRate * strideMul * TestRateMul * dt, 1f);
             for (int i = 0; i < baseMix.players.Count; i++)
             {
                 if (!baseMix.phased[i]) continue;
@@ -1526,6 +1526,7 @@ namespace AshenCrown
 
         // ---------------------------------------------------------------- stride feedback
         float strideMul = 1f;
+        public static float TestRateMul = 1f;   // tests: scale every step rate to find where the feet plant
         Vector3 sfL, sfR, sfPos; bool sfInit;
         /// <summary>
         /// Keeps the planted foot planted: if it drifts forward along the way we travel the legs are cycling too slowly,

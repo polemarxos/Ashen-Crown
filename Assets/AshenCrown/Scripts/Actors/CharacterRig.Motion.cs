@@ -230,6 +230,17 @@ namespace AshenCrown
             if (!thighL || !calfL || !footL || !thighR || !calfR || !footR || !pelvis || dead) { hipOff = 0f; return; }
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            // On the move the captured feet are left exactly as captured. The player's log showed this IK shifting the
+            // moving feet 4-10 cm sideways/back in half of all frames (the lock holding a foot, then letting go): that was
+            // the "feet doing something weird". The body stands on the ground under it (StandOnGround), so the mocap
+            // feet land where they should; the IK only settles the feet of a body standing still (steps, slopes).
+            if (moving || oneShot != null)
+            {
+                flL.w = flR.w = 0f; flL.down = flR.down = false; flL.raise = flR.raise = 0f;
+                hipOff = Mathf.MoveTowards(hipOff, 0f, dt * 0.5f);
+                if (hipOff < -0.002f) pelvis.position += Vector3.up * hipOff;
+                return;
+            }
             float sc = Mathf.Max(0.3f, transform.lossyScale.y), rootY = transform.position.y;
             bool lockOK = moving && locoActive && oneShot == null;
             var tL = Plant(ref flL, footL, rootY, sc, dt, lockOK, out var nL);
