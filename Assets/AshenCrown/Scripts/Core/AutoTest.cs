@@ -77,6 +77,7 @@ namespace AshenCrown
                 yield break;
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
+            if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
             if (scenario == "moves")
             {
                 // every hero and enemy move filmed from the side at 30 fps (screens/anim): starts, stops, turns,
@@ -1181,6 +1182,68 @@ namespace AshenCrown
         }
 
         /// <summary>The walkable camp: every station, its panel, changing class at a banner, looks.</summary>
+        /// <summary>
+        /// Walking the camp the way a player does: the hero driven by full-stick input with the game's own
+        /// momentum, the normal follow camera behind, 60 fps, on the camp's uneven ground. Runs, sprints, curves,
+        /// stops, reversals, walking at half stick. Every frame is filmed (screens/anim/cw_*) and logged with
+        /// foot telemetry (screens/cw_<class>.csv) so slides, sinking feet and straight legs show in numbers.
+        /// </summary>
+        IEnumerator CampWalk(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(1.5f);
+            if (!g.InCamp) { Log("ERROR: not in the camp"); errors++; yield break; }
+            int fr0 = Time.captureFramerate;
+            var ad = Path.Combine(dir, "anim"); Directory.CreateDirectory(ad);
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Rogue, HeroClass.Warden, HeroClass.Pyromancer })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(1f);
+                var h = g.me.hero;
+                h.Teleport(g.camp.center + new Vector3(-6f, 0, -4f));
+                h.yaw = 45f; h.transform.rotation = Quaternion.Euler(0, 45f, 0);
+                g.cam.useShot = false;
+                g.cam.Follow(h);
+                yield return new WaitForSeconds(0.6f);
+                Time.captureFramerate = 60;
+                string n = cls.ToString().ToLowerInvariant();
+                var csv = new System.Text.StringBuilder("frame,t,phase,x,y,z,speed,lead,leadW,rate,stride,hip,ankle,rootY,lx,ly,lz,lg,lknee,plx,ply,plz,rx,ry,rz,rg,rknee,prx,pry,prz\n");
+                Vector3 prev = h.Pos;
+                const int N = 600;   // 10 s
+                for (int i = 0; i < N; i++)
+                {
+                    float t = i / 60f;
+                    // the script: stand, run straight, curve, stop, run back, sprint, stop, walk at half stick, stop
+                    Vector3 fwd = Quaternion.Euler(0, 45f, 0) * Vector3.forward;
+                    Vector3 mv; string ph; bool spr = false;
+                    if (t < 0.4f) { mv = Vector3.zero; ph = "stand"; }
+                    else if (t < 2.2f) { mv = fwd; ph = "run"; }
+                    else if (t < 3.6f) { mv = Quaternion.Euler(0, (t - 2.2f) * 110f, 0) * fwd; ph = "curve"; }
+                    else if (t < 4.3f) { mv = Vector3.zero; ph = "stop"; }
+                    else if (t < 5.6f) { mv = -fwd; ph = "reverse"; }
+                    else if (t < 7.0f) { mv = -fwd; spr = true; ph = "sprint"; }
+                    else if (t < 7.6f) { mv = Vector3.zero; ph = "stop2"; }
+                    else if (t < 9.4f) { mv = fwd * 0.45f; ph = "walk"; }
+                    else { mv = Vector3.zero; ph = "stop3"; }
+                    h.autoMove = mv; h.autoSprint = spr;
+                    yield return new WaitForEndOfFrame();
+                    var p = h.Pos; float sp = Hero.Flat(p - prev).magnitude * 60f; prev = p;
+                    csv.Append(FormattableString.Invariant($"{i},{t:0.000},{ph},{p.x:0.000},{p.y:0.000},{p.z:0.000},{sp:0.000},")).Append(h.rig.Telemetry()).Append('\n');
+                    if (i % 2 == 0)
+                    {
+                        var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                        File.WriteAllBytes(Path.Combine(ad, $"cw_{n}_{i / 2:000}.jpg"), tex.EncodeToJPG(75));
+                        Destroy(tex);
+                    }
+                    yield return null;
+                }
+                h.autoMove = null; h.autoSprint = false;
+                Time.captureFramerate = fr0;
+                File.WriteAllText(Path.Combine(dir, $"cw_{n}.csv"), csv.ToString());
+                Log($"campwalk: {cls} filmed and logged");
+            }
+        }
+
         IEnumerator CampTour(Game g)
         {
             if (!g.InCamp) { Log("ERROR: not in the camp after hosting"); errors++; yield break; }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -104,6 +105,25 @@ namespace AshenCrown
                 // would have to slide home again)
                 rmKind = 3; rmScale = Mathf.Min(1f, 0.4f / end.magnitude); rmLimit = 0.45f;
             }
+        }
+
+        /// <summary>Test telemetry, one CSV row: the leading base clip and its weight, the step rate, stride trim, hip drop,
+        /// each foot (world x,y,z, ground y under it, knee angle) and the pre-IK feet.</summary>
+        public string Telemetry()
+        {
+            string lead = "-"; float lw = 0f;
+            for (int i = 0; i < baseMix.weights.Count; i++)
+                if (baseMix.weights[i] > lw) { lw = baseMix.weights[i]; lead = baseMix.clipOf[i] ?? "?"; }
+            string Foot(Transform th, Transform ca, Transform fo, Vector3 pre)
+            {
+                if (!fo) return "0,0,0,0,0,0,0,0";
+                var p = fo.position; float gy = float.NaN;
+                if (Physics.Raycast(p + Vector3.up * 1f, Vector3.down, out var h, 3f, Layers.SolidMask, QueryTriggerInteraction.Ignore)) gy = h.point.y;
+                float knee = Vector3.Angle(ca.position - th.position, fo.position - ca.position);
+                return FormattableString.Invariant($"{p.x:0.000},{p.y:0.000},{p.z:0.000},{gy:0.000},{knee:0.0},{pre.x:0.000},{pre.y:0.000},{pre.z:0.000}");
+            }
+            return FormattableString.Invariant($"{lead},{lw:0.00},{phaseRate:0.000},{strideMul:0.000},{hipOff:0.000},{ankle:0.000},{transform.position.y:0.000},")
+                + Foot(thighL, calfL, footL, aFL) + "," + Foot(thighR, calfR, footR, aFR);
         }
 
         // ------------------------------------------------------------ planted feet
