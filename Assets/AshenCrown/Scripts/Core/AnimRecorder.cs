@@ -76,7 +76,7 @@ namespace AshenCrown
             if (Input.GetKeyDown(KeyCode.F11))
             {
                 if (Recording) Mark();
-                else { StartRec(); Game.I?.hud?.Toast("Recording started now. Press F11 again when it goes wrong: the zip holds the 6 s before that press."); }
+                else { StartRec(); Game.I?.hud?.Toast("Debug log started. Press F11 again when it goes wrong."); }
             }
             if (Recording && Time.unscaledTime - startT > MaxSeconds) Stop();
             if (markFlash > 0) markFlash -= Time.unscaledDeltaTime;
@@ -107,7 +107,7 @@ namespace AshenCrown
             recent.Clear();
             nextFrameT = 0f;
             capture = StartCoroutine(Capture());
-            g?.hud?.Toast("Animation log: recording. When something looks wrong press F11: it saves a zip with the last 6 s of video and the data. F9 stops.");
+            g?.hud?.Toast("Debug log recording. F11 = save zip (last 6 s). F9 = stop.");
         }
 
         public void Stop()
@@ -181,7 +181,7 @@ namespace AshenCrown
             while (!task.IsCompleted) yield return null;
             saving = null;
             if (task.IsFaulted) { Debug.LogError("Animation log zip failed: " + task.Exception); g?.hud?.Toast("Could not save the zip: " + task.Exception?.InnerException?.Message); }
-            else g?.hud?.Toast($"Saved {Path.GetFileName(zipPath)} ({frames.Count} video frames). F10 opens the folder.");
+            else g?.hud?.Toast($"Saved {Path.GetFileName(zipPath)}. F10 opens the folder.");
         }
 
         /// <summary>The screen, 20 times a second, scaled to 960 wide, read back without stalling and JPEG-encoded on a worker thread.</summary>

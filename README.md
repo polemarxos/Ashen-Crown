@@ -72,7 +72,8 @@ The game updates itself from GitHub releases when it starts.
 | Inventory | I | D-pad down (nothing on offer) |
 | Map | M | D-pad left / right |
 | Photo mode | P | Back |
-| Animation debug log (record / stop, 60 s max) | F9 | – |
+| Animation debug log: start / stop (2 min max) | F9 | – |
+| Save a debug zip: last 6 s of video + data + screenshot | F11 | – |
 | Open the debug log folder | F10 | – |
 | Menu | Esc | Start |
 

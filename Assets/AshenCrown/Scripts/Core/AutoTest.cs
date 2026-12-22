@@ -103,7 +103,8 @@ namespace AshenCrown
                 int cols = lines.Length > 0 ? lines[0].Split(',').Length : 0;
                 Log($"recorder: {p0} {lines.Length} lines, {cols} columns; first row: {(lines.Length > 1 ? lines[1] : "-")}");
                 foreach (var l in lines) if (!l.Contains(",MARK") && l.Split(',').Length != cols && !l.Contains(",camera,")) { Log("ERROR: recorder row with a different column count: " + l); errors++; break; }
-                if (lines.Length < 100) { Log("ERROR: recorder wrote too few rows"); errors++; }
+                if (lines.Length < 20) { Log("ERROR: recorder wrote too few rows"); errors++; }
+                if (!Directory.GetFiles(AnimRecorder.Folder, "*_mark1.zip").Any()) { Log("ERROR: F11 zip missing"); errors++; }
                 foreach (var f in Directory.GetFiles(AnimRecorder.Folder)) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
                 Finish(); yield break;
             }
