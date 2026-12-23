@@ -1630,7 +1630,8 @@ namespace AshenCrown
                         // bosses have no AI outside their room: they are always walked by the test
                         if (i == 12 && !d.boss) aiWalks = Hero.Flat(e.transform.position - aiFrom).magnitude > 0.1f;
                         pushedTo = null;
-                        if (i > 12 && !aiWalks)
+                        if (i > 12 && d.boss) { e.state = 1; e.stateT = 1f; }   // a boss's own AI walks it once told to chase (pushing on top doubled its pace)
+                        if (i > 12 && !aiWalks && !d.boss)
                         {
                             e.state = 1; e.stateT = 1f;
                             e.transform.position += walkDir * d.speed * (1f / 60f);
@@ -1663,7 +1664,7 @@ namespace AshenCrown
                     Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false; CharacterRig.TestRateMul = 1f;
                     if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
                     string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
-                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s ({moving} frames) | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
+                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s ({moving} frames) | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks || d.boss ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
                 }
             }
             foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
