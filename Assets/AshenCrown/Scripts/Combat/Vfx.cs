@@ -247,9 +247,10 @@ namespace AshenCrown
         /// <summary>A pillar of light rising from the ground (sanctuaries, holy ultimates).</summary>
         public static void Pillar(Vector3 pos, Color c, float radius, float life)
         {
-            Beam(pos, c, radius * 0.45f, life);
+            // softer than before: up close the beam and its light washed the whole screen white
+            Beam(pos, new Color(c.r, c.g, c.b, c.a * 0.55f), radius * 0.4f, life);
             Sparks(pos + Vector3.up * 0.3f, Color.Lerp(c, Color.white, 0.5f), 3f, Quality.preset == 0 ? 16 : 36, -0.8f);
-            Fx.Light(pos + Vector3.up * 2f, c, radius * 3f, 3f, Mathf.Min(life, 1.5f));
+            Fx.Light(pos + Vector3.up * 2f, c, radius * 2.5f, 1.8f, Mathf.Min(life, 1.5f));
         }
 
         /// <summary>A smaller burst of an element (casting, blinking, healing) without the blast.</summary>
@@ -290,7 +291,7 @@ namespace AshenCrown
             go.name = "Beam";
             go.transform.position = new Vector3(pos.x, 1.7f, pos.z);
             go.transform.localScale = new Vector3(width, 1.7f, width);
-            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.28f)); m.mainTexture = Fx.Soft;
+            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.28f * Mathf.Clamp01(c.a))); m.mainTexture = Fx.Soft;
             var r = go.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.AddComponent<Fade>().Init(life, m, 0);
         }
