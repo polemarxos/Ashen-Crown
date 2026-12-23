@@ -1630,7 +1630,9 @@ namespace AshenCrown
                         // bosses have no AI outside their room: they are always walked by the test
                         if (i == 12 && !d.boss) aiWalks = Hero.Flat(e.transform.position - aiFrom).magnitude > 0.1f;
                         pushedTo = null;
-                        if (i > 12 && d.boss) { e.state = 1; e.stateT = 1f; }   // a boss's own AI walks it once told to chase (pushing on top doubled its pace)
+                        // a boss's own AI walks it once woken (pushing on top doubled its pace); forcing the chase every frame
+                        // also cut short its casts and roars, so it walked through them
+                        if (i > 12 && d.boss && e.state == 6) { e.state = 1; e.stateT = 1f; }
                         if (i > 12 && !aiWalks && !d.boss)
                         {
                             e.state = 1; e.stateT = 1f;
