@@ -125,6 +125,7 @@ namespace AshenCrown
             if (me != null && me.Has(R.SoulHarvest)) mul += 0.5f;
             if (me != null && me.gear[1].valid && me.gear[1].A == AMod.Gilded) mul += 0.25f;
             mul *= Difficulty.Reward;
+            if (Game.I != null && Game.I.area >= Area.Citadel && Game.I.state == GameState.Play) mul *= 2f;   // Act 2 pays double
             int n = Mathf.Max(1, Mathf.RoundToInt(amount * mul));
             runSouls += n;
             souls += n;
@@ -137,6 +138,7 @@ namespace AshenCrown
             EnemyType.Brute or EnemyType.Golem => 5,
             EnemyType.Cultist or EnemyType.Wraith or EnemyType.Wretch or EnemyType.SkeletonArcher or EnemyType.Soldier => 2,
             EnemyType.Thief => 45, EnemyType.Mimic => 25,
+            EnemyType.EmberCrown => 150, EnemyType.Legionnaire => 4, EnemyType.Damned => 2,
             _ => EnemyDef.Get(t).boss ? 40 : 1,
         };
 

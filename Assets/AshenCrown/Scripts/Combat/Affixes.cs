@@ -28,7 +28,7 @@ namespace AshenCrown
         public static Affix Roll(EnemyDef def, Area area, int floor)
         {
             if (def.boss || def.id == EnemyType.Thief || def.id == EnemyType.Mimic) return Affix.None;
-            float chance = 0.1f + 0.05f * Mathf.Clamp(floor, 0, 4) + Omens.AffixBonus;
+            float chance = 0.1f + 0.05f * Mathf.Clamp(floor, 0, 4) + Omens.AffixBonus + (area >= Area.Citadel ? 0.3f : 0f);   // Act 2: most enemies are variants
             if (Random.value > chance) return Affix.None;
             var pool = For(area);
             return pool[Random.Range(0, pool.Length)];
@@ -67,11 +67,53 @@ namespace AshenCrown
                     break;
                 default: return;
             }
-            if (light != null)
+            AddLight(t, h, c, light != null);
+        }
+
+        static void AddLight(Transform t, float h, Color c, bool on)
+        {
+            if (on)
             {
                 var l = new GameObject("AffixLight").AddComponent<Light>();
                 l.transform.SetParent(t, false); l.transform.localPosition = Vector3.up * h * 0.8f;
                 l.type = LightType.Point; l.color = c; l.range = 4.5f; l.intensity = 1.6f; l.shadows = LightShadows.None;
+            }
+        }
+
+        /// <summary>
+        /// Act 2 enemies wear the act on their bodies: the Ember Crown and the Cinder Marshal burn (charred metal,
+        /// flames on the shoulders, ember light), the Colossus is grey ash, the Abbess drips black water.
+        /// Act 2 regulars that reuse an Act 1 body get the same treatment, lighter.
+        /// </summary>
+        public static void DressAct2(Enemy e)
+        {
+            var t = e.rig.transform; float h = e.rig.height;
+            switch (e.def.id)
+            {
+                case EnemyType.EmberCrown:
+                case EnemyType.CinderMarshal:
+                    {
+                        var c = new Color(1f, 0.42f, 0.1f);
+                        e.rig.SetGearTint(new Color(0.22f, 0.12f, 0.08f), 0.75f);
+                        Fx.Flame(t, new Vector3(0.22f * h, h * 0.8f, 0), 0.32f * h / 1.8f, c);
+                        Fx.Flame(t, new Vector3(-0.22f * h, h * 0.8f, 0), 0.32f * h / 1.8f, c);
+                        if (e.def.id == EnemyType.EmberCrown) Fx.Flame(t, new Vector3(0, h * 1.0f, 0), 0.4f * h / 1.8f, new Color(1f, 0.7f, 0.25f));
+                        Fx.Embers(t, Vector3.up * h * 0.6f, 0.6f * h / 1.8f, c);
+                        AddLight(t, h, c, true);
+                        break;
+                    }
+                case EnemyType.AshColossus:
+                    e.rig.SetGearTint(new Color(0.55f, 0.53f, 0.5f), 0.85f);
+                    { var ps = Fx.Embers(t, Vector3.up * h * 0.5f, 0.7f * h / 1.8f, new Color(0.7f, 0.68f, 0.64f, 0.7f)); if (ps) { var m = ps.main; m.gravityModifier = 0.25f; } }
+                    break;
+                case EnemyType.DrownedAbbess:
+                    e.rig.SetGearTint(new Color(0.12f, 0.2f, 0.22f), 0.7f);
+                    { var ps = Fx.Embers(t, Vector3.up * h * 0.7f, 0.5f * h / 1.8f, new Color(0.3f, 0.7f, 0.75f, 0.8f)); if (ps) { var m = ps.main; m.gravityModifier = 0.6f; } }
+                    AddLight(t, h, new Color(0.35f, 0.8f, 0.85f), true);
+                    break;
+                case EnemyType.Legionnaire:
+                    e.rig.SetGearTint(new Color(0.25f, 0.16f, 0.12f), 0.55f);   // charred kit (also while it wears a borrowed body)
+                    break;
             }
         }
     }

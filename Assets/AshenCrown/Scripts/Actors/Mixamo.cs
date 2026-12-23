@@ -50,6 +50,13 @@ namespace AshenCrown
             ["K_Forgemaster"] = new Body("Brute", "Axe") { ownWeapon = true },
             ["K_Crawler"] = new Body("Drake", "Crawler"),
             ["K_Skulker"] = new Body("GoblinDShareyko", "Rogue"),
+            // Act 2 (bosses reuse bodies, dressed in fire, ash or water by Affixes.DressAct2)
+            ["K_Legion"] = new Body("CastleGuard02", "Shield"),
+            ["K_Damned"] = new Body("SkeletonzombieTAvelange", "Zombie"),
+            ["K_Marshal"] = new Body("CastleGuard02", "Shield"),
+            ["K_Colossus"] = new Body("WarrokWKurniawan", "Creature"),
+            ["K_Abbess"] = new Body("NightshadeJFriedrich", "Magic", true),
+            ["K_EmberCrown"] = new Body("MawJLaygo", "Creature"),
         };
 
         /// <summary>

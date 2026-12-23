@@ -39,9 +39,10 @@ namespace AshenCrown
 
         public static ArmorType Of(EnemyType t) => t switch
         {
-            EnemyType.Soldier or EnemyType.SiegeCaptain or EnemyType.AshenKing or EnemyType.Brute or EnemyType.RimeWarden => ArmorType.Armored,
-            EnemyType.Hollow or EnemyType.SkeletonArcher or EnemyType.BoneAbbot or EnemyType.Wraith => ArmorType.Bone,
-            EnemyType.Golem or EnemyType.Forgemaster => ArmorType.Stone,
+            EnemyType.Soldier or EnemyType.SiegeCaptain or EnemyType.AshenKing or EnemyType.Brute or EnemyType.RimeWarden
+                or EnemyType.Legionnaire or EnemyType.CinderMarshal or EnemyType.EmberCrown => ArmorType.Armored,
+            EnemyType.Hollow or EnemyType.SkeletonArcher or EnemyType.BoneAbbot or EnemyType.Wraith or EnemyType.Damned => ArmorType.Bone,
+            EnemyType.Golem or EnemyType.Forgemaster or EnemyType.AshColossus => ArmorType.Stone,
             _ => ArmorType.Flesh,
         };
 
@@ -148,6 +149,8 @@ namespace AshenCrown
         SiegeCaptain, Huntmaster, BogMother, RimeWarden, BoneAbbot, Forgemaster,
         Mimic, Thief,
         Crawler, Skulker,
+        // Act 2
+        Legionnaire, Damned, CinderMarshal, AshColossus, DrownedAbbess, EmberCrown,
         Count
     }
 
@@ -226,6 +229,26 @@ namespace AshenCrown
             // a goblin with two knives: small, quick, goes for the back
             new EnemyDef { id = EnemyType.Skulker, name = "Goblin Skulker", mat = "K_Skulker", weaponR = "ornate_medieval_dagger", weaponL = "ornate_medieval_dagger", hp = 34, speed = 5.4f, damage = 9, range = 1.8f, windup = 0.32f, recover = 0.55f, scale = 0.78f, radius = 0.36f,
                 move = "Sprint_Loop", idle = "Sword_Idle", attacks = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C" } },
+
+            // ---- Act 2: beyond the throne (much harder; Sim adds the act's own scaling on top)
+            // a dead legionnaire of the old wars, still marching: tough, heavy blows, burns
+            new EnemyDef { id = EnemyType.Legionnaire, name = "Ash Legionnaire", mat = "K_Legion", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 150, speed = 3.1f, damage = 22, range = 2.5f, windup = 0.65f, recover = 0.85f, scale = 1.08f, radius = 0.5f,
+                undead = true, effect = HitFx.Burn },
+            // a starved prisoner in chains: fast, frenzied, bites and claws in flurries
+            new EnemyDef { id = EnemyType.Damned, name = "The Damned", mat = "K_Damned", hp = 70, speed = 5.2f, damage = 12, range = 1.9f, windup = 0.3f, recover = 0.45f, scale = 1f, radius = 0.42f,
+                move = "Zombie_Run_Fwd_Loop", idle = "Zombie_Idle_Loop", attacks = new[] { "Zombie_Scratch", "Zombie_Bite" }, undead = true, effect = HitFx.Poison },
+            new EnemyDef { id = EnemyType.CinderMarshal, name = "The Cinder Marshal", mat = "K_Marshal", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 1500, speed = 3.5f, damage = 30, range = 4.2f, windup = 0.8f, recover = 0.9f, scale = 2.1f, radius = 1.05f, boss = true,
+                idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, slam = true, rain = true, charge = true, rainZone = ZoneKind.Lava, effect = HitFx.Burn,
+                summons = new[] { EnemyType.Legionnaire, EnemyType.Legionnaire, EnemyType.Cultist } },
+            new EnemyDef { id = EnemyType.AshColossus, name = "The Ash Colossus", mat = "K_Colossus", hp = 1900, speed = 2.6f, damage = 34, range = 4.8f, windup = 1.15f, recover = 1.2f, scale = 2.8f, radius = 1.4f, boss = true,
+                idle = "Idle_FoldArms_Loop", attacks = new[] { "Melee_Uppercut", "Melee_Hook" }, slam = true, rain = true, volley = true, rainColor = new Color(0.7f, 0.65f, 0.6f), bolt = new Color(0.8f, 0.6f, 0.4f),
+                summons = new[] { EnemyType.Damned, EnemyType.Damned, EnemyType.Crawler } },
+            new EnemyDef { id = EnemyType.DrownedAbbess, name = "The Drowned Abbess", mat = "K_Abbess", hp = 1450, speed = 2.9f, damage = 24, range = 15f, windup = 0.8f, recover = 1.0f, scale = 2.1f, radius = 1f, boss = true, ranged = true,
+                idle = "Spell_Simple_Idle_Loop", attacks = new[] { "Spell_Simple_Shoot" }, rain = true, volley = true, rainFx = HitFx.Slow, rainColor = new Color(0.35f, 0.75f, 0.8f), bolt = new Color(0.4f, 0.85f, 0.9f), rainZone = ZoneKind.Bog, effect = HitFx.Slow,
+                summons = new[] { EnemyType.Wretch, EnemyType.Damned, EnemyType.Wretch } },
+            new EnemyDef { id = EnemyType.EmberCrown, name = "The Ember Crown", mat = "K_EmberCrown", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 2600, speed = 3.4f, damage = 34, range = 4.6f, windup = 0.9f, recover = 0.95f, scale = 2.6f, radius = 1.3f, boss = true,
+                idle = "Idle_Shield_Loop", attacks = new[] { "Sword_Heavy_A", "Sword_Heavy_B" }, slam = true, rain = true, charge = true, volley = true, rainZone = ZoneKind.Lava, effect = HitFx.Burn, bolt = new Color(1f, 0.5f, 0.15f),
+                summons = new[] { EnemyType.Legionnaire, EnemyType.Damned, EnemyType.Golem } },
         };
 
         public static EnemyDef Get(EnemyType t) => All[(int)t];

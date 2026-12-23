@@ -797,7 +797,7 @@ namespace AshenCrown
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
             GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
-            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {Castle.FloorsPerAct}).") + $"\nSouls gathered: {Camp.runSouls}" + (g.lastSaleCount > 0 ? $"  ·  gear sold: {g.lastSaleCount} pieces for {g.lastSaleSouls}" : "") + $"  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
+            GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.act2Done ? "The Ember Crown is ash. Nothing is left to rule." : g.won && g.floor >= Castle.FloorsPerAct ? $"The crown was broken, and you fell beyond it in {g.castle.biome.name}. A victory all the same." : g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {(g.floor >= Castle.FloorsPerAct ? Castle.FloorsTotal : Castle.FloorsPerAct)}).") + $"\nSouls gathered: {Camp.runSouls}" + (g.lastSaleCount > 0 ? $"  ·  gear sold: {g.lastSaleCount} pieces for {g.lastSaleSouls}" : "") + $"  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             if (g.me != null)
             {
                 var cd = ClassDef.Get(g.me.cls);
@@ -934,7 +934,7 @@ namespace AshenCrown
 
             // floor / objective
             string obj = Objective(g, hero);
-            GUI.Label(new Rect(w - 520 * k, 20 * k, 500 * k, 30 * k), $"<b>{g.castle.biome.name}</b>  ·  Floor {g.floor + 1} / {Castle.FloorsPerAct}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
+            GUI.Label(new Rect(w - 520 * k, 20 * k, 500 * k, 30 * k), (g.floor >= Castle.FloorsPerAct ? $"<b>{g.castle.biome.name}</b>  ·  Act II  ·  Floor {g.floor + 1 - Castle.FloorsPerAct} / {Castle.FloorsTotal - Castle.FloorsPerAct}" : $"<b>{g.castle.biome.name}</b>  ·  Floor {g.floor + 1} / {Castle.FloorsPerAct}"), new GUIStyle(label) { alignment = TextAnchor.UpperRight });
             GUI.Label(new Rect(w - 520 * k, 50 * k, 500 * k, 60 * k), obj, new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             if (g.dmgMul > 1 || g.cdMul < 1 || g.hpBonus > 0 || g.staminaBonus > 0)
                 GUI.Label(new Rect(w - 520 * k, 80 * k, 500 * k, 30 * k), $"Blessings: dmg ×{g.dmgMul:0.00} · cd ×{g.cdMul:0.00} · +{g.hpBonus} hp · +{g.staminaBonus} stamina", new GUIStyle(small) { alignment = TextAnchor.UpperRight });

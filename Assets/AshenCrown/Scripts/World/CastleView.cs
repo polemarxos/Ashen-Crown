@@ -42,7 +42,7 @@ namespace AshenCrown
         {
             var set = new MeshSet();
             var b = biome;
-            bool castleArea = b.id == Area.Castle;
+            bool castleArea = b.look == Area.Castle;
             var wall = Art.Mat(b.wall);
             var corrWall = castleArea ? Art.Mat("T_medieval_wall_01") : wall;
             var floorM = Damp(Art.Mat(b.floor));
@@ -50,7 +50,7 @@ namespace AshenCrown
             var ceil = Art.Mat(b.ceiling ?? "T_castle_wall_slates");
             var beam = Art.Mat("T_dark_wooden_planks");
             // dressed stone for plinths, capitals and string courses: a darker, plainer stone than the walls
-            var trim = Art.Tex(b.id == Area.Forge ? "rock_wall_08" : "old_stone_wall", b.id == Area.Forge ? new Color(0.35f, 0.3f, 0.28f) : new Color(0.55f, 0.53f, 0.5f), 0.6f);
+            var trim = Art.Tex(b.look == Area.Forge ? "rock_wall_08" : "old_stone_wall", b.look == Area.Forge ? new Color(0.35f, 0.3f, 0.28f) : new Color(0.55f, 0.53f, 0.5f), 0.6f);
             var rng = new System.Random(castle.seed + castle.floor * 31);
 
             foreach (var r in castle.rooms)
@@ -60,7 +60,7 @@ namespace AshenCrown
                 Collider(new Vector3(r.rect.center.x, -0.5f, r.rect.center.y), new Vector3(r.rect.width + 2, 1f, r.rect.height + 2));
                 set[ceil].Plane(r.rect, r.height, false);
                 RoomWalls(set[wall], r);
-                if (b.id == Area.Forge) LavaChannels(set, r);
+                if (b.look == Area.Forge) LavaChannels(set, r);
                 foreach (var p in r.pillars)
                 {
                     var h = Castle.PillarHalf;
@@ -107,10 +107,10 @@ namespace AshenCrown
             set.Emit(transform, "Castle");
             IndoorLighting();
             // the halls' own small sounds: water dripping in the crypts, chains stirring
-            if (biome.id == Area.Catacombs) gameObject.AddComponent<AmbientBits>().Init("drip", 2.5f, 7f, 0.25f);
-            if (biome.id == Area.Catacombs || biome.id == Area.Forge) gameObject.AddComponent<AmbientBits>().Init("chain_creak", 9f, 20f, 0.12f);
+            if (biome.look == Area.Catacombs) gameObject.AddComponent<AmbientBits>().Init("drip", 2.5f, 7f, 0.25f);
+            if (biome.look == Area.Catacombs || biome.look == Area.Forge) gameObject.AddComponent<AmbientBits>().Init("chain_creak", 9f, 20f, 0.12f);
             Kickables(rng);
-            if (biome.id == Area.Castle) foreach (var r in castle.rooms) if (r.type != RoomType.Start) WindowLight(r, rng);
+            if (biome.look == Area.Castle) foreach (var r in castle.rooms) if (r.type != RoomType.Start) WindowLight(r, rng);
         }
 
         /// <summary>Small loose things on the floor that get kicked around: skulls in the crypts, stones and cups elsewhere.</summary>
@@ -133,7 +133,7 @@ namespace AshenCrown
                         t.gameObject.AddComponent<SphereCollider>().radius = 0.5f;
                         foreach (var col in t.GetComponentsInChildren<MeshCollider>()) Destroy(col);
                     }
-                    else if (biome.id == Area.Catacombs || rng.NextDouble() < 0.25)
+                    else if (biome.look == Area.Catacombs || rng.NextDouble() < 0.25)
                     {
                         t = new GameObject("Skull").transform; t.SetParent(transform, false); t.position = p;
                         Prim(PrimitiveType.Sphere, t, Vector3.zero, new Vector3(0.17f, 0.17f, 0.2f), bone);
@@ -203,7 +203,7 @@ namespace AshenCrown
         /// <summary>Damp areas: the stone floor is glossier, so torches and probes show in it.</summary>
         Material Damp(Material m)
         {
-            float d = biome.id == Area.Catacombs ? 0.35f : biome.id == Area.Castle ? 0.15f : 0f;
+            float d = biome.look == Area.Catacombs ? 0.35f : biome.look == Area.Castle ? 0.15f : 0f;
             if (!m || d <= 0 || !m.HasProperty("_GlossMapScale")) return m;
             m = new Material(m);
             m.SetFloat("_GlossMapScale", Mathf.Min(1f, m.GetFloat("_GlossMapScale") + d));
@@ -218,7 +218,7 @@ namespace AshenCrown
         /// </summary>
         void IndoorLighting()
         {
-            var fillCol = biome.id switch
+            var fillCol = biome.look switch
             {
                 Area.Forge => new Color(0.85f, 0.62f, 0.48f),
                 Area.Catacombs => new Color(0.75f, 0.68f, 0.55f),
@@ -340,7 +340,7 @@ namespace AshenCrown
             Seg(cur, hi, 0, h);
 
             // torches along this wall (inside face), skipping doors
-            if (outdoor && biome.id != Area.Courtyard) return;   // no walls to hang torches on outdoors
+            if (outdoor && biome.look != Area.Courtyard) return;   // no walls to hang torches on outdoors
             float len = hi - lo - 2 * Thick;
             int n = Mathf.Max(1, Mathf.RoundToInt(len / 7.5f));
             if (!outdoor)
@@ -386,7 +386,7 @@ namespace AshenCrown
 
         void Torch(Vector3 pos, Vector3 facing)
         {
-            if (biome.id == Area.Catacombs)
+            if (biome.look == Area.Catacombs)
             {
                 // an iron candle sconce on the wall (the candles stand in its tray, not in the air)
                 Dressing.Sconce(transform, pos - Vector3.up * 0.9f + facing * 0.02f, facing, 3);
@@ -448,7 +448,7 @@ namespace AshenCrown
                 var list = new List<Gate>();
                 foreach (var d in r.doors)
                 {
-                    if (outdoor && biome.id != Area.Courtyard) { list.Add(Barrier(root, d)); continue; }
+                    if (outdoor && biome.look != Area.Courtyard) { list.Add(Barrier(root, d)); continue; }
                     var gt = Art.Prop("large_iron_gate", DoorH + 0.4f, root, d.pos - d.outward * 0.5f, Quaternion.LookRotation(d.outward).eulerAngles.y);
                     var b = Art.Bounds(gt);
                     float wide = Mathf.Max(b.size.x, b.size.z);
@@ -472,14 +472,14 @@ namespace AshenCrown
                 if (Near(r, p, 3f)) continue;
                 double roll = rng.NextDouble();
                 if (outdoor) { OutdoorClutter(root, p, rng); continue; }
-                if (biome.id == Area.Catacombs)
+                if (biome.look == Area.Catacombs)
                 {
                     if (roll < 0.4) Sarcophagus(root, p, k.x > 0 ? 90 : -90);
                     else if (roll < 0.7) { Candles(root, p, 5); Urn(root, p + new Vector3(-k.x * 1.1f, 0, 0.3f), rng); }
                     else { Urn(root, p, rng); Urn(root, p + new Vector3(-k.x * 0.8f, 0, 0.1f), rng); Urn(root, p + new Vector3(-k.x * 0.3f, 0, -k.z * 0.7f), rng); }
                     continue;
                 }
-                if (biome.id == Area.Forge) { if (roll < 0.45) Anvil(root, p, rng); else { Barrel(root, p, rng); Crate(root, p + new Vector3(-k.x * 1.1f, 0, 0), 0.62f, rng); } continue; }
+                if (biome.look == Area.Forge) { if (roll < 0.45) Anvil(root, p, rng); else { Barrel(root, p, rng); Crate(root, p + new Vector3(-k.x * 1.1f, 0, 0), 0.62f, rng); } continue; }
                 if (roll < 0.35) { Barrel(root, p, rng); Barrel(root, p + new Vector3(-k.x * 1.0f, 0, 0.2f), rng); }
                 else if (roll < 0.6) { Crate(root, p, 0.62f, rng); Crate(root, p + Vector3.up * 0.62f, 0.45f, rng); }
                 else if (roll < 0.8) Art.Prop("wooden_candlestick", 1.5f, root, p, 0);
@@ -541,7 +541,7 @@ namespace AshenCrown
                         Art.Prop("gothic_statue", 3.0f, root, c + new Vector3(hw - 2f, 0, hd - 2f), 225);
                         break;
                     }
-                case RoomType.Boss when outdoor || biome.id != Area.Castle:
+                case RoomType.Boss when outdoor || biome.look != Area.Castle:
                     BossArena(r, root, rng);
                     break;
                 case RoomType.Boss:
@@ -585,8 +585,8 @@ namespace AshenCrown
         {
             var c = r.Center;
             Color col = new Color(1f, 0.62f, 0.34f);
-            if (biome.id == Area.Castle) Art.Prop("Chandelier_01", size, root, c + Vector3.up * (r.height - 2.0f), rng.Next(90));
-            else if (biome.id == Area.Forge)
+            if (biome.look == Area.Castle) Art.Prop("Chandelier_01", size, root, c + Vector3.up * (r.height - 2.0f), rng.Next(90));
+            else if (biome.look == Area.Forge)
             {
                 var basket = Art.Prop("stone_fire_pit", 0.5f, root, c + Vector3.up * (r.height - 3.2f), 0);
                 Fx.Flame(basket.transform, new Vector3(0, 0.4f, 0), 1.3f);
@@ -867,7 +867,7 @@ namespace AshenCrown
             if (outdoor) return;
             var c = r.Center;
             bool big = r.type == RoomType.Combat || r.type == RoomType.Elite || r.type == RoomType.Boss || r.type == RoomType.Arena || r.type == RoomType.Ambush;
-            switch (biome.id)
+            switch (biome.look)
             {
                 case Area.Catacombs:
                     {
@@ -961,8 +961,8 @@ namespace AshenCrown
                 var p = new Vector3(r.rect.xMin + 1.5f + (float)rng.NextDouble() * (r.rect.width - 3f), 0.012f, r.rect.yMin + 1.5f + (float)rng.NextDouble() * (r.rect.height - 3f));
                 Dressing.GroundDecal(root, p, 2f + (float)rng.NextDouble() * 2.5f, rng.Next(360), "road_cracks", new Color(0.5f, 0.45f, 0.4f, 0.7f));
             }
-            if (biome.id != Area.Catacombs && biome.id != Area.Forge) return;
-            var tint = biome.id == Area.Catacombs ? new Color(0.12f, 0.14f, 0.08f, 0.55f) : new Color(0f, 0f, 0f, 0.6f);
+            if (biome.look != Area.Catacombs && biome.look != Area.Forge) return;
+            var tint = biome.look == Area.Catacombs ? new Color(0.12f, 0.14f, 0.08f, 0.55f) : new Color(0f, 0f, 0f, 0.6f);
             foreach (var (p, inward) in WallSpots(r, 2.6f, 0.03f))
             {
                 if (rng.NextDouble() < 0.45) continue;
@@ -1011,7 +1011,7 @@ namespace AshenCrown
             var rod = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0, 0.06f), new Vector3(0.04f, 0.72f, 0.04f), Art.Iron());
             rod.localRotation = Quaternion.Euler(0, 0, 90);
             foreach (var x in new[] { -0.72f, 0.72f }) Prim(PrimitiveType.Sphere, t, new Vector3(x, 0, 0.06f), Vector3.one * 0.07f, Art.Iron());
-            string crest = biome.id == Area.Catacombs || biome.id == Area.Forge ? "skull" : rng.NextDouble() < 0.75 ? "crown" : "skull";
+            string crest = biome.look == Area.Catacombs || biome.look == Area.Forge ? "skull" : rng.NextDouble() < 0.75 ? "crown" : "skull";
             Dressing.Banner(t, t.TransformPoint(new Vector3(0, -0.03f, 0.1f)), inward, 1.25f, 3.1f, crest, 0.25f);
         }
 
@@ -1163,7 +1163,10 @@ namespace AshenCrown
         public static Color PortalColor(Area a) => a switch
         {
             Area.Forest => new Color(0.45f, 0.9f, 0.45f), Area.Marsh => new Color(0.35f, 0.8f, 0.7f), Area.Frostpeak => new Color(0.6f, 0.85f, 1f),
-            Area.Catacombs => new Color(0.85f, 0.85f, 0.7f), Area.Forge => new Color(1f, 0.45f, 0.15f), _ => new Color(1f, 0.3f, 0.15f),
+            Area.Catacombs => new Color(0.85f, 0.85f, 0.7f), Area.Forge => new Color(1f, 0.45f, 0.15f),
+            Area.Count => new Color(1f, 0.85f, 0.4f),                      // leave victorious
+            Area.Wastes => new Color(0.75f, 0.72f, 0.68f), Area.Undercroft => new Color(0.3f, 0.7f, 0.75f),
+            _ => new Color(1f, 0.3f, 0.15f),
         };
 
         /// <summary>Cracked walls (indoor) or rock falls (outdoor) that hide secret rooms.</summary>
@@ -1184,7 +1187,7 @@ namespace AshenCrown
                 var wall = new GameObject("SecretWall");
                 wall.transform.SetParent(transform, false); wall.transform.position = at;
                 var size = cor.alongX ? new Vector3(0.9f, CorrH, Castle.CorridorWidth + 0.2f) : new Vector3(Castle.CorridorWidth + 0.2f, CorrH, 0.9f);
-                if (outdoor && biome.id != Area.Courtyard)
+                if (outdoor && biome.look != Area.Courtyard)
                 {
                     // a rock fall across the path
                     var across = cor.alongX ? Vector3.forward : Vector3.right;

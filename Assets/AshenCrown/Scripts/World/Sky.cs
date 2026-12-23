@@ -120,7 +120,7 @@ namespace AshenCrown
             if (sky && sky.HasProperty("_Rotation")) { rot = sky.GetFloat("_Rotation"); baseExp = sky.GetFloat("_Exposure"); }
             if (Sky.sun) sunE = Sky.sun.transform.eulerAngles;
             baseAmb = RenderSettings.ambientIntensity;
-            storm = b != null && (b.weather == Weather.Rain || b.id == Area.Marsh);
+            storm = b != null && (b.weather == Weather.Rain || b.look == Area.Marsh);
             nextBolt = Time.time + Random.Range(6f, 14f);
             MakeBolt();
         }
@@ -195,7 +195,7 @@ namespace AshenCrown
             b = biome;
             var rng = new System.Random(seed);
             var kinds = new System.Collections.Generic.List<Kind> { Kind.Night };
-            if (b.id == Area.Frostpeak) kinds.Add(Kind.Blizzard);
+            if (b.look == Area.Frostpeak) kinds.Add(Kind.Blizzard);
             else { kinds.Add(Kind.Storm); kinds.Add(Kind.Fog); }
             kind = kinds[rng.Next(kinds.Count)];
             startAt = AutoTest.Running && AutoTest.ForceEvents ? 3f : 60f + (float)rng.NextDouble() * 120f;

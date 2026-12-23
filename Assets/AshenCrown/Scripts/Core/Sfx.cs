@@ -169,7 +169,7 @@ namespace AshenCrown
             var c = Game.I ? Game.I.castle : null;
             if (c != null) foreach (var r in c.rooms) if (r.Contains(p)) { inRoom = true; break; }
             if (c != null && !inRoom) foreach (var cr in c.corridors) if (cr.rect.Contains(new Vector2(p.x, p.z))) { inRoom = true; break; }
-            return b.id switch
+            return b.look switch
             {
                 Area.Frostpeak => "step_snow",
                 Area.Marsh => "step_mud",
@@ -187,7 +187,7 @@ namespace AshenCrown
             var cam = Camera.main;
             if (!cam) return;
             if (!zone) { zone = cam.gameObject.AddComponent<AudioReverbZone>(); zone.minDistance = 500; zone.maxDistance = 1000; }
-            zone.reverbPreset = b == null ? AudioReverbPreset.Room : b.id switch
+            zone.reverbPreset = b == null ? AudioReverbPreset.Room : b.look switch
             {
                 Area.Catacombs => AudioReverbPreset.Cave,
                 Area.Castle => AudioReverbPreset.StoneCorridor,

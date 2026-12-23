@@ -360,7 +360,7 @@ namespace AshenCrown
                     Notice(r.Str(), 4);
                     break;
                 case Msg.GameEnd:
-                    won = r.Bool();
+                    won = r.Bool(); act2Done = r.Bool();
                     state = GameState.End;
                     RecordRun();
                     if (won) Celebrate();
@@ -443,7 +443,7 @@ namespace AshenCrown
                 if (rr.type == RoomType.Boss && nextAreas.Length > 0)
                 {
                     view?.SpawnPortals(idx, nextAreas);
-                    Notice(nextAreas.Length > 1 ? "Choose your path: step through a portal" : "The way to the castle is open", 4);
+                    Notice(nextAreas.Length > 1 ? "Choose your path: step through a portal" : nextAreas[0] == Area.Castle ? "The way to the castle is open" : "The way on is open", 4);
                 }
                 else Notice("Room cleared", 2.5f);
                 Sfx.Ui("chime");
@@ -496,17 +496,26 @@ namespace AshenCrown
         public void HostGameEnd(bool victory)
         {
             if (state == GameState.End) return;
-            won = victory;
+            act2Done = victory && castle != null && castle.FinalFloor;
+            won = victory || crownBroken;
             state = GameState.End;
             RecordRun();
             if (won) Celebrate();
             Sfx.Ui(won ? "chime" : "death");
-            var mw = new Writer(); mw.Reset(Msg.GameEnd).Bool(victory);
+            var mw = new Writer(); mw.Reset(Msg.GameEnd).Bool(won).Bool(act2Done);
             Broadcast(mw, true);
+        }
+
+        /// <summary>Host: the Ashen King is dead. The run counts as won from here; the portals offer Act 2 or a way out.</summary>
+        public void HostCrownBroken()
+        {
+            crownBroken = true;
+            HostNotice("The crown is broken! Go deeper into Act II, or leave victorious");
         }
 
         public void HostNextFloor(Area next)
         {
+            if (next == Area.Count) { HostGameEnd(true); return; }
             BeginFloor(seed, floor + 1, next);
         }
 
@@ -553,10 +562,11 @@ namespace AshenCrown
                 if (RunStats.time < 35 * 60) Feats.Award(Feat.Swift);
                 if (IsHost) Difficulty.OnWin();
             }
+            if (act2Done && !Feats.Has(Feat.Ascendant)) { Feats.Award(Feat.Ascendant); Camp.souls += 1000; Camp.Save(); }
             // class XP: every floor cleared, plus the crown
             if (me != null)
             {
-                int cleared = won ? Castle.FloorsPerAct : floor;
+                int cleared = act2Done ? Castle.FloorsTotal : won && floor < Castle.FloorsPerAct ? Castle.FloorsPerAct : floor;
                 Skills.Gain(me.cls, Mathf.RoundToInt(Skills.RunXp(cleared, won) * Difficulty.Reward));
                 for (int c = 0; c < 4; c++) if (Skills.Level((HeroClass)c) >= 5) Feats.Award(Feat.MasterOfArms);
             }

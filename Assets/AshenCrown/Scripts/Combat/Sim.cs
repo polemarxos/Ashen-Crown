@@ -189,8 +189,9 @@ namespace AshenCrown
 
         int N => Mathf.Max(1, g.players.Count);
         // ×1.12 / ×1.08: combos and charged blows raised hero damage
-        float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1)) * (boss ? 1.08f : 1.12f);
-        float DmgScale => (1f + 0.1f * g.floor) * (cursed ? 1.25f : 1f);   // gentler late floors (balance pass)
+        float HpScale(bool boss) => (1f + 0.22f * g.floor) * (1f + (boss ? 0.75f : 0.55f) * (N - 1)) * (boss ? 1.08f : 1.12f) * (Act2 ? 1.35f : 1f);
+        float DmgScale => (1f + 0.1f * g.floor) * (cursed ? 1.25f : 1f) * (Act2 ? 1.25f : 1f);   // gentler late floors (balance pass); Act 2 much harder
+        bool Act2 => c.area >= Area.Citadel;
 
         void After(float delay, Action a) => timers.Add((now + delay, a));
 
@@ -257,7 +258,7 @@ namespace AshenCrown
         /// <summary>Area hazards while a fight is on.</summary>
         void AreaHazards(float dt)
         {
-            float every = Hazards.Interval(c.area);
+            float every = Hazards.Interval(c.Look);
             if (every <= 0) return;
             int active = -1;
             for (int i = 0; i < c.rooms.Count; i++) if (g.roomState[i] == 1) active = i;
@@ -266,7 +267,7 @@ namespace AshenCrown
             if (hazardT > 0) return;
             hazardT = every * Random.Range(0.8f, 1.2f);
             var r = c.rooms[active];
-            if (c.area == Area.Catacombs)
+            if (c.Look == Area.Catacombs)
             {
                 var plates = c.spikes.FindAll(p => r.Contains(p, 0.5f));
                 for (int k = 0; k < 2 && plates.Count > 0; k++)
@@ -276,7 +277,7 @@ namespace AshenCrown
                 }
                 return;
             }
-            var kind = c.area == Area.Courtyard ? HazardKind.SiegeStrike : HazardKind.Icicle;
+            var kind = c.Look == Area.Courtyard ? HazardKind.SiegeStrike : HazardKind.Icicle;
             int n = kind == HazardKind.Icicle ? 1 + N / 2 : 1;
             for (int k = 0; k < n; k++)
             {
@@ -326,7 +327,7 @@ namespace AshenCrown
         {
             g.HostRoom(r.index, 1);
             var run = new RoomRun { nextT = now + 0.8f };
-            int f = g.floor, extra = N - 1;
+            int f = g.floor, extra = N - 1 + (Act2 ? 1 : 0);
             var bio = c.biome;
             var ae = bio.enemies;   // [0],[1] regulars, [2] ranged or third, [3] heavy
             EnemyType Pick(bool late)
@@ -636,7 +637,7 @@ namespace AshenCrown
                 if ((z.kind == ZoneKind.Oil || z.kind == ZoneKind.Sanctuary) && Hero.Flat(z.pos - e.transform.position).magnitude < z.radius) slow = 0.5f;
             }
             if (e.slowT > 0) slow *= 0.65f;
-            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f) * Difficulty.EnemySpeed * e.SpeedMul;
+            float speedMul = slow * (def.boss && e.phase > 1 ? 1.45f : def.boss && e.phase > 0 ? 1.25f : 1f) * Difficulty.EnemySpeed * e.SpeedMul;
 
             if (def.id == EnemyType.Thief && (e.state == 1 || e.state == 6)) { e.state = 1; Flee(e, dt); return; }
             var target = Target(e);
@@ -873,6 +874,23 @@ namespace AshenCrown
                 After(0.9f, () => { if (e && e.Alive) HeroesInCircle(at, 5f, Mathf.RoundToInt(15 * e.damageMul), at); });
                 return;
             }
+            if (def.id == EnemyType.EmberCrown && e.phase == 1 && hpFrac < 0.25f)
+            {
+                // the third phase: the crown ignites, the floor around it burns for good, everything gets faster
+                e.phase = 2; g.HostNotice("The Ember Crown ignites!");
+                e.phaseCd = now + 2f;
+                e.state = 3; e.stateT = 2.0f;
+                e.attackDir = Hero.Flat(target.Pos - e.transform.position).normalized;
+                Announce(e, 7, e.transform.position, 1.4f, 7f);
+                var at = e.transform.position;
+                After(1.2f, () =>
+                {
+                    if (!e || !e.Alive) return;
+                    HeroesInCircle(at, 7f, Mathf.RoundToInt(22 * e.damageMul), at, null, HitFx.Burn);
+                    for (int i = 0; i < 10; i++) { var z = at + Quaternion.Euler(0, i * 36, 0) * Vector3.forward * 8f; if (c.Walkable(z)) AddZone(ZoneKind.Burn, z, 1.6f, 9999f, 255); }
+                });
+                return;
+            }
             if (def.summons != null && def.summons.Length > 0 && ((e.summons == 0 && hpFrac < 0.7f) || (e.summons == 1 && hpFrac < 0.35f)))
             {
                 e.summons++;
@@ -896,7 +914,7 @@ namespace AshenCrown
             e.attackDir = Hero.Flat(target.Pos - pos).normalized;
             float roll = Random.value;
             // enraged: the second-phase move, its own motion and warning
-            if (e.phase > 0 && e.phaseCd <= now && Random.value < 0.5f) { PhaseMove(e, target); e.phaseCd = now + 11f; return; }
+            if (e.phase > 0 && e.phaseCd <= now && Random.value < 0.5f) { PhaseMove(e, target); e.phaseCd = now + (e.phase > 1 ? 6f : 11f); return; }
             // each boss has one move of its own, more often once enraged
             if (e.sigCd <= now && Random.value < (e.phase > 0 ? 0.45f : 0.22f)) { Signature(e, target); e.sigCd = now + 9f; return; }
             if (d < 5f && !def.ranged)
@@ -1030,6 +1048,24 @@ namespace AshenCrown
                         }
                         break;
                     }
+                case EnemyType.AshColossus:    // "Ash quake": three slams marching forward, each a wider ring
+                    {
+                        Announce(e, 9, pos + e.attackDir * 2.5f, 1.0f, 3f);
+                        for (int k = 0; k < 3; k++)
+                        {
+                            var at = pos + e.attackDir * (2.5f + k * 3f);
+                            if (!ok(at)) break;
+                            float rad = 2.6f + k * 0.8f;
+                            After(1.0f + k * 0.6f, () => { if (!e || !e.Alive) return; HeroesInCircle(at, rad, Dmg(24), at, e); Vfx.Shockwave(at, rad, new Color(0.7f, 0.66f, 0.6f)); });
+                        }
+                        break;
+                    }
+                case EnemyType.DrownedAbbess:  // "Undertow": everyone near is dragged slow, black water spreads
+                    {
+                        Announce(e, 9, pos, 1.2f, 8f);
+                        After(1.2f, () => { if (!e || !e.Alive) return; HeroesInCircle(pos, 8f, Dmg(12), pos, null, HitFx.Slow); AddZone(ZoneKind.Bog, pos, 3.5f, 8f, 255); });
+                        break;
+                    }
                 default:                       // leaps: the Siege Captain, the Rime Warden, the Ashen King land on the target
                     {
                         var aim = target.Pos;
@@ -1044,7 +1080,7 @@ namespace AshenCrown
                             HeroesInCircle(aim, 3.4f, Dmg(28), aim, e, def.id == EnemyType.RimeWarden ? HitFx.Slow : HitFx.None);
                             if (def.id == EnemyType.RimeWarden)
                                 for (int i = 0; i < 6; i++) { var at = aim + Quaternion.Euler(0, i * 60, 0) * Vector3.forward * 3.2f; if (ok(at)) After(0.1f * i, () => Hazard(HazardKind.Icicle, at)); }
-                            if (def.id == EnemyType.AshenKing)
+                            if (def.id == EnemyType.AshenKing || def.id == EnemyType.CinderMarshal || def.id == EnemyType.EmberCrown)
                                 for (int i = 0; i < 6; i++) { var at = aim + Quaternion.Euler(0, i * 60, 0) * Vector3.forward * 2.8f; if (ok(at)) AddZone(ZoneKind.Burn, at, 1.4f, 4f, 255); }
                         });
                         break;
@@ -1111,6 +1147,41 @@ namespace AshenCrown
                         if (!ok(at)) break;
                         After(0.5f + i * 0.2f, () => { AddZone(ZoneKind.Lava, at, 1.6f, 6f, 255); HeroesInCircle(at, 1.6f, Mathf.RoundToInt(16 * e.damageMul), at, null, HitFx.Burn); });
                     }
+                    break;
+                case EnemyType.CinderMarshal:  // "Fire on the walls": burning shot falls around every hero
+                    g.HostNotice("The Cinder Marshal calls down the fire!");
+                    foreach (var p in g.players)
+                        if (p.hero && !p.hero.down)
+                            for (int i = 0; i < 4; i++)
+                            {
+                                var at = p.hero.Pos + Quaternion.Euler(0, i * 90 + Random.Range(0, 60), 0) * Vector3.forward * Random.Range(0.5f, 3.2f);
+                                if (ok(at)) After(i * 0.3f, () => { Hazard(HazardKind.SiegeStrike, at); AddZone(ZoneKind.Burn, at, 1.2f, 4f, 255); });
+                            }
+                    break;
+                case EnemyType.AshColossus:    // "Ashfall": grey boulders rain over the whole room
+                    for (int i = 0; i < 6 + 2 * N; i++)
+                    {
+                        var at = (room != null ? room.Center : pos) + new Vector3(Random.Range(-9f, 9f), 0, Random.Range(-9f, 9f));
+                        if (ok(at)) After(0.4f + i * 0.15f, () => Hazard(HazardKind.SiegeStrike, at));
+                    }
+                    break;
+                case EnemyType.DrownedAbbess:  // "Black tide": the water rises under every hero
+                    foreach (var p in g.players)
+                        if (p.hero && !p.hero.down)
+                        {
+                            var at = p.hero.Pos;
+                            Announce(e, 3, at, 1.1f, 2.8f);
+                            After(1.1f, () => { HeroesInCircle(at, 2.8f, Mathf.RoundToInt(16 * e.damageMul), at, null, HitFx.Slow); AddZone(ZoneKind.Bog, at, 2.8f, 7f, 255); });
+                        }
+                    break;
+                case EnemyType.EmberCrown:     // "Crown of embers": two rings of fire, the outer one after the inner
+                    for (int ring = 0; ring < 2; ring++)
+                        for (int i = 0; i < 8 + ring * 4; i++)
+                        {
+                            var at = pos + Quaternion.Euler(0, i * (360f / (8 + ring * 4)), 0) * Vector3.forward * (4.5f + ring * 3f);
+                            float t = 0.8f + ring * 0.8f;
+                            if (ok(at)) After(t, () => AddZone(ZoneKind.Burn, at, 1.8f, 5f, 255));
+                        }
                     break;
                 default:                       // the Ashen King: "Crown of embers", a ring of fire around him
                     for (int i = 0; i < 8; i++)
@@ -1736,6 +1807,7 @@ namespace AshenCrown
             {
                 foreach (var o in new List<Enemy>(g.enemies.Values)) if (o && o.Alive) Kill(o);
                 g.HostNotice(e.def.name + " has fallen!");
+                if (c.KingFloor) g.HostCrownBroken();
                 if (Omens.On)
                 {
                     // the Torment prize: a legendary piece for every hero

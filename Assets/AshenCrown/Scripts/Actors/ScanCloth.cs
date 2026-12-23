@@ -164,7 +164,7 @@ namespace AshenCrown
             {
                 t += Time.deltaTime;
                 var bi = Sky.current;
-                float str = bi == null ? 1f : bi.id == Area.Frostpeak ? 9f : bi.outdoor ? 3.5f : 1.1f;
+                float str = bi == null ? 1f : bi.look == Area.Frostpeak ? 9f : bi.outdoor ? 3.5f : 1.1f;
                 float yaw = 40f + Mathf.Sin(t * 0.05f) * 50f;
                 var dir = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
                 float gust = 0.5f + 0.5f * Mathf.PerlinNoise(t * 0.35f, 0.7f);

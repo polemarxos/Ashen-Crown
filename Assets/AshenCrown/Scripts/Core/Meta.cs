@@ -82,7 +82,7 @@ namespace AshenCrown
     public enum Feat : byte
     {
         FirstBlood, Slayer, Butcher, CrownBreaker, Veteran, Tormented, Untouchable, SteelNerves, Ghost, Bossbane,
-        Gravedigger, Hoarder, Collector, Scholar, Naturalist, SmithsFriend, MasterOfArms, ThiefCatcher, Swift, Companions, MimicHunter, Count
+        Gravedigger, Hoarder, Collector, Scholar, Naturalist, SmithsFriend, MasterOfArms, ThiefCatcher, Swift, Companions, MimicHunter, Ascendant, Count
     }
 
     public class FeatDef
@@ -112,6 +112,7 @@ namespace AshenCrown
             new FeatDef { id = Feat.Swift, name = "Swift", desc = "Win a run in under 35 minutes.", reward = "Outfit dye: Gold" },
             new FeatDef { id = Feat.Companions, name = "Companions", desc = "Finish a floor in co-op.", reward = "Outfit dye: Forest" },
             new FeatDef { id = Feat.MimicHunter, name = "Mimic Hunter", desc = "Slay a mimic.", reward = "Weapon finish: Bone" },
+            new FeatDef { id = Feat.Ascendant, name = "Ascendant", desc = "Destroy the Ember Crown (finish Act II).", reward = "1000 souls" },
         };
         public static FeatDef Get(Feat f) => All[(int)f];
     }
@@ -218,6 +219,14 @@ namespace AshenCrown
             EnemyType.Forgemaster => "He forged the crown. The forge never let him rest.",
             EnemyType.Mimic => "Greed given teeth. It waits where treasure should be.",
             EnemyType.Thief => "A quick-fingered opportunist with a sack of stolen souls. Catch him before he slips away.",
+            EnemyType.Crawler => "It forgot how to stand long ago. It did not forget how to bite.",
+            EnemyType.Skulker => "A goblin with two knives and no patience. It always circles to your back.",
+            EnemyType.Legionnaire => "The old legion marched into the king's fire to save him. They are still marching.",
+            EnemyType.Damned => "Prisoners the crown fed on for a century. Starved, chained and very fast.",
+            EnemyType.CinderMarshal => "The king's last marshal held the burning gate alone. The fire never let him fall.",
+            EnemyType.AshColossus => "Raised from the ash of a hundred pyres. Every step it takes is a grave.",
+            EnemyType.DrownedAbbess => "She sank the vaults to hide what the crown keeps below. The water still obeys her.",
+            EnemyType.EmberCrown => "The crown was never the king's. This is what wore it.",
             _ => "",
         };
 

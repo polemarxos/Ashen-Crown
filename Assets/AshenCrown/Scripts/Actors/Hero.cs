@@ -554,7 +554,7 @@ namespace AshenCrown
                 Vfx.Sparks(at + Vector3.up * 0.05f, new Color(0.7f, 0.75f, 0.8f), 2f, 8, 1.6f, Vector3.up, 70);
                 return;
             }
-            switch (b.id)
+            switch (b.look)
             {
                 case Area.Frostpeak:
                     Decals.Footprint(at, fyaw, new Color(0.42f, 0.47f, 0.55f, 0.75f), 30f);

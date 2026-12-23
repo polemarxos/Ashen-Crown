@@ -41,7 +41,7 @@ namespace AshenCrown
     public class Castle
     {
         public const float Slot = 44f, DoorWidth = 4f, CorridorWidth = 4.4f, CellSize = 1f;
-        public const int Grid = 4, FloorsPerAct = 5;
+        public const int Grid = 4, FloorsPerAct = 5, FloorsTotal = 9;   // Act 1: 5 floors, Act 2: 4 more
 
         public int seed, floor;
         public Area area;
@@ -52,8 +52,11 @@ namespace AshenCrown
         public Vector2 origin;          // world xz of cell (0,0)
         public int W, H;
 
-        public bool BossFloor => area == Area.Castle;
-        public bool FinalFloor => area == Area.Castle;
+        public bool BossFloor => area == Area.Castle || area == Area.EmberThrone;
+        /// <summary>The last floor of the run: the Throne of Embers (Act 2). The Ashen King's throne ends Act 1, with a portal on.</summary>
+        public bool FinalFloor => area == Area.EmberThrone;
+        public bool KingFloor => area == Area.Castle;
+        public Area Look => Biome.Get(area).look;
         public Room Start => rooms[0];
 
         /// <summary>The camp between runs: one open clearing in the woods, nothing to fight.</summary>
@@ -220,7 +223,8 @@ namespace AshenCrown
             foreach (var r in rooms)
             {
                 if (r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Arena && r.type != RoomType.Boss) continue;
-                int n = area == Area.Forge || area == Area.Marsh ? (r.type == RoomType.Boss ? 3 : 1 + rng.Next(2)) : 0;
+                bool pools = Look == Area.Forge || Look == Area.Marsh || area == Area.Undercroft || area == Area.EmberThrone;
+                int n = pools ? (r.type == RoomType.Boss ? 3 : 1 + rng.Next(2)) : 0;
                 for (int k = 0; k < n; k++)
                 {
                     for (int tries = 0; tries < 20; tries++)
@@ -234,11 +238,11 @@ namespace AshenCrown
                         foreach (var pl in r.pillars) if ((pl - p).magnitude < rad + 2f) bad = true;
                         foreach (var h in hazards) if ((h.pos - p).magnitude < rad + h.radius + 1f) bad = true;
                         if (bad) continue;
-                        hazards.Add((area == Area.Forge ? ZoneKind.Lava : ZoneKind.Bog, p, rad));
+                        hazards.Add((area == Area.Forge || area == Area.EmberThrone ? ZoneKind.Lava : ZoneKind.Bog, p, rad));
                         break;
                     }
                 }
-                if (area == Area.Catacombs && r.type != RoomType.Boss)
+                if (Look == Area.Catacombs && r.type != RoomType.Boss)
                 {
                     int m = 3 + rng.Next(3);
                     for (int k = 0; k < m; k++)

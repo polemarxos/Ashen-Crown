@@ -17,16 +17,16 @@ namespace AshenCrown
         void MakeOutdoor()
         {
             var b = biome;
-            bool walled = b.id == Area.Courtyard;
+            bool walled = b.look == Area.Courtyard;
             inst = gameObject.AddComponent<Instancer>();
-            var rng = new System.Random(castle.seed + castle.floor * 31 + (int)b.id * 977);
+            var rng = new System.Random(castle.seed + castle.floor * 31 + (int)b.look * 977);
             var set = new MeshSet();
             var discard = new MeshB();
             var wallM = Art.Mat(b.wall);
             if (walled) { wallM = new Material(wallM); wallM.color = new Color(0.7f, 0.66f, 0.64f); }   // weathered, smoke-stained brick
 
             Ground(b, rng);
-            if (b.id == Area.Marsh) Water();
+            if (b.look == Area.Marsh) Water();
 
             foreach (var r in castle.rooms)
             {
@@ -39,8 +39,8 @@ namespace AshenCrown
                 foreach (var p in r.pillars)
                 {
                     Collider(p + Vector3.up * 3f, new Vector3(Castle.PillarHalf * 2, 6f, Castle.PillarHalf * 2));
-                    if (b.id == Area.Forest || b.id == Area.Marsh) inst.Add("proc_tree", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
-                    else if (b.id == Area.Frostpeak) inst.Add("proc_fir", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
+                    if (b.look == Area.Forest || b.look == Area.Marsh) inst.Add("proc_tree", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
+                    else if (b.look == Area.Frostpeak) inst.Add("proc_fir", p, rng.Next(360), 7f + (float)rng.NextDouble() * 4f);
                     else Art.Prop(rng.NextDouble() < 0.5 ? "boulder_01" : "namaqualand_boulder_02", 2.3f + (float)rng.NextDouble() * 0.6f, transform, p, rng.Next(360), false);
                 }
                 Dress(r, rng);
@@ -133,13 +133,13 @@ namespace AshenCrown
         float Height(Biome b, float x, float z, float d)
         {
             if (d <= 0.05f) return 0f;
-            float amp = b.id switch { Area.Frostpeak => 2.2f, Area.Marsh => 0.35f, Area.Courtyard => 0.6f, _ => 1f };
+            float amp = b.look switch { Area.Frostpeak => 2.2f, Area.Marsh => 0.35f, Area.Courtyard => 0.6f, _ => 1f };
             float big = Mathf.PerlinNoise(x * 0.035f + 13.1f, z * 0.035f + 7.7f);
             float small = Mathf.PerlinNoise(x * 0.18f + 3.3f, z * 0.18f + 9.1f) - 0.5f;
             float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((d - 0.8f) / 12f));
             float h = rise * (2.5f + 9f * big) * amp + small * 0.7f * Mathf.Clamp01(d / 3f);
-            if (b.id == Area.Marsh) h -= 0.55f * Mathf.Clamp01((d - 1.2f) / 2f) * (0.6f + big);   // pools of black water
-            if (b.id == Area.Frostpeak && d > 18f) h += (d - 18f) * 0.8f * big;                    // mountain walls
+            if (b.look == Area.Marsh) h -= 0.55f * Mathf.Clamp01((d - 1.2f) / 2f) * (0.6f + big);   // pools of black water
+            if (b.look == Area.Frostpeak && d > 18f) h += (d - 18f) * 0.8f * big;                    // mountain walls
             return h;
         }
 
@@ -258,7 +258,7 @@ namespace AshenCrown
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
             foreach (var r in castle.rooms) { minX = Mathf.Min(minX, r.rect.xMin); minZ = Mathf.Min(minZ, r.rect.yMin); maxX = Mathf.Max(maxX, r.rect.xMax); maxZ = Mathf.Max(maxZ, r.rect.yMax); }
             float R() => (float)rng.NextDouble();
-            bool walled = b.id == Area.Courtyard;
+            bool walled = b.look == Area.Courtyard;
 
             // big props: a ring just outside every room and corridor, thinning out over the hills
             int bigCount = 0;
@@ -285,7 +285,7 @@ namespace AshenCrown
                         : 2f + R() * 2.5f + (d > 10 ? R() * 3f : 0);
                     // rocks sit in the ground, not on it (deeper in snow)
                     bool rock = name.Contains("rock") || name.Contains("boulder") || name.Contains("stone");
-                    float sink = rock ? size * (b.id == Area.Frostpeak ? 0.22f : 0.14f) : 0.15f;
+                    float sink = rock ? size * (b.look == Area.Frostpeak ? 0.22f : 0.14f) : 0.15f;
                     if (name.Contains("rock_face")) sink = size * 0.32f;   // faces stand on slopes: buried deeper so no edge floats
                     // standing trees by their trunk; lying things (logs, roots, faces) by their whole footprint
                     float foot = tree ? 0.4f : name.Contains("trunk") || name.Contains("root") ? size * 0.45f : size * 0.3f;
@@ -296,7 +296,7 @@ namespace AshenCrown
 
             // the far wood: tall trees on the hills beyond the play area, fading into the fog (the sky photo alone
             // read as a flat painted backdrop)
-            if (!walled && b.id != Area.Frostpeak || b.id == Area.Frostpeak)
+            if (!walled && b.look != Area.Frostpeak || b.look == Area.Frostpeak)
                 for (float x = minX - 70f; x < maxX + 70f; x += 5f)
                     for (float z = minZ - 70f; z < maxZ + 70f; z += 5f)
                     {
@@ -305,8 +305,8 @@ namespace AshenCrown
                         Dist(px, pz, out var dr, out var dc);
                         float d = Mathf.Min(dr, dc);
                         if (d < 30f || d > 72f || R() > 0.42f) continue;
-                        string tn = b.id == Area.Frostpeak ? "proc_fir" : "proc_tree";   // the firs are snow-laden: mountain only
-                        if (!System.Array.Exists(b.bigProps, n => n == "proc_tree" || n == "proc_fir") && b.id != Area.Frostpeak) break;
+                        string tn = b.look == Area.Frostpeak ? "proc_fir" : "proc_tree";   // the firs are snow-laden: mountain only
+                        if (!System.Array.Exists(b.bigProps, n => n == "proc_tree" || n == "proc_fir") && b.look != Area.Frostpeak) break;
                         float size = 11f + R() * 9f;
                         inst.Add(tn, new Vector3(px, GroundMin(b, px, pz, 0.6f) - 0.3f, pz), R() * 360f, size, (R() - 0.5f) * 6f, shadows: false);
                     }
@@ -330,7 +330,7 @@ namespace AshenCrown
                         }
                         else if (d > 24f) continue;
                         else chance = d < 10f ? 0.42f : 0.1f;
-                        if (b.id == Area.Frostpeak) chance *= 0.4f;
+                        if (b.look == Area.Frostpeak) chance *= 0.4f;
                         chance *= Quality.GrassMul;
                         if (walled && d > 0) chance *= 0.3f;
                         if (R() > chance) continue;
@@ -379,7 +379,7 @@ namespace AshenCrown
                 "tree_stump_02" => 0.8f, "dry_branches_medium_01" => 1.3f, _ => 1f,
             };
             bool stoneProp = name.StartsWith("rock") || name.StartsWith("stone_0");
-            if (stoneProp) p.y -= size * (biome.id == Area.Frostpeak ? 0.25f : 0.15f);
+            if (stoneProp) p.y -= size * (biome.look == Area.Frostpeak ? 0.25f : 0.15f);
             var go = Art.Prop(name, size, root, p, rng.Next(360), !stoneProp);
             if (stoneProp) go.transform.rotation = Quaternion.Euler((float)rng.NextDouble() * 16f - 8f, rng.Next(360), (float)rng.NextDouble() * 16f - 8f);
             if (name == "wine_barrel_01" || name == "wooden_crate_01") Breakables.Mark(go, size * 0.45f, 1, new Color(0.45f, 0.36f, 0.26f, 0.7f));
@@ -448,8 +448,8 @@ namespace AshenCrown
         void OutdoorRoom(Room r, Transform root, System.Random rng)
         {
             if (biome.weather == Weather.Rain && r.type != RoomType.Start) Puddles(r, root, rng);
-            if (biome.id == Area.Marsh && r.type != RoomType.Start) Shallows(r, root, rng);
-            if (biome.id == Area.Courtyard)
+            if (biome.look == Area.Marsh && r.type != RoomType.Start) Shallows(r, root, rng);
+            if (biome.look == Area.Courtyard)
             {
                 // the paving is old: cracks with moss and dirt in them
                 int n = 3 + rng.Next(4);
@@ -467,8 +467,8 @@ namespace AshenCrown
             {
                 var p = c + new Vector3(k.x * hw, 0, k.z * hd);
                 if (Near(r, p, 2.5f)) continue;
-                if (biome.id == Area.Courtyard) Brazier(root, p, 0.5f);
-                else LanternPost(root, p, biome.id == Area.Marsh ? new Color(0.55f, 0.9f, 0.75f) : new Color(1f, 0.7f, 0.4f));
+                if (biome.look == Area.Courtyard) Brazier(root, p, 0.5f);
+                else LanternPost(root, p, biome.look == Area.Marsh ? new Color(0.55f, 0.9f, 0.75f) : new Color(1f, 0.7f, 0.4f));
             }
         }
 

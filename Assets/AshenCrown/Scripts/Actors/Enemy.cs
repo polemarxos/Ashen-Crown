@@ -92,6 +92,7 @@ namespace AshenCrown
             e.elite = elite;
             e.affix = affix;
             if (affix != Affix.None) Affixes.Dress(e);
+            if (def.id >= EnemyType.Legionnaire) Affixes.DressAct2(e);
             if (elite)
             {
                 e.rig.transform.localScale *= 1.22f;

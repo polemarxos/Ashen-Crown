@@ -55,6 +55,8 @@ namespace AshenCrown
         public float dmgMul = 1f, cdMul = 1f;
         public int hpBonus, staminaBonus;
         public bool won;
+        public bool crownBroken;   // the Ashen King fell this run: a win even if Act 2 kills you
+        public bool act2Done;      // the Ember Crown fell: the whole run is done
         public string notice; public float noticeT;
         public bool godMode;     // autotest
         public float godDamage;  // autotest: what god mode swallowed (balance log)
@@ -423,8 +425,12 @@ namespace AshenCrown
                     case RoomType.Boss:
                         if (st == 2 && pt.opt < nextAreas.Length)
                         {
-                            var nb = Biome.Get(nextAreas[pt.opt]);
-                            text = $"enter <b>{nb.name}</b>  <color=#bbbbbb>({nb.subtitle})</color>";
+                            if (nextAreas[pt.opt] == Area.Count) text = "<b>leave victorious</b>  <color=#bbbbbb>(end the run here with the crown broken)</color>";
+                            else
+                            {
+                                var nb = Biome.Get(nextAreas[pt.opt]);
+                                text = $"enter <b>{nb.name}</b>  <color=#bbbbbb>({nb.subtitle}{(nb.Act2 && !Biome.Get(area).Act2 ? " · Act II: much harder, double souls" : "")})</color>";
+                            }
                         }
                         break;
                 }
@@ -452,7 +458,13 @@ namespace AshenCrown
             visited.Add(a);
             // route choice: two unvisited areas, then the castle
             Area[] opts;
-            if (f >= Castle.FloorsPerAct - 1) opts = new Area[0];
+            if (f == 0) { crownBroken = false; act2Done = false; }
+            // Act 2 (after the king's throne): the Citadel, then the Wastes and the Undercroft in the order you choose,
+            // then the Throne of Embers. Area.Count as a portal = leave the run victorious.
+            if (f >= Castle.FloorsTotal - 1) opts = new Area[0];
+            else if (a == Area.Castle) opts = new[] { Area.Citadel, Area.Count };
+            else if (a == Area.Citadel) opts = new[] { Area.Wastes, Area.Undercroft };
+            else if (a == Area.Wastes || a == Area.Undercroft) opts = visited.Contains(Area.Wastes) && visited.Contains(Area.Undercroft) ? new[] { Area.EmberThrone } : new[] { a == Area.Wastes ? Area.Undercroft : Area.Wastes };
             else if (f == Castle.FloorsPerAct - 2) opts = new[] { Area.Castle };
             else
             {

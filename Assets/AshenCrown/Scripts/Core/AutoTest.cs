@@ -391,7 +391,7 @@ namespace AshenCrown
                 }
             }
 
-            if (scenario.StartsWith("world")) yield return World(g);
+            if (scenario.StartsWith("world") || scenario == "act2") yield return World(g);
 
             Finish();
         }
@@ -401,7 +401,8 @@ namespace AshenCrown
         {
             Camp.souls += 400;
             // world1: courtyard (with a real portal) and the outdoor areas; world2: the indoor areas and the throne
-            var tour = (scenario == "world3" ? new[] { Area.Frostpeak, Area.Marsh }
+            var tour = (scenario == "act2" ? new[] { Area.Castle, Area.Citadel, Area.Wastes, Area.Undercroft, Area.EmberThrone }
+                     : scenario == "world3" ? new[] { Area.Frostpeak, Area.Marsh }
                      : scenario == "world2" ? new[] { Area.Catacombs, Area.Forge, Area.Castle }
                      : scenario == "world1" ? new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak }
                      : new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle }).ToList();
@@ -410,7 +411,8 @@ namespace AshenCrown
                 var area = tour[ai];
                 if (g.area != area)
                 {
-                    g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai, 1, 3), area);
+                    int fl = area switch { Area.Castle => Castle.FloorsPerAct - 1, Area.Citadel => 5, Area.Wastes => 6, Area.Undercroft => 7, Area.EmberThrone => 8, _ => Mathf.Clamp(ai, 1, 3) };
+                    g.HostGoTo(fl, area);
                     if (ai <= 1) { yield return null; yield return Shot(area.ToString().ToLowerInvariant() + "_loading"); }
                     yield return new WaitForSeconds(2f);
                 }
@@ -431,7 +433,18 @@ namespace AshenCrown
                 SwapClass(g, HeroClass.Knight);
                 yield return Fight(g, boss, tag + "_boss", 12f);
                 yield return new WaitForSeconds(2.5f);
-                if (area == Area.Castle) { yield return new WaitForSeconds(4f); yield return Shot("victory"); break; }
+                if (area == Area.EmberThrone || area == Area.Castle && scenario != "act2")
+                {
+                    yield return new WaitForSeconds(5f); yield return Shot("victory");
+                    Log($"world: end state {g.state}, won {g.won}, act 2 done {g.act2Done}");
+                    if (area == Area.EmberThrone && (!g.won || !g.act2Done)) { Log("ERROR: the Ember Crown fell but the run did not end in a full win"); errors++; }
+                    break;
+                }
+                if (area == Area.Castle)
+                {
+                    Log($"world: crown broken {g.crownBroken}, next [{string.Join(",", g.nextAreas)}]");
+                    if (!g.crownBroken || g.nextAreas.Length != 2) { Log("ERROR: the king's floor should offer Act II and a way out"); errors++; }
+                }
                 Log($"world: boss room state {g.roomState[boss.index]}, portals {g.view.points.Count(p => p.room == boss.index)}");
                 var portal = g.view.points.FirstOrDefault(p => p.room == boss.index);
                 if (portal == null) { Log("ERROR: no portals after the boss"); errors++; continue; }
@@ -439,7 +452,7 @@ namespace AshenCrown
                 g.cam.Follow(g.me.hero);
                 yield return new WaitForSeconds(1.2f);
                 yield return Shot(tag + "_portals");
-                if (area == Area.Courtyard && tour.Count > 1)
+                if ((area == Area.Courtyard || area == Area.Castle && scenario == "act2") && tour.Count > 1)
                 {
                     // take a portal for real once
                     var want = g.nextAreas[portal.opt];
