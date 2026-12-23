@@ -178,6 +178,14 @@ namespace AshenCrown
                 ["Goblin"] = new[] { "MX_GoblinDShareyko_eyeseyeslambert" },
                 ["Gobiln_eyes"] = new[] { "MX_GoblinDShareyko_phong1" },
             },
+            ["PrisonerBStyperek"] = new Dictionary<string, string[]>
+            {
+                ["Prisoner"] = new[] { "MX_PrisonerBStyperek_Prisonermaterial" },
+            },
+            ["WarzombieFPedroso"] = new Dictionary<string, string[]>
+            {
+                ["WorldWar_zombie"] = new[] { "MX_WarzombieFPedroso_WorldWarzombiematerial" },
+            },
         };
     }
 }

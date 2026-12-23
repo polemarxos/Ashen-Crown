@@ -484,5 +484,27 @@
     "nor": true
    }
   }
+ },
+ "PrisonerBStyperek": {
+  "file": "Prisoner B Styperek",
+  "materials": {
+   "Prisonermaterial": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
+ },
+ "WarzombieFPedroso": {
+  "file": "Warzombie F Pedroso",
+  "materials": {
+   "WorldWarzombiematerial": {
+    "cutout": false,
+    "emit": false,
+    "ms": true,
+    "nor": true
+   }
+  }
  }
 }

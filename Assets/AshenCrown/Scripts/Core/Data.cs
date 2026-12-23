@@ -232,7 +232,7 @@ namespace AshenCrown
 
             // ---- Act 2: beyond the throne (much harder; Sim adds the act's own scaling on top)
             // a dead legionnaire of the old wars, still marching: tough, heavy blows, burns
-            new EnemyDef { id = EnemyType.Legionnaire, name = "Ash Legionnaire", mat = "K_Legion", weaponR = "ornate_medieval_mace", weaponL = "kite_shield", hp = 150, speed = 3.1f, damage = 22, range = 2.5f, windup = 0.65f, recover = 0.85f, scale = 1.08f, radius = 0.5f,
+            new EnemyDef { id = EnemyType.Legionnaire, name = "Ash Legionnaire", mat = "K_Legion", weaponR = "ornate_medieval_mace", hp = 150, speed = 3.1f, damage = 22, range = 2.5f, windup = 0.65f, recover = 0.85f, scale = 1.08f, radius = 0.5f,
                 undead = true, effect = HitFx.Burn },
             // a starved prisoner in chains: fast, frenzied, bites and claws in flurries
             new EnemyDef { id = EnemyType.Damned, name = "The Damned", mat = "K_Damned", hp = 70, speed = 5.2f, damage = 12, range = 1.9f, windup = 0.3f, recover = 0.45f, scale = 1f, radius = 0.42f,

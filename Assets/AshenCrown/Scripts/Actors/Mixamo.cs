@@ -51,8 +51,8 @@ namespace AshenCrown
             ["K_Crawler"] = new Body("Drake", "Crawler"),
             ["K_Skulker"] = new Body("GoblinDShareyko", "Rogue"),
             // Act 2 (bosses reuse bodies, dressed in fire, ash or water by Affixes.DressAct2)
-            ["K_Legion"] = new Body("CastleGuard02", "Shield"),
-            ["K_Damned"] = new Body("SkeletonzombieTAvelange", "Zombie"),
+            ["K_Legion"] = new Body("WarzombieFPedroso", "Axe"),
+            ["K_Damned"] = new Body("PrisonerBStyperek", "Zombie"),
             ["K_Marshal"] = new Body("CastleGuard02", "Shield"),
             ["K_Colossus"] = new Body("WarrokWKurniawan", "Creature"),
             ["K_Abbess"] = new Body("NightshadeJFriedrich", "Magic", true),

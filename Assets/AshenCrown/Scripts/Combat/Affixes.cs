@@ -112,7 +112,7 @@ namespace AshenCrown
                     AddLight(t, h, new Color(0.35f, 0.8f, 0.85f), true);
                     break;
                 case EnemyType.Legionnaire:
-                    e.rig.SetGearTint(new Color(0.25f, 0.16f, 0.12f), 0.55f);   // charred kit (also while it wears a borrowed body)
+                    Fx.Embers(e.rig.transform, Vector3.up * h * 0.6f, 0.35f, new Color(1f, 0.45f, 0.12f));   // still smouldering from the fire it marched into
                     break;
             }
         }
