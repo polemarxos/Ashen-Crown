@@ -292,7 +292,7 @@ namespace AshenCrown
             {
                 // scanned bodies: always a set that has a run in it (walk-only sets skated at chase speed: the legs
                 // test measured 0-4% planted feet on the archer and the bosses)
-                gaits = def.undead || m.StartsWith("Zombie") ? CharacterRig.LocoSet.Zombie
+                gaits = m.StartsWith("Zombie") ? CharacterRig.LocoSet.Zombie
                       : m.StartsWith("Crouch") ? CharacterRig.LocoSet.Crouch
                       : m.StartsWith("Sprint") ? CharacterRig.LocoSet.Sprinter : CharacterRig.LocoSet.Human;
                 return gaits;

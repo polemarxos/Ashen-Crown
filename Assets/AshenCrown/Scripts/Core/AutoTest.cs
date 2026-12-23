@@ -188,6 +188,18 @@ namespace AshenCrown
                         {
                             yield return new WaitForSeconds(at[k] - prev); prev = at[k];
                             yield return Shot($"skill_{cls}_{slot}_{k}");
+                            if (k == 0)
+                            {
+                                // the cast up close from the side: hands, aim, feet (one frame later, game paused)
+                                var wideAt = g.cam.shotOverride; var wideRot = g.cam.shotRot; float ts = Time.timeScale;
+                                Time.timeScale = 0f;
+                                var side = Quaternion.Euler(0, h.yaw + 90f, 0) * Vector3.forward;
+                                g.cam.shotOverride = h.Pos + side * 2.8f + Vector3.up * 1.35f;
+                                g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * 1.1f - g.cam.shotOverride);
+                                yield return null; yield return null;
+                                yield return Shot($"skill_{cls}_{slot}_close");
+                                Time.timeScale = ts; g.cam.shotOverride = wideAt; g.cam.shotRot = wideRot;
+                            }
                         }
                         yield return new WaitForSeconds(1.5f);
                     }
