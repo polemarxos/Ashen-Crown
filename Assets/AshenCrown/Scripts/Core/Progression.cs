@@ -9,7 +9,7 @@ namespace AshenCrown
         IronHeart, FeatherBoots, SecondWind, Hourglass, VampireFang, ThornedMail, Whetstone, GlassCrown,
         EmberCore, FrostSigil, ThunderRing, Executioner, Bloodlust, LuckyCoin, HeavyHand, WideArc,
         SplitShot, BigBang, ShadowCloak, PhoenixFeather, GuardianAngel, WarBanner, OilPouch, Kindling,
-        StoneSkin, SoulHarvest, EchoStone, TinderBox, Conductor, Count
+        StoneSkin, SoulHarvest, EchoStone, TinderBox, Conductor, EmberHalo, FrostMantle, Count
     }
 
     public class RelicDef
@@ -46,6 +46,8 @@ namespace AshenCrown
             new RelicDef { id = R.EchoStone, name = "Echo Stone", desc = "Ultimate cooldown -30%" },
             new RelicDef { id = R.TinderBox, name = "Tinder Box", desc = "Enemies you stun catch fire", combo = true },
             new RelicDef { id = R.Conductor, name = "Conductor", desc = "Stunned enemies take 30% more damage from everyone", combo = true },
+            new RelicDef { id = R.EmberHalo, name = "Ember Halo", desc = "A ring of embers circles you: enemies within 3 m catch fire" },
+            new RelicDef { id = R.FrostMantle, name = "Frost Mantle", desc = "A cold mist follows you: enemies within 3.5 m are slowed" },
         };
         public static RelicDef Get(R r) => All[(int)r];
     }

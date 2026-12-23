@@ -428,6 +428,15 @@ namespace AshenCrown
         }
 
         public bool HasWeapon => weaponR != null;
+
+        Color gearOverride = new Color(0, 0, 0, 0); float gearOverrideAmt;
+        /// <summary>Enemy variants: a finish on the metal parts of the body (ironclad: bright steel), on any body.</summary>
+        public void SetGearTint(Color tint, float amount)
+        {
+            gearOverride = new Color(tint.r, tint.g, tint.b, Mathf.Max(0.01f, tint.a)); gearOverrideAmt = amount;
+            ScanMats();
+            foreach (var m in scanMats) { m.SetColor("_GearTint", gearOverride); m.SetFloat("_GearAmount", amount); }
+        }
         public bool ShortWeapon => weaponLen < 0.55f;
         public Vector3 HandPos => handR ? handR.position : transform.position + Vector3.up * height * 0.55f;
 
@@ -1369,15 +1378,20 @@ namespace AshenCrown
         /// Armour gear on a scanned hero: the armour's metal takes the finish (gold, blackened, warded steel, bone),
         /// leather kits take some of it everywhere; spikes ride the shoulders; rarer pieces shine more.
         /// </summary>
+        void ScanMats()
+        {
+            if (scanMats.Count > 0 || !model) return;
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var ms = r.sharedMaterials;
+                for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].HasProperty("_GearAmount")) { ms[i] = new Material(ms[i]); scanMats.Add(ms[i]); }
+                r.sharedMaterials = ms;
+            }
+        }
+
         void GearOnScan(Gear a)
         {
-            if (scanMats.Count == 0)
-                foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>())
-                {
-                    var ms = r.sharedMaterials;
-                    for (int i = 0; i < ms.Length; i++) if (ms[i] && ms[i].HasProperty("_GearAmount")) { ms[i] = new Material(ms[i]); scanMats.Add(ms[i]); }
-                    r.sharedMaterials = ms;
-                }
+            ScanMats();
             Color tint = Color.white; float amount = 0f, glow = 0f;
             if (a.valid)
             {
@@ -1388,10 +1402,13 @@ namespace AshenCrown
                     case AMod.Warded: tint = new Color(0.55f, 0.72f, 1.0f, 0.85f); amount = 0.7f; glow = 0.35f; break;
                     case AMod.Bone: tint = new Color(0.86f, 0.80f, 0.66f, 0.05f); amount = 0.8f; break;
                     case AMod.Spiked: tint = new Color(0.42f, 0.30f, 0.22f, 0.7f); amount = 0.45f; break;
+                    case AMod.Molten: tint = new Color(0.35f, 0.12f, 0.06f, 0.6f); amount = 0.75f; glow = 0.55f; break;
+                    case AMod.Frostforged: tint = new Color(0.72f, 0.88f, 1f, 0.95f); amount = 0.8f; glow = 0.25f; break;
                     default: tint = new Color(0.75f, 0.76f, 0.78f, 0.9f); amount = 0.25f + 0.1f * (int)a.rarity; break;
                 }
                 glow += a.rarity == Rarity.Legendary ? 0.25f : a.rarity == Rarity.Epic ? 0.1f : 0f;
             }
+            if (gearOverride.a > 0f) { tint = gearOverride; amount = gearOverrideAmt; }
             float all = mx.slug == "ErikaArcher" ? 0.22f : mx.slug == "KnightDPelegrini" ? 0.18f : 0f;   // leather kits: a hint of the finish, not paint
             foreach (var m in scanMats)
             {
@@ -1974,6 +1991,14 @@ namespace AshenCrown
                     gearFx.Add(emb.gameObject);
                     if (w.W == WMod.Flame || w.W == WMod.Blood)
                         gearFx.Add(Fx.Flame(holder, at, 0.22f * r, col).gameObject);
+                    if (w.W == WMod.Venom)
+                    {
+                        // venom drips off the blade
+                        var drip = Fx.Embers(holder, at, 0.04f * r, col);
+                        var dm = drip.main; dm.gravityModifier = 0.9f; dm.startSize = new ParticleSystem.MinMaxCurve(0.015f, 0.03f);
+                        var de = drip.emission; de.rateOverTime = 10;
+                        gearFx.Add(drip.gameObject);
+                    }
                     var l = new GameObject("WeaponGlow").AddComponent<Light>();
                     l.transform.SetParent(holder, false);
                     l.transform.localPosition = at;
@@ -1988,7 +2013,7 @@ namespace AshenCrown
                 if (rr.name.StartsWith("armor ") && !armourBase.ContainsKey(rr)) armourBase[rr] = rr.sharedMaterial;
             string skin = !a.valid ? null : a.A switch
             {
-                AMod.Gilded => "C_Gold", AMod.Shadow => "C_Shadow", AMod.Warded => "C_Warded", AMod.Bone => "C_Bone", _ => null,
+                AMod.Gilded => "C_Gold", AMod.Shadow => "C_Shadow", AMod.Warded => "C_Warded", AMod.Bone => "C_Bone", AMod.Molten => "C_Rust", AMod.Frostforged => "C_Warded", _ => null,
             };
             foreach (var kv in armourBase)
             {

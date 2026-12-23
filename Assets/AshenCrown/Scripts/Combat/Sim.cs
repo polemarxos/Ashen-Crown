@@ -193,6 +193,29 @@ namespace AshenCrown
                 if (now >= timers[i].t) { var a = timers[i].a; timers.RemoveAt(i); a(); }
             Projectiles(dt);
             Zones(dt);
+            Auras(dt);
+        }
+
+        float auraT;
+        /// <summary>Relics worn as auras: the Ember Halo sets close enemies alight, the Frost Mantle slows them.</summary>
+        void Auras(float dt)
+        {
+            auraT -= dt;
+            if (auraT > 0) return;
+            auraT = 0.4f;
+            foreach (var p in g.players)
+            {
+                if (!p.hero || p.hero.down) continue;
+                bool halo = p.Has(R.EmberHalo), mantle = p.Has(R.FrostMantle);
+                if (!halo && !mantle) continue;
+                foreach (var e in g.enemies.Values)
+                {
+                    if (!e || !e.Alive || e.state == 0) continue;
+                    float d = Hero.Flat(e.transform.position - p.hero.Pos).magnitude;
+                    if (halo && d < 3f && !e.def.boss) { e.burnT = Mathf.Max(e.burnT, 2f); e.burnDps = Mathf.Max(e.burnDps, 4f); }
+                    if (mantle && d < 3.5f) e.slowT = Mathf.Max(e.slowT, 0.8f);
+                }
+            }
         }
 
         public void Tick(float dt)
@@ -431,16 +454,17 @@ namespace AshenCrown
         {
             var def = EnemyDef.Get(t);
             ushort id = nextEnemy++;
-            float hp = Mathf.Round(def.hp * HpScale(def.boss) * Difficulty.EnemyHp * (elite ? 3.2f : 1f));
+            var affix = elite || room < 0 ? Affix.None : Affixes.Roll(def, g.area, g.floor);
+            float hp = Mathf.Round(def.hp * HpScale(def.boss) * Difficulty.EnemyHp * (elite ? 3.2f : 1f) * Affixes.HpMul(affix));
             Vector3 face = Vector3.zero;
             foreach (var p in g.players) if (p.hero) { face = p.hero.Pos - pos; break; }
             float yaw = face.sqrMagnitude > 0.01f ? Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg : 180;
-            var e = Enemy.Spawn(id, t, pos, yaw, hp, room, elite);
+            var e = Enemy.Spawn(id, t, pos, yaw, hp, room, elite, affix);
             e.stateT = Enemy.SpawnTime(t);
             e.damageMul = DmgScale * Difficulty.EnemyDmg * (elite ? 1.35f : 1f);
             e.attackCd = Random.Range(0.3f, 1.2f);
             g.enemies[id] = e;
-            w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room).U8(elite ? 1 : 0);
+            w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room).U8((elite ? 1 : 0) | ((int)affix << 1));
             g.Broadcast(w, true);
             if (def.boss) Sfx.Play("roar", pos, 1f, 0.3f);
             return e;
@@ -603,7 +627,7 @@ namespace AshenCrown
                 if ((z.kind == ZoneKind.Oil || z.kind == ZoneKind.Sanctuary) && Hero.Flat(z.pos - e.transform.position).magnitude < z.radius) slow = 0.5f;
             }
             if (e.slowT > 0) slow *= 0.65f;
-            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f) * Difficulty.EnemySpeed;
+            float speedMul = slow * (def.boss && e.phase > 0 ? 1.25f : 1f) * Difficulty.EnemySpeed * e.SpeedMul;
 
             if (def.id == EnemyType.Thief && (e.state == 1 || e.state == 6)) { e.state = 1; Flee(e, dt); return; }
             var target = Target(e);
@@ -791,7 +815,7 @@ namespace AshenCrown
 
         void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from, Enemy attacker = null, HitFx fx = HitFx.None)
         {
-            if (attacker && fx == HitFx.None) fx = attacker.def.effect;
+            if (attacker && fx == HitFx.None) fx = attacker.Effect;
             foreach (var p in g.players)
                 if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f)
                 {
@@ -802,6 +826,11 @@ namespace AshenCrown
                         HitEnemy(attacker, dmg * 0.4f * p.Count(R.ThornedMail), p, false, 0, false);
                     if (attacker && attacker.Alive && p.gear[1].valid && p.gear[1].A == AMod.Spiked && !p.hero.Dodging)
                         HitEnemy(attacker, dmg * 0.15f, p, false, 0, false);
+                    if (attacker && attacker.Alive && p.gear[1].valid && !p.hero.Dodging && Hero.Flat(attacker.transform.position - p.hero.Pos).magnitude < 3.5f)
+                    {
+                        if (p.gear[1].A == AMod.Molten && !attacker.def.boss) { attacker.burnT = Mathf.Max(attacker.burnT, 3f); attacker.burnDps = Mathf.Max(attacker.burnDps, 4f); }
+                        if (p.gear[1].A == AMod.Frostforged) attacker.slowT = Mathf.Max(attacker.slowT, 2f);
+                    }
                 }
         }
 
@@ -1109,7 +1138,7 @@ namespace AshenCrown
                             // one bolt of a fan per hero: the rest fly past
                             if (p.volley > 0 && !volleyHits.Add(((long)p.volley << 8) | pl.pid)) { end = true; break; }
                             if (volleyHits.Count > 4096) volleyHits.Clear();
-                            dmgSrc = "bolt: " + (p.fromEnemy ? p.fromEnemy.def.name : "?"); HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.def.effect : HitFx.None); dmgSrc = null; end = true; break;
+                            dmgSrc = "bolt: " + (p.fromEnemy ? p.fromEnemy.def.name : "?"); HitPlayer(pl, (int)p.damage, p.pos, p.fromEnemy ? p.fromEnemy.Effect : HitFx.None); dmgSrc = null; end = true; break;
                         }
                 }
                 else if (!end)
@@ -1544,6 +1573,7 @@ namespace AshenCrown
                 }
                 float critChance = 0.1f + (src != null ? 0.15f * src.Count(R.LuckyCoin) : 0f);
                 if (src != null && src.gear[0].valid && src.gear[0].W == WMod.Ashen) critChance += 0.06f * src.gear[0].Power;
+                if (src != null && src.gear[0].valid && src.gear[0].W == WMod.Venom && (e.burnT > 0 || e.slowT > 0 || e.stunT > 0)) d *= 1f + 0.2f * src.gear[0].Power;
                 crit = Random.value < critChance;
                 if (crit) d *= 1.5f;
             }
@@ -1551,7 +1581,7 @@ namespace AshenCrown
             float typeMul = 1f;
             if (src != null && src.hero) typeMul = DamageTypes.Factor(DamageTypes.Of(src.hero.def.id, fire), DamageTypes.Of(e.def.id));
             else if (fire) typeMul = DamageTypes.Factor(DmgType.Fire, DamageTypes.Of(e.def.id));
-            d *= typeMul;
+            d *= typeMul * e.TakenMul;
             // where the blow came from (flinch direction, shield blocks, ragdoll push)
             var from = curFrom != Vector3.zero ? curFrom : src?.hero ? src.hero.Pos : e.transform.position - e.transform.forward;
             // shield bearers turn some frontal blows aside
@@ -1660,6 +1690,13 @@ namespace AshenCrown
         {
             if (src != null && src.Has(R.Bloodlust)) HealPlayer(src, 6);
             if (src != null && src.gear[1].valid && src.gear[1].A == AMod.Bone) HealPlayer(src, 4);
+            if (src != null && src.gear[0].valid && src.gear[0].W == WMod.Radiant && src.hero)
+            {
+                int heal = Mathf.RoundToInt(3 + 2 * src.gear[0].Power);
+                foreach (var o in g.players)
+                    if (o.hero && !o.hero.down && Hero.Flat(o.hero.Pos - src.hero.Pos).magnitude < 7f) HealPlayer(o, heal);
+                Vfx.Pillar(e.transform.position, new Color(1f, 0.92f, 0.6f), 0.6f, 0.8f);
+            }
             if (g.me != null) Camp.Gain(Camp.KillSouls(e.def.id), g.me);
             e.Die();
             g.enemies.Remove(e.id);

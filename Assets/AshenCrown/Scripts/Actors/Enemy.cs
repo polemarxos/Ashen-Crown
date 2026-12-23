@@ -56,6 +56,13 @@ namespace AshenCrown
         }
 
         public bool elite;      // a wandering champion: bigger, golden, worth more
+        public Affix affix;     // a variant of its kind (burning, frostbound, ironclad, swift, venomous)
+
+        /// <summary>What its blows do to a hero: its variant's element, else its kind's own.</summary>
+        public HitFx Effect => affix switch { Affix.Burning => HitFx.Burn, Affix.Frostbound => HitFx.Slow, Affix.Venomous => HitFx.Poison, _ => def.effect };
+        public float TakenMul => affix == Affix.Ironclad ? 0.7f : 1f;
+        public float SpeedMul => affix == Affix.Swift ? 1.35f : 1f;
+        public string DisplayName => affix == Affix.None ? def.name : Affixes.Name(affix) + " " + def.name;
         public Vector3 moveVel; // host: current walking velocity (eases in and out)
         bool met;
 
@@ -69,7 +76,7 @@ namespace AshenCrown
             rig.SetVisible(false);
         }
 
-        public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room, bool elite = false)
+        public static Enemy Spawn(ushort id, EnemyType type, Vector3 pos, float yaw, float hp, int room, bool elite = false, Affix affix = Affix.None)
         {
             var def = EnemyDef.Get(type);
             var go = new GameObject(def.name + " " + id);
@@ -82,6 +89,8 @@ namespace AshenCrown
             e.modelRoot = e.rig.transform;
             if (!def.boss) e.rig.Vary(id * 7919 + (int)type * 31);
             e.elite = elite;
+            e.affix = affix;
+            if (affix != Affix.None) Affixes.Dress(e);
             if (elite)
             {
                 e.rig.transform.localScale *= 1.22f;

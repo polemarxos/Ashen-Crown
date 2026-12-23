@@ -3,8 +3,8 @@ using UnityEngine;
 namespace AshenCrown
 {
     public enum GearSlot : byte { Weapon, Armor }
-    public enum WMod : byte { Plain, Flame, Frost, Storm, Blood, Ashen, Count }
-    public enum AMod : byte { Plain, Spiked, Gilded, Shadow, Warded, Bone, Count }
+    public enum WMod : byte { Plain, Flame, Frost, Storm, Blood, Ashen, Venom, Radiant, Count }
+    public enum AMod : byte { Plain, Spiked, Gilded, Shadow, Warded, Bone, Molten, Frostforged, Count }
     public enum Rarity : byte { Common, Rare, Epic, Legendary }
 
     /// <summary>One piece of equipment. Weapons and armour change both stats and how the character looks.</summary>
@@ -41,13 +41,13 @@ namespace AshenCrown
             if (slot == GearSlot.Weapon)
             {
                 string b = c switch { HeroClass.Knight => "Mace", HeroClass.Pyromancer => "Flame Focus", HeroClass.Rogue => "Daggers", _ => "Axe" };
-                string m = W switch { WMod.Flame => "Flaming", WMod.Frost => "Frostbitten", WMod.Storm => "Stormcaller's", WMod.Blood => "Bloodthirsty", WMod.Ashen => "Ashen", _ => "Fine" };
+                string m = W switch { WMod.Flame => "Flaming", WMod.Frost => "Frostbitten", WMod.Storm => "Stormcaller's", WMod.Blood => "Bloodthirsty", WMod.Ashen => "Ashen", WMod.Venom => "Venomous", WMod.Radiant => "Radiant", _ => "Fine" };
                 return $"{r} {m} {b}";
             }
             else
             {
                 string b = c switch { HeroClass.Pyromancer => "Robes", HeroClass.Rogue => "Leathers", _ => "Plate" };
-                string m = A switch { AMod.Spiked => "Spiked", AMod.Gilded => "Gilded", AMod.Shadow => "Shadow", AMod.Warded => "Warded", AMod.Bone => "Bone", _ => "Sturdy" };
+                string m = A switch { AMod.Spiked => "Spiked", AMod.Gilded => "Gilded", AMod.Shadow => "Shadow", AMod.Warded => "Warded", AMod.Bone => "Bone", AMod.Molten => "Molten", AMod.Frostforged => "Frostforged", _ => "Sturdy" };
                 return $"{r} {m} {b}";
             }
         }
@@ -63,6 +63,8 @@ namespace AshenCrown
                     WMod.Storm => $"{Mathf.RoundToInt(12 * Power)}% chance to chain lightning",
                     WMod.Blood => $"basic hits heal {Mathf.RoundToInt(1 + Power)}",
                     WMod.Ashen => $"+{Mathf.RoundToInt(6 * Power)}% critical chance",
+                    WMod.Venom => $"+{Mathf.RoundToInt(20 * Power)}% damage to burning, slowed or stunned enemies",
+                    WMod.Radiant => $"kills heal you and allies near you {Mathf.RoundToInt(3 + 2 * Power)}",
                     _ => "a well-made weapon",
                 };
                 return $"+{Mathf.RoundToInt(DamageBonus * 100)}% damage, {fx}";
@@ -74,6 +76,8 @@ namespace AshenCrown
                 AMod.Shadow => "+8% move speed",
                 AMod.Warded => "8% less damage",
                 AMod.Bone => "kills heal you 4",
+                AMod.Molten => "melee attackers catch fire",
+                AMod.Frostforged => "melee attackers are slowed",
                 _ => "solid protection",
             };
             float dr = (1f - DamageTaken) * 100f;
@@ -101,6 +105,8 @@ namespace AshenCrown
             WMod.Storm => new Color(0.75f, 0.7f, 1f),
             WMod.Blood => new Color(0.9f, 0.08f, 0.08f),
             WMod.Ashen => new Color(0.8f, 0.75f, 0.7f),
+            WMod.Venom => new Color(0.4f, 0.95f, 0.3f),
+            WMod.Radiant => new Color(1f, 0.92f, 0.6f),
             _ => Color.clear,
         };
     }

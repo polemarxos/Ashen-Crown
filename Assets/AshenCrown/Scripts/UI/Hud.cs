@@ -777,7 +777,7 @@ namespace AshenCrown
                 var sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * (e.rig.height + 0.35f));
                 if (sp.z < 0 || sp.z > 30) continue;
                 float bw = (heavy ? 110 : 72) * k, bh = (heavy ? 11 : 8) * k;
-                bool named = heavy || e == g.cam.Locked;
+                bool named = heavy || e == g.cam.Locked || e.affix != Affix.None;
                 bool tags = e.Burning || e.Stunned || e.Slowed;
                 float top = named ? 22 * k : 0, bottom = tags ? 20 * k : 0;
                 var en = e;
@@ -791,7 +791,7 @@ namespace AshenCrown
                         Box(br, new Color(0, 0, 0, 0.7f));
                         Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(en.hpLag), br.height - 4), new Color(1f, 0.92f, 0.75f, 0.85f));
                         Box(new Rect(br.x + 2, br.y + 2, (br.width - 4) * Mathf.Clamp01(en.hp / en.maxHp), br.height - 4), new Color(0.75f, 0.12f, 0.1f));
-                        if (named) GUI.Label(new Rect(r.center.x - 120 * k, r.y, 240 * k, 22 * k), en.def.name, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
+                        if (named) GUI.Label(new Rect(r.center.x - 120 * k, r.y, 240 * k, 22 * k), en.DisplayName, new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(15 * k) });
                         float tx = br.x;
                         void Tag(string t, Color c)
                         {

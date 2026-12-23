@@ -51,8 +51,8 @@ namespace AshenCrown
 
     public static class Proto
     {
-        public const int Version = 12;   // 12: gear from the bag (EquipGear)
-        public const int VersionPrev = 11;   // 11: crawler + skulker enemies, boss phase moves
+        public const int Version = 13;   // 13: enemy variants (affix bits in EnemySpawn)
+        public const int VersionPrev = 12;   // 12: gear from the bag (EquipGear)
     }
 
     public class Writer

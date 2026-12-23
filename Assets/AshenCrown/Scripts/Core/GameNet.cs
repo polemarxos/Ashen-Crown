@@ -278,8 +278,8 @@ namespace AshenCrown
                     }
                 case Msg.EnemySpawn:
                     {
-                        ushort id = (ushort)r.U16(); var type = (EnemyType)r.U8(); var pos = r.V2(); float yaw = r.Yaw(); float hp = r.F(); int room = r.U8(); bool elite = r.U8() == 1;
-                        if (!enemies.ContainsKey(id)) enemies[id] = Enemy.Spawn(id, type, pos, yaw, hp, room, elite);
+                        ushort id = (ushort)r.U16(); var type = (EnemyType)r.U8(); var pos = r.V2(); float yaw = r.Yaw(); float hp = r.F(); int room = r.U8(); int flags = r.U8(); bool elite = (flags & 1) != 0; var affix = (Affix)(flags >> 1);
+                        if (!enemies.ContainsKey(id)) enemies[id] = Enemy.Spawn(id, type, pos, yaw, hp, room, elite, affix);
                         break;
                     }
                 case Msg.EnemyAttack:

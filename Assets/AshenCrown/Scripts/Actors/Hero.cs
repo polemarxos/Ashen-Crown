@@ -69,6 +69,7 @@ namespace AshenCrown
         /// <summary>Max health / stamina / speed from class, blessings, camp upgrades and relics.</summary>
         public void RecalcStats()
         {
+            RelicLooks();
             float oldMax = maxHp;
             float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0) + Skills.Sum(info, n => n.hp);
             if (info.Has(R.GlassCrown)) m *= 0.8f;
@@ -79,6 +80,38 @@ namespace AshenCrown
         }
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
+
+        GameObject haloFx, mantleFx;
+        /// <summary>Relics you can see on the hero: embers circling (Ember Halo), a cold mist at the feet (Frost Mantle).</summary>
+        void RelicLooks()
+        {
+            bool halo = info.Has(R.EmberHalo), mantle = info.Has(R.FrostMantle);
+            if (halo && !haloFx)
+            {
+                var ps = Fx.Embers(transform, Vector3.up * 1.0f, 1.2f, new Color(1f, 0.5f, 0.15f));
+                if (ps)
+                {
+                    var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = 1.3f; sh.rotation = new Vector3(90, 0, 0);
+                    var v = ps.velocityOverLifetime; v.enabled = true; v.orbitalY = new ParticleSystem.MinMaxCurve(2.2f); v.space = ParticleSystemSimulationSpace.Local;
+                    var em = ps.emission; em.rateOverTime = 30;
+                    var main = ps.main; main.simulationSpace = ParticleSystemSimulationSpace.Local; main.gravityModifier = 0f;
+                    haloFx = ps.gameObject;
+                }
+            }
+            else if (!halo && haloFx) { Destroy(haloFx); haloFx = null; }
+            if (mantle && !mantleFx)
+            {
+                var ps = Fx.Embers(transform, Vector3.up * 0.15f, 1.4f, new Color(0.7f, 0.88f, 1f, 0.6f));
+                if (ps)
+                {
+                    var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = 1.4f; sh.rotation = new Vector3(90, 0, 0);
+                    var main = ps.main; main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.4f); main.gravityModifier = -0.02f;
+                    var em = ps.emission; em.rateOverTime = 25;
+                    mantleFx = ps.gameObject;
+                }
+            }
+            else if (!mantle && mantleFx) { Destroy(mantleFx); mantleFx = null; }
+        }
         public Vector3 Pos => transform.position;
         bool EnemyNear(float r)
         {
