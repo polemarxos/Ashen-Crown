@@ -78,6 +78,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "legsenemy") { yield return LegCheckEnemies(g); Finish(); yield break; }
             if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
             if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
             if (scenario == "stepcal") { yield return StepCal(g); Finish(); yield break; }
@@ -1485,6 +1486,74 @@ namespace AshenCrown
                         yield return new WaitForSeconds(0.3f);
                     }
             }
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = true;
+        }
+
+        /// <summary>
+        /// The legs test for every enemy and boss: each walks/runs at the hero across the start room; per leg the knee
+        /// bow and toe direction against its travel, hips against travel, and how often the slower foot stands still.
+        /// </summary>
+        IEnumerator LegCheckEnemies(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(0.5f);
+            g.godMode = true;
+            g.StartRun();
+            yield return new WaitForSeconds(2f);
+            int fr0 = Time.captureFramerate;
+            var eof = new WaitForEndOfFrame();
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = false;
+            var h = g.me.hero;
+            var c0 = g.castle.rooms[0].Center;
+            foreach (var d in EnemyDef.All)
+            {
+                if (d == null) continue;
+                foreach (var variant in new[] { "game", "noAlign" })
+                {
+                    foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
+                    h.Teleport(c0 + new Vector3(-9f, 0, 0));
+                    var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(9f, 0, 0), -1);
+                    if (!e || !e.rig) continue;
+                    CharacterRig.TestNoAlign = variant == "noAlign";
+                    Time.captureFramerate = 60;
+                    var rig = e.rig;
+                    var thigh = new[] { rig.Bone("thigh_l"), rig.Bone("thigh_r") }; var calf = new[] { rig.Bone("calf_l"), rig.Bone("calf_r") };
+                    var foot = new[] { rig.Bone("foot_l"), rig.Bone("foot_r") }; var toe = new[] { rig.Bone("ball_l") ?? foot[0], rig.Bone("ball_r") ?? foot[1] };
+                    if (!thigh[0] || !calf[0] || !foot[0] || !thigh[1]) { CharacterRig.TestNoAlign = false; continue; }
+                    var acc = new float[2, 2]; var cnt = new int[2]; float hip = 0; int n = 0, planted = 0, moving = 0;
+                    Vector3 prev = e.transform.position, pl = foot[0].position, pr = foot[1].position; float spSum = 0;
+                    for (int i = 0; i < 200 && e; i++)
+                    {
+                        yield return eof;
+                        if (!e) break;
+                        var pos = e.transform.position; var v = Hero.Flat(pos - prev) * 60f; prev = pos;
+                        var fl = toe[0].position; var frp = toe[1].position;
+                        float vl = Hero.Flat(fl - pl).magnitude * 60f, vr = Hero.Flat(frp - pr).magnitude * 60f; pl = fl; pr = frp;
+                        if (i < 20 || v.magnitude < 0.6f || Hero.Flat(pos - h.Pos).magnitude < 2.5f) { yield return null; continue; }
+                        moving++; spSum += v.magnitude;
+                        if (Mathf.Min(vl, vr) < v.magnitude * 0.15f) planted++;
+                        var fwd = v.normalized; var right = Vector3.Cross(Vector3.up, fwd);
+                        var hr = thigh[1].position - thigh[0].position; hr.y = 0;
+                        if (hr.sqrMagnitude > 1e-5f) { hip += Vector3.SignedAngle(fwd, Vector3.Cross(hr, Vector3.up), Vector3.up); n++; }
+                        for (int sd = 0; sd < 2; sd++)
+                        {
+                            float side = sd == 0 ? -1f : 1f;
+                            var a = thigh[sd].position; var k = calf[sd].position; var f = foot[sd].position; var t = toe[sd].position;
+                            float leg = Vector3.Distance(a, k) + Vector3.Distance(k, f); if (leg < 1e-3f) continue;
+                            var mid = Vector3.Lerp(a, f, Vector3.Distance(a, k) / leg);
+                            acc[sd, 0] += Vector3.Dot(k - mid, right) * side / leg * 100f;
+                            var fd = Hero.Flat(t - f);
+                            if (f.y - pos.y < 0.12f * e.transform.lossyScale.y && fd.sqrMagnitude > 1e-6f) { acc[sd, 1] += Vector3.SignedAngle(fwd, fd, Vector3.up) * side; cnt[sd]++; }
+                        }
+                        yield return null;
+                    }
+                    Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false;
+                    if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
+                    string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
+                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s | lead {rig.Telemetry().Split(',')[0]}"));
+                }
+            }
+            foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
             if (g.cam && g.cam.cam) g.cam.cam.enabled = true;
         }
 
