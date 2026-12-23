@@ -171,6 +171,17 @@ namespace AshenCrown
             return FormattableString.Invariant($"{(float.IsInfinity(l) ? float.NaN : l):0.000},{(float.IsInfinity(r) ? float.NaN : r):0.000}");
         }
 
+        /// <summary>Test: the leading clip's step numbers (its own speed on this body, the body scale, the step rate it plays at).</summary>
+        public string GaitDebug()
+        {
+            string lead = null; float lw = 0f;
+            for (int i = 0; i < baseMix.weights.Count; i++)
+                if (baseMix.weights[i] > lw) { lw = baseMix.weights[i]; lead = baseMix.clipOf[i]; }
+            if (lead == null) return "-";
+            var info = ClipInfo.Get(lead);
+            return FormattableString.Invariant($"gs {GaitSpeed(lead):0.00} data {info.speed:0.00} scale {transform.lossyScale.y:0.00} hs {(animator ? animator.humanScale : 0):0.00} rate x{phaseRate * info.length:0.00} len {info.length:0.00}");
+        }
+
         /// <summary>Test telemetry, one CSV row: the leading base clip and its weight, the step rate, stride trim, hip drop,
         /// each foot (world x,y,z, ground y under it, knee angle) and the pre-IK feet.</summary>
         public string Telemetry()

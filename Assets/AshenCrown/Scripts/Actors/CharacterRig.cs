@@ -1016,6 +1016,9 @@ namespace AshenCrown
             if (!clip || !animator || !animator.isHuman || !clip.humanMotion) return -1f;
             var a = clip.averageSpeed; a.y = 0f;
             float v = a.magnitude * animator.humanScale;
+            // a body imported in other units (the Siege Captain's read 34 m/s) gets a human scale that is not its size
+            float data = ClipInfo.Get(clipName).speed;
+            if (data > 0.2f && (v > data * 2f || v < data * 0.5f)) return -1f;
             return v > 0.2f ? v : -1f;   // humanScale is the avatar alone; the caller multiplies by the body scale
         }
 

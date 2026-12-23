@@ -1627,7 +1627,7 @@ namespace AshenCrown
                     Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false;
                     if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
                     string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
-                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s | lead {rig.Telemetry().Split(',')[0]}"));
+                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()}"));
                 }
             }
             foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
