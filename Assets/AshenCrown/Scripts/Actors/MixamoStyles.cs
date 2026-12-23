@@ -118,6 +118,7 @@ namespace AshenCrown
             ["Axe"] = new Dictionary<string, string>
             {
                 ["Boss_Cast"] = "MX_GS_Cast", ["Boss_Move"] = "MX_GS_Spin", ["Boss_Roar"] = "MX_AX_Battlecry",
+                ["Zombie_Spawn"] = "MX_ZB_StandUp", ["Zombie_Idle_Loop"] = "MX_AX_Idle",   // undead in this style (the Act II legion) climb out of the ground
                 ["Boss_Slam"] = "MX_GS_JumpAtk", ["Calm_Idle_Loop"] = "MX_UN_Fidget1", ["Cast_Fireball"] = "MX_CastThrow",
                 ["Cast_Ground"] = "MX_MG_Area2", ["Cast_Heal"] = "MX_Heal", ["Cast_Meteor"] = "MX_MG_Clap",
                 ["Cast_Summon"] = "MX_Summon", ["Cast_Ward"] = "MX_WideCast", ["Crouch_Fwd_Loop"] = "MX_CrouchWalk",
@@ -259,6 +260,7 @@ namespace AshenCrown
             ["Creature"] = new Dictionary<string, string>
             {
                 ["Attack_A"] = "MX_CR_Swipe", ["Attack_B"] = "MX_CR_Punch", ["Attack_C"] = "MX_CR_Leap",
+                ["OverhandThrow"] = "MX_CR_Swipe",   // the Ash Colossus's volley: a flung swipe
                 ["Boss_Cast"] = "MX_CR_Roar", ["Boss_Move"] = "MX_CR_Leap", ["Boss_Roar"] = "MX_CR_Roar",
                 ["Boss_Slam"] = "MX_CR_JumpAttack", ["Crouch_Fwd_Loop"] = "MX_CR_Walk", ["Crouch_Idle_Loop"] = "MX_CR_Breath",
                 ["Death01"] = "MX_CR_Death", ["Death_Back"] = "MX_CR_Death", ["Death_Back2"] = "MX_CR_Death",
