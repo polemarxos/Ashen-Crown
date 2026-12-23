@@ -1511,8 +1511,8 @@ namespace AshenCrown
                 foreach (var variant in new[] { "game", "noAlign" })
                 {
                     foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
-                    h.Teleport(c0 + new Vector3(-9f, 0, 0));
-                    var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(9f, 0, 0), -1);
+                    h.Teleport(c0 + new Vector3(-30f, 0, 0));
+                    var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(6f, 0, 0), -1);
                     if (!e || !e.rig) continue;
                     CharacterRig.TestNoAlign = variant == "noAlign";
                     Time.captureFramerate = 60;
@@ -1522,14 +1522,22 @@ namespace AshenCrown
                     if (!thigh[0] || !calf[0] || !foot[0] || !thigh[1]) { CharacterRig.TestNoAlign = false; continue; }
                     var acc = new float[2, 2]; var cnt = new int[2]; float hip = 0; int n = 0, planted = 0, moving = 0;
                     Vector3 prev = e.transform.position, pl = foot[0].position, pr = foot[1].position; float spSum = 0;
+                    // walked across the room by the test at its own pace (an enemy outside a room has no AI)
+                    var walkDir = Hero.Flat(h.Pos - e.transform.position).normalized;
                     for (int i = 0; i < 200 && e; i++)
                     {
+                        if (i > 12)
+                        {
+                            e.state = 1; e.stateT = 1f;
+                            e.transform.position += walkDir * d.speed * (1f / 60f);
+                            e.transform.rotation = Quaternion.LookRotation(walkDir);
+                        }
                         yield return eof;
                         if (!e) break;
                         var pos = e.transform.position; var v = Hero.Flat(pos - prev) * 60f; prev = pos;
                         var fl = toe[0].position; var frp = toe[1].position;
                         float vl = Hero.Flat(fl - pl).magnitude * 60f, vr = Hero.Flat(frp - pr).magnitude * 60f; pl = fl; pr = frp;
-                        if (i < 20 || v.magnitude < 0.6f || Hero.Flat(pos - h.Pos).magnitude < 2.5f) { yield return null; continue; }
+                        if (i < 30 || v.magnitude < 0.4f) { yield return null; continue; }
                         moving++; spSum += v.magnitude;
                         if (Mathf.Min(vl, vr) < v.magnitude * 0.15f) planted++;
                         var fwd = v.normalized; var right = Vector3.Cross(Vector3.up, fwd);
