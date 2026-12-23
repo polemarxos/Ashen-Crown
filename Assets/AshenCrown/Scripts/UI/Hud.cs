@@ -796,7 +796,7 @@ namespace AshenCrown
         {
             float w = Screen.width, h = Screen.height;
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.65f));
-            GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
+            GUI.Label(new Rect(0, h * 0.3f, w, 120 * k), g.act2Done ? "THE EMBERS DIE" : g.won ? "THE CROWN IS BROKEN" : "YOUR PARTY HAS FALLEN", title);
             GUI.Label(new Rect(0, h * 0.3f + 120 * k, w, 90 * k), (g.act2Done ? "The Ember Crown is ash. Nothing is left to rule." : g.won && g.floor >= Castle.FloorsPerAct ? $"The crown was broken, and you fell beyond it in {g.castle.biome.name}. A victory all the same." : g.won ? "The Ashen King is dead. Ashes settle over the throne." : $"You fell in {g.castle.biome.name} (floor {g.floor + 1} of {(g.floor >= Castle.FloorsPerAct ? Castle.FloorsTotal : Castle.FloorsPerAct)}).") + $"\nSouls gathered: {Camp.runSouls}" + (g.lastSaleCount > 0 ? $"  ·  gear sold: {g.lastSaleCount} pieces for {g.lastSaleSouls}" : "") + $"  (total {Camp.souls}) · spend them at the Camp", new GUIStyle(label) { alignment = TextAnchor.UpperCenter });
             if (g.me != null)
             {
