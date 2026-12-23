@@ -1127,7 +1127,7 @@ namespace AshenCrown
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
                 float gs = GaitSpeed(baseMix.clipOf[i]);
-                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale) * StepFix(baseMix.clipOf[i]), 0.55f, 1.75f) : 1f;   // past this the legs look sped up: better a gait change (but feet that skate look worse than a quick step)
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale) * StepFix(baseMix.clipOf[i]), 0.55f, style == "Crawler" ? 3.2f : 1.75f) : 1f;   // past this the legs look sped up: better a gait change (but feet that skate look worse than a quick step)
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }

@@ -45,7 +45,7 @@ namespace AshenCrown
             ["K_Golem"] = new Body("PumpkinhulkLShaw", "Creature"),
             ["K_Captain"] = new Body("DreyarByMAure", "Shield"),
             ["K_Hunt"] = new Body("HerakliosByADizon", "Axe"),
-            ["K_BogMother"] = new Body("Ch30Nonpbr", "Zombie"),
+            ["K_BogMother"] = new Body("Ch30Nonpbr", "Creature"),   // a zombie walk is too slow for her pace at her size, the run too fast: her feet skated
             ["K_Rime"] = new Body("DemonTWiezzorek", "Axe"),
             ["K_Forgemaster"] = new Body("Brute", "Axe") { ownWeapon = true },
             ["K_Crawler"] = new Body("Drake", "Crawler"),
