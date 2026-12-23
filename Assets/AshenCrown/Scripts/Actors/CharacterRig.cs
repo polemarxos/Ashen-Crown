@@ -177,6 +177,7 @@ namespace AshenCrown
             float raw = neckY + 0.24f * Mathf.Abs(neckY) / 1.56f;
             float s = raw > 0.01f ? 1.8f / raw : 1f;
             model.localScale *= s * scale;
+            sizeMul = scale; normS = s;
             height = 1.8f * scale;
             if (mx == null) Armor.Dress(transform, model, Armor.For(mat), scale, look != null);   // scanned bodies wear their own armour
             renderers = model.GetComponentsInChildren<Renderer>();
@@ -993,17 +994,25 @@ namespace AshenCrown
         /// sampled on this very body (its own leg length and scale) and the foot on the ground is timed as it passes
         /// back under the hips. Cached per body and clip. Falls back to the clip's measured speed (ClipInfo).
         /// </summary>
+        /// <summary>
+        /// The clip's own speed on this body at a rig scale of 1: the avatar's travel times the size its type is
+        /// built at (a boss twice as tall strides twice as far; the bosses' feet skated because that size was left out). Cached per body unscaled, so one body at two sizes
+        /// (the Siege Captain and the smith) shares it.
+        /// </summary>
         public float GaitSpeed(string clipName)
         {
             if (string.IsNullOrEmpty(clipName)) return 0f;
             string key = (mx != null ? mx.slug : model ? model.name : "?") + "/" + clipName;
-            if (stanceSpeed.TryGetValue(key, out var v)) return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
-            v = RootSpeed(clipName);
-            if (v <= 0.1f) v = MeasureStance(clipName);
-            stanceSpeed[key] = v;
-            if (v > 0.1f && AutoTest.Running) Debug.Log($"[Rig] stride {key}: {v:0.00} m/s on this body (clip data {ClipInfo.Get(clipName).speed:0.00})");
-            return v > 0.1f ? v : ClipInfo.Get(clipName).speed;
+            if (!stanceSpeed.TryGetValue(key, out var v))
+            {
+                v = RootSpeed(clipName);
+                if (v <= 0.1f) { v = MeasureStance(clipName); if (v > 0.1f) v /= Mathf.Max(0.01f, sizeMul); }
+                stanceSpeed[key] = v;
+                if (v > 0.1f && AutoTest.Running) Debug.Log($"[Rig] stride {key}: {v * sizeMul:0.00} m/s on this body at size x{sizeMul:0.00} (clip data {ClipInfo.Get(clipName).speed:0.00})");
+            }
+            return v > 0.1f ? v * sizeMul : ClipInfo.Get(clipName).speed * Mathf.Max(0.3f, height / 1.8f);
         }
+        float sizeMul = 1f, normS = 1f;
 
         /// <summary>
         /// The clip's own travel on this body: a humanoid clip keeps its root motion (only rotation and height are baked),
@@ -1015,11 +1024,11 @@ namespace AshenCrown
             var clip = Art.Clip(clipName);
             if (!clip || !animator || !animator.isHuman || !clip.humanMotion) return -1f;
             var a = clip.averageSpeed; a.y = 0f;
-            float v = a.magnitude * animator.humanScale;
-            // a body imported in other units (the Siege Captain's read 34 m/s) gets a human scale that is not its size
-            float data = ClipInfo.Get(clipName).speed;
-            if (data > 0.2f && (v > data * 2f || v < data * 0.5f)) return -1f;
-            return v > 0.2f ? v : -1f;   // humanScale is the avatar alone; the caller multiplies by the body scale
+            float hs = animator.humanScale;
+            // a scan imported at another unit (the Siege Captain's avatar reads 10) only gets its real size from the normalising scale
+            if (hs > 2.5f || hs < 0.4f) hs *= normS;
+            float v = a.magnitude * hs;
+            return v > 0.2f ? v : -1f;   // the avatar alone, in its own import units: the caller multiplies by the size it was built at
         }
 
         float MeasureStance(string clipName)
