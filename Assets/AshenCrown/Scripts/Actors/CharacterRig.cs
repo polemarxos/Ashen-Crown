@@ -628,9 +628,9 @@ namespace AshenCrown
                 var rb = t.gameObject.AddComponent<Rigidbody>();
                 rb.mass = mass;
 #if UNITY_6000_0_OR_NEWER
-                rb.linearDamping = 0.15f; rb.angularDamping = 0.6f;
+                rb.linearDamping = 0.15f; rb.angularDamping = 1.4f;
 #else
-                rb.drag = 0.15f; rb.angularDrag = 0.6f;
+                rb.drag = 0.15f; rb.angularDrag = 1.4f;
 #endif
                 rb.interpolation = RigidbodyInterpolation.Interpolate;
                 rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
@@ -658,7 +658,15 @@ namespace AshenCrown
                 var th = Body("thigh_" + side, 6 * m, 0.08f * sc, 1f, pel, new Vector3(20, 60, 25));
                 Body("calf_" + side, 4 * m, 0.06f * sc, 1f, th, new Vector3(5, 80, 5));
             }
-            foreach (var rb in bodies) rb.AddForce(impulse * (rb == pel || rb == sp ? 1f : 0.6f), ForceMode.VelocityChange);
+            // the blow lands on the trunk: chest and head are thrown, the hips follow, the limbs trail behind
+            // (one even push on every part made bodies hop and flail like dolls)
+            foreach (var rb in bodies)
+            {
+                string bn = rb.name.ToLowerInvariant();
+                float share = rb == sp ? 1f : rb == pel ? 0.65f : bn.Contains("head") || bn.Contains("neck") ? 0.85f : bn.Contains("upperarm") || bn.Contains("thigh") ? 0.4f : 0.28f;
+                rb.AddForce(impulse * share, ForceMode.VelocityChange);
+            }
+            if (sp) sp.AddTorque(Vector3.Cross(Vector3.up, impulse.normalized) * impulse.magnitude * 0.6f, ForceMode.VelocityChange);   // tips over backwards from the blow
             // the hands let go: weapons and shields fall on their own and lie on the floor
             DropWeapon(weaponR, impulse);
             DropWeapon(weaponL, impulse);
