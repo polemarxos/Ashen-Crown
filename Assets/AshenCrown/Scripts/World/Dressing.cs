@@ -389,6 +389,20 @@ namespace AshenCrown
             q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
         }
         static Material sootMat, webMat;
+        static readonly Dictionary<Color, Material> stainMats = new Dictionary<Color, Material>();
+
+        /// <summary>A stain rising from the foot of a wall (damp, soot): `foot` on the wall at floor level, facing `outward`.</summary>
+        public static void Stain(Transform parent, Vector3 foot, Vector3 outward, float w, float h, Color tint)
+        {
+            var tex = Tex("soot"); if (!tex) return;
+            if (!stainMats.TryGetValue(tint, out var m)) stainMats[tint] = m = MakeAlpha(tex, tint);
+            var q = CastleView.Prim(PrimitiveType.Quad, parent, Vector3.zero, new Vector3(w, h, 1f), m);
+            q.name = "Stain";
+            var f = Hero.Flat(outward).normalized;
+            q.position = foot + Vector3.up * (h * 0.5f) + f * 0.015f;
+            q.rotation = Quaternion.LookRotation(-f);   // the texture is dense at its foot: at the floor
+            q.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
 
         static Material MakeAlpha(Texture2D tex, Color tint)
         {

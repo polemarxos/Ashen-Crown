@@ -49,6 +49,8 @@ namespace AshenCrown
             var bossFloor = Damp(castleArea ? Art.Mat("T_mixed_stone_tiles") : Art.Mat(b.path));
             var ceil = Art.Mat(b.ceiling ?? "T_castle_wall_slates");
             var beam = Art.Mat("T_dark_wooden_planks");
+            // dressed stone for plinths, capitals and string courses: a darker, plainer stone than the walls
+            var trim = Art.Tex(b.id == Area.Forge ? "rock_wall_08" : "old_stone_wall", b.id == Area.Forge ? new Color(0.35f, 0.3f, 0.28f) : new Color(0.55f, 0.53f, 0.5f), 0.6f);
             var rng = new System.Random(castle.seed + castle.floor * 31);
 
             foreach (var r in castle.rooms)
@@ -63,13 +65,17 @@ namespace AshenCrown
                 {
                     var h = Castle.PillarHalf;
                     set[wall].Box(p + new Vector3(-h, 0, -h), p + new Vector3(h, r.height, h), false, false);
-                    set[beam].Box(p + new Vector3(-h - 0.15f, 0, -h - 0.15f), p + new Vector3(h + 0.15f, 0.35f, h + 0.15f));
+                    // a stepped stone base and a capital under the ceiling, so it reads as a built column
+                    set[trim].Box(p + new Vector3(-h - 0.2f, 0, -h - 0.2f), p + new Vector3(h + 0.2f, 0.3f, h + 0.2f));
+                    set[trim].Box(p + new Vector3(-h - 0.1f, 0.3f, -h - 0.1f), p + new Vector3(h + 0.1f, 0.55f, h + 0.1f));
+                    set[trim].Box(p + new Vector3(-h - 0.18f, r.height - 0.7f, -h - 0.18f), p + new Vector3(h + 0.18f, r.height - 0.4f, h + 0.18f), true, true);
                     Collider(p + Vector3.up * r.height / 2, new Vector3(h * 2, r.height, h * 2));
                 }
                 // ceiling beams (castle), stone ribs (catacombs, forge)
                 for (float x = r.rect.xMin + 4; x < r.rect.xMax - 2; x += 4.5f)
                     set[castleArea ? beam : wall].Box(new Vector3(x - 0.25f, r.height - 0.55f, r.rect.yMin), new Vector3(x + 0.25f, r.height, r.rect.yMax), true, false);
                 Dress(r, rng);
+                Wear(r, rng);
             }
 
             foreach (var c in castle.corridors)
@@ -229,11 +235,12 @@ namespace AshenCrown
             foreach (var r in castle.rooms)
             {
                 float span = Mathf.Max(r.rect.width, r.rect.height);
-                Fill(r.Center + Vector3.up * (r.height * 0.6f), span * 0.85f, r.type == RoomType.Boss ? 0.9f : 0.7f);
+                // a soft fill so nothing is black, low enough that the torches make warm pools and the corners stay dim
+                Fill(r.Center + Vector3.up * (r.height * 0.6f), span * 0.75f, r.type == RoomType.Boss ? 0.7f : 0.48f);
                 if (Quality.preset >= 1) probes.Add(RoomProbe(r));
             }
             foreach (var c in castle.corridors)
-                Fill(new Vector3(c.rect.center.x, 2.4f, c.rect.center.y), Mathf.Max(c.rect.width, c.rect.height) * 0.7f, 0.5f);
+                Fill(new Vector3(c.rect.center.x, 2.4f, c.rect.center.y), Mathf.Max(c.rect.width, c.rect.height) * 0.7f, 0.35f);
             if (probes.Count > 0) StartCoroutine(RenderProbes());
         }
 
@@ -409,9 +416,9 @@ namespace AshenCrown
             light.transform.SetParent(t, false);
             light.transform.localPosition = new Vector3(0, 0.5f, 0.6f);
             light.type = LightType.Point;
-            light.color = new Color(1f, 0.64f, 0.38f);
-            light.range = 11f;
-            light.intensity = 1.8f;
+            light.color = new Color(1f, 0.6f, 0.32f);
+            light.range = 9f;
+            light.intensity = 2.3f;
             light.shadows = LightShadows.None;
             light.gameObject.AddComponent<Flicker>();
         }
@@ -938,6 +945,30 @@ namespace AshenCrown
                             }
                         break;
                     }
+            }
+        }
+
+        /// <summary>
+        /// Age on the stone: cracked and stained floor, damp creeping up the foot of the walls (crypts), soot along
+        /// the walls by the lava (forge).
+        /// </summary>
+        void Wear(Room r, System.Random rng)
+        {
+            var root = transform;
+            int cracks = 2 + rng.Next(3);
+            for (int i = 0; i < cracks; i++)
+            {
+                var p = new Vector3(r.rect.xMin + 1.5f + (float)rng.NextDouble() * (r.rect.width - 3f), 0.012f, r.rect.yMin + 1.5f + (float)rng.NextDouble() * (r.rect.height - 3f));
+                Dressing.GroundDecal(root, p, 2f + (float)rng.NextDouble() * 2.5f, rng.Next(360), "road_cracks", new Color(0.5f, 0.45f, 0.4f, 0.7f));
+            }
+            if (biome.id != Area.Catacombs && biome.id != Area.Forge) return;
+            var tint = biome.id == Area.Catacombs ? new Color(0.12f, 0.14f, 0.08f, 0.55f) : new Color(0f, 0f, 0f, 0.6f);
+            foreach (var (p, inward) in WallSpots(r, 2.6f, 0.03f))
+            {
+                if (rng.NextDouble() < 0.45) continue;
+                // the soot texture rises from its foot: on a wall it is a stain climbing from the floor
+                float w = 1.2f + (float)rng.NextDouble() * 1.6f, h = 0.9f + (float)rng.NextDouble() * 1.3f;
+                Dressing.Stain(root, p + inward * 0.02f, inward, w, h, tint);
             }
         }
 
