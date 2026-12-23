@@ -1045,7 +1045,7 @@ namespace AshenCrown
             g2.Destroy();
             if (graph.IsValid()) graph.Evaluate(0f);   // back to this frame's own pose
             float dt = clip.length / n; var vs = new List<float>();
-            float sc = Mathf.Max(0.3f, transform.lossyScale.y);
+            const float sc = 1f;   // the feet were read in this body's own space, where its scale is already taken out
             foreach (var arr in new[] { L, R })
             {
                 float minY = float.MaxValue; foreach (var q in arr) minY = Mathf.Min(minY, q.y);
@@ -1061,7 +1061,7 @@ namespace AshenCrown
             // the median: touch-down and toe-off frames (the foot still swinging or already lifting) skewed the mean high
             if (vs.Count < 6) return -1f;
             vs.Sort();
-            return vs[vs.Count / 2] / sc;
+            return vs[vs.Count / 2];
         }
         float walkTurn, bodyTurn;
 
