@@ -1531,6 +1531,14 @@ namespace AshenCrown
         // ---------------------------------------------------------------- stride feedback
         float strideMul = 1f;
         public static float TestRateMul = 1f;
+        /// <summary>Test only: skip every pose change after the animation (ground, lean, IK, flinch...).</summary>
+        public static bool TestRaw;
+        /// <summary>Test only: turn Unity's humanoid foot IK on or off on the playing clips.</summary>
+        public void SetFootIK(bool on)
+        {
+            foreach (var m in new[] { baseMix, actMix })
+                if (m != null) foreach (var p in m.players) p.SetApplyFootIK(on && animator && animator.isHuman);
+        }
 
         /// <summary>
         /// Step-rate scale per clip where the feet plant best, measured by the stepcal test (ball of the foot standing
@@ -1664,7 +1672,7 @@ namespace AshenCrown
             SmoothFacing();
             // keep dashes and lunges in place: the game moves the character, not the clip
             if (rootBone) { var lp = rootBone.localPosition; rootBone.localPosition = new Vector3(rootBind.x, lp.y, rootBind.z); }
-            if (ragdolled) return;
+            if (ragdolled || TestRaw) return;
             StandOnGround();
             RootMotion();
             if (footL && footR) { aFL = footL.position; aFR = footR.position; }

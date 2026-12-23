@@ -78,6 +78,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
             if (scenario == "stepcal") { yield return StepCal(g); Finish(); yield break; }
             if (scenario == "recorder")
             {
@@ -1219,6 +1220,76 @@ namespace AshenCrown
         /// while every step rate is scaled by 0.6..1.6. For each scale, after all LateUpdates, how often the slower foot
         /// is standing still (under 12% of body speed) and its median speed: the scale where feet plant best is the truth.
         /// </summary>
+        /// <summary>
+        /// Leg alignment: each hero stands, walks and runs straight; per leg, how far the knee bows out of the
+        /// hip-ankle line (+ = outward), where the toes point (+ = outward), how far the foot lands from the hip line
+        /// sideways (+ = outward, - = crossing over), and the hips' yaw against the travel (+ = turned left). Three
+        /// variants: as played, without Unity's foot IK, and the bare clip (no pose changes after the animation),
+        /// so a twisted leg can be traced to the clip, the IK or our own code.
+        /// </summary>
+        IEnumerator LegCheck(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(1.5f);
+            int fr0 = Time.captureFramerate;
+            var eof = new WaitForEndOfFrame();
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = false;
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(1f);
+                foreach (var variant in new[] { "game", "noIK", "raw" })
+                    foreach (var (mode, stick) in new[] { ("idle", 0f), ("walk", 0.4f), ("run", 1f) })
+                    {
+                        var h = g.me.hero; var rig = h.rig;
+                        rig.SetFootIK(variant != "noIK"); CharacterRig.TestRaw = variant == "raw";
+                        h.Teleport(g.camp.center + new Vector3(-9f, 0, -6f)); h.yaw = 50f; h.transform.rotation = Quaternion.Euler(0, 50f, 0);
+                        var dir = Quaternion.Euler(0, 50f, 0) * Vector3.forward;
+                        Time.captureFramerate = 60;
+                        var acc = new float[2, 4]; var cnt = new int[2]; float hipYaw = 0, bodyYaw = 0; int hn = 0;
+                        var thigh = new[] { rig.Bone("thigh_l"), rig.Bone("thigh_r") }; var calf = new[] { rig.Bone("calf_l"), rig.Bone("calf_r") };
+                        var foot = new[] { rig.Bone("foot_l"), rig.Bone("foot_r") }; var toe = new[] { rig.Bone("ball_l") ?? foot[0], rig.Bone("ball_r") ?? foot[1] };
+                        string lead = "";
+                        for (int i = 0; i < 130; i++)
+                        {
+                            h.autoMove = dir * stick;
+                            yield return eof;
+                            if (i < 50 || thigh[0] == null || calf[0] == null || foot[0] == null) { yield return null; continue; }
+                            var fwd = Hero.Flat(dir).normalized; var right = Vector3.Cross(Vector3.up, fwd);
+                            var hr = thigh[1].position - thigh[0].position; hr.y = 0;
+                            if (hr.sqrMagnitude > 1e-5f) { hipYaw += Vector3.SignedAngle(fwd, Vector3.Cross(hr, Vector3.up), Vector3.up); hn++; }
+                            bodyYaw += Vector3.SignedAngle(fwd, Hero.Flat(rig.transform.forward), Vector3.up);
+                            float groundY = h.Pos.y;
+                            for (int s = 0; s < 2; s++)
+                            {
+                                float side = s == 0 ? -1f : 1f;   // outward along right for the right leg, along -right for the left
+                                var a = thigh[s].position; var k = calf[s].position; var f = foot[s].position; var t = toe[s].position;
+                                float leg = Vector3.Distance(a, k) + Vector3.Distance(k, f);
+                                if (leg < 1e-3f) continue;
+                                var mid = Vector3.Lerp(a, f, Vector3.Distance(a, k) / leg);
+                                acc[s, 0] += Vector3.Dot(k - mid, right) * side / leg * 100f;                       // knee bow, % of leg
+                                if (f.y - groundY < 0.2f * leg * 0.5f + 0.05f)
+                                {
+                                    var fd = Hero.Flat(t - f);
+                                    if (fd.sqrMagnitude > 1e-6f) acc[s, 1] += Vector3.SignedAngle(fwd, fd, Vector3.up) * -side;   // toes out
+                                    acc[s, 2] += Vector3.Dot(f - a, right) * side / leg * 100f;                   // foot out from hip
+                                    cnt[s]++;
+                                }
+                                acc[s, 3] += 1f;
+                            }
+                            if (i == 100) lead = rig.Telemetry().Split(',')[0];
+                            yield return null;
+                        }
+                        h.autoMove = Vector3.zero;
+                        Time.captureFramerate = fr0; CharacterRig.TestRaw = false; rig.SetFootIK(true);
+                        string L(int s) => FormattableString.Invariant($"knee {acc[s, 0] / Mathf.Max(1, acc[s, 3]):+0.0;-0.0}% toes {acc[s, 1] / Mathf.Max(1, cnt[s]):+0;-0}deg foot {acc[s, 2] / Mathf.Max(1, cnt[s]):+0.0;-0.0}%");
+                        Log(FormattableString.Invariant($"legs {cls} {mode} {variant}: L {L(0)} | R {L(1)} | hips {hipYaw / Mathf.Max(1, hn):+0;-0}deg body {bodyYaw / Mathf.Max(1, hn):+0;-0}deg lead {lead}"));
+                        yield return new WaitForSeconds(0.3f);
+                    }
+            }
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = true;
+        }
+
         IEnumerator StepCal(Game g)
         {
             g.HostGame(false, true);
