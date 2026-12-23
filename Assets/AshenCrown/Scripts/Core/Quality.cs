@@ -50,8 +50,18 @@ namespace AshenCrown
             QualitySettings.softParticles = preset >= 2;
             if (!AutoTest.Running)
             {
-                QualitySettings.vSyncCount = vsync ? 1 : 0;
-                Application.targetFrameRate = FpsCaps[fpsCap] == 0 ? -1 : FpsCaps[fpsCap];
+                // VSync locks to the screen's refresh rate and Unity then ignores the frame cap (a 180 Hz screen ran
+                // at ~177 fps with "60"). A cap below the refresh rate wins: vsync off, the cap paces the frames.
+                int cap = FpsCaps[fpsCap];
+                double hz = 60;
+#if UNITY_2022_1_OR_NEWER
+                hz = Screen.currentResolution.refreshRateRatio.value;
+#else
+                hz = Screen.currentResolution.refreshRate;
+#endif
+                bool capWins = cap > 0 && cap < hz - 1;
+                QualitySettings.vSyncCount = vsync && !capWins ? 1 : 0;
+                Application.targetFrameRate = cap == 0 ? -1 : cap;
             }
             if (AutoTest.Running)
             {

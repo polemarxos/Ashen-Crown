@@ -381,8 +381,13 @@ namespace AshenCrown
             GUI.Label(new Rect(12 * k, h - 34 * k, w, 30 * k), "v" + Application.version + (SteamService.Ready ? "   ·   Steam: " + SteamService.Name : "   ·   " + SteamService.Error), small);
         }
 
+        string hint;
+        /// <summary>Settings: what the control under the mouse does, shown at the foot of the panel.</summary>
+        void Hint(Rect r, string text) { if (r.Contains(Event.current.mousePosition)) hint = text; }
+
         void SettingsPanel(Rect r)
         {
+            if (Event.current.type == EventType.Layout) hint = null;
             Box(r, Panel);
             float x = r.x + 20 * k, y = r.y + 16 * k, w = r.width - 40 * k;
             GUI.Label(new Rect(x, y, w, 40 * k), "Settings", big); y += 50 * k;
@@ -393,37 +398,65 @@ namespace AshenCrown
                 y += 46 * k;
             }
             GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Mouse " + Settings.sensitivity.ToString("0.00"), label);
+            Hint(new Rect(x, y, w, 34 * k), "How fast the camera turns with the mouse.");
             Settings.sensitivity = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Settings.sensitivity, 0.2f, 3f); y += 42 * k;
             GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Volume " + Mathf.RoundToInt(Settings.volume * 100), label);
+            Hint(new Rect(x, y, w, 34 * k), "Sound effects: weapons, steps, voices, fires, the world around you.");
             Settings.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Settings.volume, 0f, 1f); y += 42 * k;
             GUI.Label(new Rect(x, y, 200 * k, 30 * k), "Music " + Mathf.RoundToInt(Music.volume * 100), label);
+            Hint(new Rect(x, y, w, 34 * k), "Music only (camp, exploring, boss fights).");
             Music.volume = GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Music.volume, 0f, 1f); y += 42 * k;
             PostFx.enabledByUser = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), PostFx.enabledByUser, " Bloom", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             bool fs = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), Screen.fullScreen, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (fs != Screen.fullScreen) Screen.fullScreen = fs;
+            Hint(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), "Bloom: bright lights and fire glow softly. Off: a cleaner, flatter picture, a little faster.");
+            Hint(new Rect(x, y, w * 0.5f, 30 * k), "Play in full screen or in a window.");
             y += 40 * k;
             PostFx.aoByUser = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), PostFx.aoByUser, " Ambient occlusion", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             bool vs = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), Quality.vsync, " VSync", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             if (vs != Quality.vsync) { Quality.vsync = vs; Quality.Apply(); }
+            Hint(new Rect(x, y, w * 0.5f, 30 * k), "Ambient occlusion: soft shadow where things meet (corners, feet on the ground). Costs some speed.");
+            Hint(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), "VSync: frames match your screen's refresh rate, no tearing. A frame cap below your refresh rate takes over.");
             y += 40 * k;
             PostFx.fxaa = GUI.Toggle(new Rect(x, y, w * 0.5f, 30 * k), PostFx.fxaa, " Smooth edges (FXAA)", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
             PostFx.motionBlur = GUI.Toggle(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), PostFx.motionBlur, " Motion blur", new GUIStyle(GUI.skin.toggle) { fontSize = Mathf.RoundToInt(20 * k) });
+            Hint(new Rect(x, y, w * 0.5f, 30 * k), "Smooth edges: removes jagged edges on thin things (branches, railings). Very cheap.");
+            Hint(new Rect(x + w * 0.5f, y, w * 0.5f, 30 * k), "Motion blur: a slight smear when the camera turns fast.");
             y += 44 * k;
             // graphics preset
             GUI.Label(new Rect(x, y + 6 * k, 140 * k, 30 * k), "Graphics", label);
             float qw = (w - 150 * k) / 4;
             for (int i = 0; i < 4; i++)
+            {
                 if (Toggle(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), Quality.preset == i, Quality.Names[i])) { Quality.preset = i; Quality.Apply(); }
+                Hint(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), i switch
+                {
+                    0 => "Low: for weak PCs. Few shadows, little grass, no contact shadows.",
+                    1 => "Medium: shadows, reflections in rooms, moderate grass.",
+                    2 => "High: sharp shadows, more grass and lights.",
+                    _ => "Ultra: everything at its best. Needs a strong graphics card.",
+                });
+            }
             y += 50 * k;
             GUI.Label(new Rect(x, y + 6 * k, 140 * k, 30 * k), "Frame cap", label);
             for (int i = 0; i < 4; i++)
+            {
                 if (Toggle(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), Quality.fpsCap == i, Quality.FpsCaps[i] == 0 ? "None" : Quality.FpsCaps[i].ToString())) { Quality.fpsCap = i; Quality.Apply(); }
+                Hint(new Rect(x + 150 * k + i * qw, y, qw - 6 * k, 40 * k), "Frame cap: the most frames per second the game draws. Lower keeps your PC cooler and quieter.");
+            }
             y += 50 * k;
             GUI.Label(new Rect(x, y, 210 * k, 30 * k), $"Resolution {Mathf.RoundToInt(Quality.scale * 100)}%", label);
             float sc = Mathf.Round(GUI.HorizontalSlider(new Rect(x + 210 * k, y + 10 * k, w - 210 * k, 20 * k), Quality.scale, 0.5f, 1f) * 20f) / 20f;
             if (!Mathf.Approximately(sc, Quality.scale)) Quality.scale = sc;
+            Hint(new Rect(x, y, w, 30 * k), "Resolution: draw the 3D world at fewer pixels for speed (the menus stay sharp).");
             y += 34 * k;
             GUI.Label(new Rect(x, y, w * 0.6f, 26 * k), "Changes to grass take effect on the next floor.", small);
+            if (hint != null)
+            {
+                // the explanation of the control under the mouse, over the foot note
+                Box(new Rect(x - 6 * k, y - 4 * k, w * 0.6f + 6 * k, 34 * k), new Color(0.06f, 0.05f, 0.04f, 0.95f));
+                GUI.Label(new Rect(x, y - 2 * k, w * 0.6f, 30 * k), hint, new GUIStyle(small) { wordWrap = true, fontSize = Mathf.RoundToInt(14 * k), normal = { textColor = new Color(0.95f, 0.88f, 0.7f) } });
+            }
             if (Tutorial.Done && Button(new Rect(x + w * 0.62f, y - 6 * k, w * 0.38f, 34 * k), "Replay tutorial")) { Tutorial.Done = false; Sfx.Ui("chime"); }
             y += 36 * k;
             if (Button(new Rect(x, y, w, 50 * k), "Back")) { Quality.ApplyScale(); Settings.Save(); settingsOpen = false; }

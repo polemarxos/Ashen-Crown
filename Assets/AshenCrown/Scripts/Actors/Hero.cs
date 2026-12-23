@@ -779,7 +779,7 @@ namespace AshenCrown
         void TryInteract()
         {
             var g = Game.I;
-            if (g.InCamp) { var st = g.camp.Near(Pos); if (st != null) { Sfx.Ui("click"); st.use(); } return; }
+            if (g.InCamp) { var st = g.camp.Near(Pos); if (st != null) { Sfx.Ui(Sfx.Has("ui_open") && st.cls == (HeroClass)255 && st.name != "The descent" ? "ui_open" : "click"); st.use(); } return; }
             var pt = g.FindInteract(Pos, out _);
             var lore = g.FindLore(Pos);
             if (lore != null && (pt == null || Flat(lore.t.position - Pos).magnitude < Flat(pt.t.position - Pos).magnitude))
