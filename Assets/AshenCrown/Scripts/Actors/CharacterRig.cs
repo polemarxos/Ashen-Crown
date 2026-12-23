@@ -1658,6 +1658,8 @@ namespace AshenCrown
         static readonly Dictionary<string, float> stepFix = new Dictionary<string, float>
         {
             ["MX_RunFast"] = 0.85f, ["MX_RunStd"] = 0.9f, ["MX_SS_Run"] = 0.7f, ["MX_MG_Walk"] = 1.12f, ["MX_AX_Run"] = 0.95f,
+            // the crawl's root reads half its real stride (hips low on all fours): the source clip covers 2.34 m/s
+            ["MX_CRW_Run"] = 0.6f,
         };
         /// <summary>A clip that plants on one body but not another (legs test rate sweeps): Castle Guard 02's shield run
         /// planted 43% at x1.25 against 5% as tuned for the Paladin.</summary>
