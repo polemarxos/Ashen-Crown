@@ -231,10 +231,11 @@ namespace AshenCrown
                 if (tmax > 1e-4f && umax > 1e-4f)
                 {
                     float hr = td.z / tmax, rx = b.size.x / umax, ry = b.size.y / umax, rz = b.size.z / umax;
-                    if (Mathf.Abs(ry - hr) > 0.12f)
+                    float ex = Mathf.Abs(rx - hr), ey = Mathf.Abs(ry - hr), ez = Mathf.Abs(rz - hr);
+                    if (ey > Mathf.Min(ex, ez) + 0.04f)
                     {
                         // turn the axis that has the true height up
-                        if (Mathf.Abs(rz - hr) <= Mathf.Abs(rx - hr)) go.transform.rotation = Quaternion.Euler(-90, 0, 0);
+                        if (ez <= ex) go.transform.rotation = Quaternion.Euler(-90, 0, 0);
                         else go.transform.rotation = Quaternion.Euler(0, 0, 90);
                         b = Bounds(go);
                         Turned.Add(name);

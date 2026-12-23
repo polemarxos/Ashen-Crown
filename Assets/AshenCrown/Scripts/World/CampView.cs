@@ -320,12 +320,22 @@ namespace AshenCrown
         }
 
         /// <summary>The longest axis of a prop's mesh, in world space.</summary>
-        static Vector3 LongAxis(Transform holder)
+        public static Vector3 LongAxis(Transform holder)
         {
             var mf = holder.GetComponentInChildren<MeshFilter>();
             if (!mf || !mf.sharedMesh) return Vector3.up;
             var s = mf.sharedMesh.bounds.size;
             var ax = s.x >= s.y && s.x >= s.z ? Vector3.right : s.y >= s.z ? Vector3.up : Vector3.forward;
+            return (mf.transform.rotation * ax).normalized;
+        }
+
+        /// <summary>The thinnest axis of a prop's mesh, in world space (a shield's face normal).</summary>
+        public static Vector3 ThinAxis(Transform holder)
+        {
+            var mf = holder.GetComponentInChildren<MeshFilter>();
+            if (!mf || !mf.sharedMesh) return Vector3.up;
+            var s = mf.sharedMesh.bounds.size;
+            var ax = s.x <= s.y && s.x <= s.z ? Vector3.right : s.y <= s.z ? Vector3.up : Vector3.forward;
             return (mf.transform.rotation * ax).normalized;
         }
 

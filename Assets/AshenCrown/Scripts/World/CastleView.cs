@@ -709,8 +709,11 @@ namespace AshenCrown
             {
                 var wp = c + new Vector3(-2.4f + i * 2.4f, 0, -1.6f);
                 Prim(PrimitiveType.Cube, root, wp + new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 0.6f), Art.Mat("T_dark_wooden_planks"));
-                var item = Art.Prop(goods[i], i == 1 ? 0.8f : 0.7f, root, wp + new Vector3(0, 0.95f, 0), 80, false);
-                item.transform.rotation = i == 1 ? Quaternion.Euler(70, 0, 0) : Quaternion.Euler(0, 80, 90);
+                var item = Art.Prop(goods[i], i == 1 ? 0.8f : 0.7f, root, wp + new Vector3(0, 0.95f, 0), 80, false).transform;
+                // laid out on the block: the shield face up, the weapons flat along it
+                if (i == 1) item.rotation = Quaternion.FromToRotation(CampView.ThinAxis(item), Vector3.up) * item.rotation;
+                else item.rotation = Quaternion.FromToRotation(CampView.LongAxis(item), Vector3.right) * item.rotation;
+                CampView.SitOn(item, wp.y + 0.9f);
                 var spot = new GameObject("Service " + i).transform; spot.SetParent(root, false); spot.position = wp + Vector3.back * 0.9f;
                 AddPoint(r.index, i, spot);
             }
@@ -822,8 +825,8 @@ namespace AshenCrown
             {
                 var off = new Vector3((float)rng.NextDouble() - 0.5f, 0, (float)rng.NextDouble() - 0.5f) * size;
                 var b = Prim(PrimitiveType.Capsule, root, Vector3.zero, new Vector3(0.06f, 0.22f + (float)rng.NextDouble() * 0.12f, 0.06f), Bone);
-                b.position = p + off + Vector3.up * (0.05f + (float)rng.NextDouble() * 0.12f * size);
-                b.rotation = Quaternion.Euler(80 + rng.Next(20), rng.Next(360), rng.Next(40));
+                b.position = p + off + Vector3.up * (0.03f + (float)rng.NextDouble() * 0.05f * size);
+                b.rotation = Quaternion.Euler(85 + rng.Next(10), rng.Next(360), rng.Next(10));
             }
             for (int i = 0; i < 2 + rng.Next(2); i++)
                 Skull(root, p + new Vector3((float)rng.NextDouble() - 0.5f, 0.05f, (float)rng.NextDouble() - 0.5f) * size * 0.8f, 1.1f, rng.Next(360));
