@@ -882,7 +882,11 @@ namespace AshenCrown
         void Add(Mix mx, AnimationClip c, int i, string clip)
         {
             var p = AnimationClipPlayable.Create(graph, c);
-            p.SetApplyFootIK(false);
+            // Humanoid foot IK: a captured clip retargeted onto a body with other proportions only keeps its feet where
+            // the actor's feet were (planted on the ground) with the clip's foot goals applied. Without it the
+            // retargeted legs swing a different stride and the planted foot slid at half the body's speed at ANY step
+            // rate (stepcal test): the "feet doing something weird" the player kept seeing.
+            p.SetApplyFootIK(animator && animator.isHuman && mx != actUp);
             mx.mixer.SetInputCount(i + 1);
             graph.Connect(p, 0, mx.mixer, i);
             mx.mixer.SetInputWeight(i, 0);
@@ -1091,7 +1095,7 @@ namespace AshenCrown
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
                 float gs = GaitSpeed(baseMix.clipOf[i]);
-                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale), 0.62f, 1.5f) : 1f;   // past this the legs look sped up or slowed down: better a gait change
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale) * StepFix(baseMix.clipOf[i]), 0.55f, 1.5f) : 1f;   // past this the legs look sped up or slowed down: better a gait change
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -1204,7 +1208,7 @@ namespace AshenCrown
                 any = true;
             }
             if (!any) return;
-            phase = Mathf.Repeat(phase + phaseRate * strideMul * dt, 1f);
+            phase = Mathf.Repeat(phase + phaseRate * strideMul * TestRateMul * dt, 1f);
             for (int i = 0; i < baseMix.players.Count; i++)
             {
                 if (!baseMix.phased[i]) continue;
@@ -1526,6 +1530,17 @@ namespace AshenCrown
 
         // ---------------------------------------------------------------- stride feedback
         float strideMul = 1f;
+        public static float TestRateMul = 1f;
+
+        /// <summary>
+        /// Step-rate scale per clip where the feet plant best, measured by the stepcal test (ball of the foot standing
+        /// still 30-40% of the time, as in a real run) with humanoid foot IK on, on the hero bodies.
+        /// </summary>
+        static readonly Dictionary<string, float> stepFix = new Dictionary<string, float>
+        {
+            ["MX_RunFast"] = 0.85f, ["MX_RunStd"] = 0.9f, ["MX_SS_Run"] = 0.7f, ["MX_MG_Walk"] = 1.12f, ["MX_AX_Run"] = 0.95f,
+        };
+        static float StepFix(string clip) => clip != null && stepFix.TryGetValue(clip, out var f) ? f : 1f;   // tests: scale every step rate to find where the feet plant
         Vector3 sfL, sfR, sfPos; bool sfInit;
         /// <summary>
         /// Keeps the planted foot planted: if it drifts forward along the way we travel the legs are cycling too slowly,

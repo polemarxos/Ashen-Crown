@@ -78,6 +78,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "stepcal") { yield return StepCal(g); Finish(); yield break; }
             if (scenario == "recorder")
             {
                 // the player's animation debug log (F9 / F11): record a short run in the camp, check the files
@@ -1213,6 +1214,60 @@ namespace AshenCrown
         }
 
         /// <summary>The walkable camp: every station, its panel, changing class at a banner, looks.</summary>
+        /// <summary>
+        /// Step-rate calibration: each hero runs straight across the camp at full stick (and sprinting, and at half stick)
+        /// while every step rate is scaled by 0.6..1.6. For each scale, after all LateUpdates, how often the slower foot
+        /// is standing still (under 12% of body speed) and its median speed: the scale where feet plant best is the truth.
+        /// </summary>
+        IEnumerator StepCal(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(1.5f);
+            int fr0 = Time.captureFramerate;
+            var eof = new WaitForEndOfFrame();
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = false;   // nothing to look at: only the numbers, and the CPU renderer is slow
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(1f);
+                foreach (var (mode, stick, spr) in new[] { ("run", 1f, false), ("sprint", 1f, true), ("walk", 0.4f, false) })
+                    foreach (var m in new[] { 0.9f, 1.0f, 1.1f })
+                    {
+                        var h = g.me.hero;
+                        h.Teleport(g.camp.center + new Vector3(-9f, 0, -6f)); h.yaw = 50f; h.transform.rotation = Quaternion.Euler(0, 50f, 0);
+                        var dir = Quaternion.Euler(0, 50f, 0) * Vector3.forward;
+                        CharacterRig.TestRateMul = m;
+                        Time.captureFramerate = 60;
+                        int planted = 0, n = 0; var mins = new System.Collections.Generic.List<float>();
+                        Vector3 pb = h.Pos, pl = Vector3.zero, pr = Vector3.zero; bool init = false;
+                        string lead = "";
+                        for (int i = 0; i < 150; i++)
+                        {
+                            h.autoMove = dir * stick; h.autoSprint = spr;
+                            yield return eof;
+                            // the ball of the foot: in a run the ankle rolls forward over it while the foot is down
+                            var fl = (h.rig.Bone("ball_l") ?? h.rig.Bone("foot_l")).position; var frp = (h.rig.Bone("ball_r") ?? h.rig.Bone("foot_r")).position; var b = h.Pos;
+                            if (init && i > 50)
+                            {
+                                float sp = Hero.Flat(b - pb).magnitude * 60f;
+                                float vl = Hero.Flat(fl - pl).magnitude * 60f, vr = Hero.Flat(frp - pr).magnitude * 60f;
+                                if (sp > 0.5f) { float mn = Mathf.Min(vl, vr) / sp; mins.Add(mn); if (mn < 0.12f) planted++; n++; }
+                                if (i == 100) lead = h.rig.Telemetry().Split(',')[0];
+                            }
+                            pb = b; pl = fl; pr = frp; init = true;
+                            yield return null;
+                        }
+                        h.autoMove = Vector3.zero; h.autoSprint = false;
+                        Time.captureFramerate = fr0;
+                        mins.Sort();
+                        Log(FormattableString.Invariant($"stepcal {cls} {mode} x{m:0.00}: planted {(n > 0 ? 100f * planted / n : 0):0}% median slower-foot {(mins.Count > 0 ? mins[mins.Count / 2] : 0):0.00} of body speed, lead {lead}"));
+                        yield return new WaitForSeconds(0.3f);
+                    }
+            }
+            CharacterRig.TestRateMul = 1f;
+            if (g.cam && g.cam.cam) g.cam.cam.enabled = true;
+        }
+
         /// <summary>
         /// Walking the camp the way a player does: the hero driven by full-stick input with the game's own
         /// momentum, the normal follow camera behind, 60 fps, on the camp's uneven ground. Runs, sprints, curves,
