@@ -180,6 +180,7 @@ namespace AshenCrown
             sizeMul = scale; normS = s;
             height = 1.8f * scale;
             if (mx == null) Armor.Dress(transform, model, Armor.For(mat), scale, look != null);   // scanned bodies wear their own armour
+            else ScanFixes.Apply(this, mx.slug);
             renderers = model.GetComponentsInChildren<Renderer>();
 
             graph = PlayableGraph.Create("rig");
