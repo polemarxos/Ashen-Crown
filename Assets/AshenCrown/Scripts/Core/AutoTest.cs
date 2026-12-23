@@ -1238,11 +1238,11 @@ namespace AshenCrown
             {
                 g.SetClass(cls);
                 yield return new WaitForSeconds(1f);
-                foreach (var variant in new[] { "game", "noIK", "raw" })
+                foreach (var variant in new[] { "game", "noAlign", "raw" })
                     foreach (var (mode, stick) in new[] { ("idle", 0f), ("walk", 0.4f), ("run", 1f) })
                     {
                         var h = g.me.hero; var rig = h.rig;
-                        rig.SetFootIK(variant != "noIK"); CharacterRig.TestRaw = variant == "raw";
+                        CharacterRig.TestNoAlign = variant == "noAlign"; CharacterRig.TestRaw = variant == "raw";
                         h.Teleport(g.camp.center + new Vector3(-9f, 0, -6f)); h.yaw = 50f; h.transform.rotation = Quaternion.Euler(0, 50f, 0);
                         var dir = Quaternion.Euler(0, 50f, 0) * Vector3.forward;
                         Time.captureFramerate = 60;
@@ -1271,7 +1271,7 @@ namespace AshenCrown
                                 if (f.y - groundY < 0.2f * leg * 0.5f + 0.05f)
                                 {
                                     var fd = Hero.Flat(t - f);
-                                    if (fd.sqrMagnitude > 1e-6f) acc[s, 1] += Vector3.SignedAngle(fwd, fd, Vector3.up) * -side;   // toes out
+                                    if (fd.sqrMagnitude > 1e-6f) acc[s, 1] += Vector3.SignedAngle(fwd, fd, Vector3.up) * side;   // toes out (+)
                                     acc[s, 2] += Vector3.Dot(f - a, right) * side / leg * 100f;                   // foot out from hip
                                     cnt[s]++;
                                 }
@@ -1281,7 +1281,7 @@ namespace AshenCrown
                             yield return null;
                         }
                         h.autoMove = Vector3.zero;
-                        Time.captureFramerate = fr0; CharacterRig.TestRaw = false; rig.SetFootIK(true);
+                        Time.captureFramerate = fr0; CharacterRig.TestRaw = false; CharacterRig.TestNoAlign = false;
                         string L(int s) => FormattableString.Invariant($"knee {acc[s, 0] / Mathf.Max(1, acc[s, 3]):+0.0;-0.0}% toes {acc[s, 1] / Mathf.Max(1, cnt[s]):+0;-0}deg foot {acc[s, 2] / Mathf.Max(1, cnt[s]):+0.0;-0.0}%");
                         Log(FormattableString.Invariant($"legs {cls} {mode} {variant}: L {L(0)} | R {L(1)} | hips {hipYaw / Mathf.Max(1, hn):+0;-0}deg body {bodyYaw / Mathf.Max(1, hn):+0;-0}deg lead {lead}"));
                         yield return new WaitForSeconds(0.3f);

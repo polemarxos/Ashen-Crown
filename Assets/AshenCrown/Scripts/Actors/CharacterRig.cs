@@ -1055,7 +1055,7 @@ namespace AshenCrown
             var v = Vector3.ProjectOnPlane(worldVel, Vector3.up);
             float s = v.magnitude;
             float scale = Mathf.Max(0.3f, transform.lossyScale.y);
-            if (s < 0.05f) { Loop(idle, idleSpeed); return; }
+            if (s < 0.05f) { locoFwd = 0f; Loop(idle, idleSpeed); return; }
             var gaitsOf = Resolved(set);
             var f = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
             float ang = Vector3.SignedAngle(f, v / s, Vector3.up);       // 0 forward, + right
@@ -1065,6 +1065,8 @@ namespace AshenCrown
                 walkTurn = oneShot == null ? ang : 0f;
                 ang = 0f;
             }
+            // how much this is plain forward travel (legs aligned to it); strafes and back-steps keep their own feet
+            locoFwd = Mathf.Clamp01(1f - (Mathf.Abs(ang) - 20f) / 25f);
             float sector = Mathf.Repeat(ang, 360f) / 45f;
             int d0 = Mathf.FloorToInt(sector) % 8, d1 = (d0 + 1) % 8;
             float t = sector - Mathf.Floor(sector);
@@ -1531,6 +1533,70 @@ namespace AshenCrown
         // ---------------------------------------------------------------- stride feedback
         float strideMul = 1f;
         public static float TestRateMul = 1f;
+        public static bool TestNoAlign;
+        float locoFwd, alignW;
+        public float AlignW => alignW;
+
+        /// <summary>
+        /// Captured runs and walks retargeted onto these bodies don't keep the legs under the body: every run
+        /// turned the LEFT foot 40-50 degrees out with the knee bowed out (legs test: the bare clip, not our code),
+        /// and the axe and magic packs walk in a combat stance with the hips turned 40 degrees off the travel.
+        /// Going forward: the hips turn back toward the travel (the turn goes to the spine), the legs are solved back
+        /// onto the same footprints, each knee swings to point where the body goes, and the toes may turn out only a
+        /// little. The feet land exactly where the clip put them, so nothing slides.
+        /// </summary>
+        void LegsAlign()
+        {
+            bool on = !TestNoAlign && !dead && moving && locoActive && oneShot == null && thighL && calfL && footL && thighR && calfR && footR && pelvis;
+            alignW = Mathf.MoveTowards(alignW, on ? locoFwd : 0f, Time.deltaTime * 4f);
+            if (alignW < 0.01f || !on) return;
+            var up = Vector3.up;
+            var fwd = Vector3.ProjectOnPlane(model ? model.forward : transform.forward, up).normalized;
+            if (fwd.sqrMagnitude < 0.5f) return;
+            // 1. hips square to the travel, footprints kept
+            var spineBase = Bone("spine_01");
+            var right = thighR.position - thighL.position; right.y = 0;
+            if (right.sqrMagnitude > 1e-5f && spineBase && spineBase != pelvis)
+            {
+                float yaw = Vector3.SignedAngle(fwd, Vector3.Cross(right, up), up);
+                float turn = Mathf.Sign(yaw) * Mathf.Max(0f, Mathf.Abs(yaw) - 8f) * alignW;
+                if (Mathf.Abs(turn) > 0.3f)
+                {
+                    Vector3 aL = footL.position, aR = footR.position; var qL = footL.rotation; var qR = footR.rotation;
+                    pelvis.rotation = Quaternion.AngleAxis(-turn, up) * pelvis.rotation;
+                    spineBase.rotation = Quaternion.AngleAxis(turn, up) * spineBase.rotation;
+                    LegTo(thighL, calfL, footL, aL, up, false); footL.rotation = qL;
+                    LegTo(thighR, calfR, footR, aR, up, false); footR.rotation = qR;
+                }
+            }
+            AlignLeg(thighL, calfL, footL, Bone("ball_l"), -1f, fwd);
+            AlignLeg(thighR, calfR, footR, Bone("ball_r"), 1f, fwd);
+        }
+
+        void AlignLeg(Transform a, Transform b, Transform c, Transform toe, float sgn, Vector3 fwd)
+        {
+            var up = Vector3.up;
+            // 2. knee toward the travel (a natural few degrees out), swung round the hip-ankle line: the ankle stays put
+            var axis = c.position - a.position;
+            float len = axis.magnitude;
+            if (len < 1e-3f) return;
+            axis /= len;
+            var kd = Vector3.ProjectOnPlane(b.position - a.position, axis);
+            var want = Vector3.ProjectOnPlane(Quaternion.AngleAxis(5f * sgn, up) * fwd, axis);
+            float bent = Mathf.Clamp01((kd.magnitude / len - 0.02f) / 0.06f);   // a straight leg has no knee direction
+            if (bent > 0f && want.sqrMagnitude > 1e-4f)
+            {
+                float ang = Vector3.SignedAngle(kd, want, axis);
+                a.rotation = Quaternion.AngleAxis(Mathf.Clamp(ang, -70f, 70f) * bent * alignW, axis) * a.rotation;
+            }
+            // 3. toes: out by at most 14 degrees, in by at most 4
+            if (!toe) return;
+            var td = Vector3.ProjectOnPlane(toe.position - c.position, up);
+            if (td.sqrMagnitude < 1e-6f) return;
+            float outDeg = Vector3.SignedAngle(fwd, td, up) * sgn;
+            float corr = (Mathf.Clamp(outDeg, -4f, 14f) - outDeg) * sgn * alignW;
+            if (Mathf.Abs(corr) > 0.2f) c.rotation = Quaternion.AngleAxis(corr, up) * c.rotation;
+        }
         /// <summary>Test only: skip every pose change after the animation (ground, lean, IK, flinch...).</summary>
         public static bool TestRaw;
         /// <summary>Test only: turn Unity's humanoid foot IK on or off on the playing clips.</summary>
@@ -1678,7 +1744,7 @@ namespace AshenCrown
             if (footL && footR) { aFL = footL.position; aFR = footR.position; }
             TrackTurn();
             HipsWithRun();
-            if (mx != null) FeetPlant();
+            if (mx != null) { FeetPlant(); LegsAlign(); }
             else if (footIK && !dead && Time.deltaTime > 0) FeetOnGround();
             Flinching();
             HitPhysics();
