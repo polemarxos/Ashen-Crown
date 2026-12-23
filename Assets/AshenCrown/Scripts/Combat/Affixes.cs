@@ -28,7 +28,7 @@ namespace AshenCrown
         public static Affix Roll(EnemyDef def, Area area, int floor)
         {
             if (def.boss || def.id == EnemyType.Thief || def.id == EnemyType.Mimic) return Affix.None;
-            float chance = 0.1f + 0.05f * Mathf.Clamp(floor, 0, 4);
+            float chance = 0.1f + 0.05f * Mathf.Clamp(floor, 0, 4) + Omens.AffixBonus;
             if (Random.value > chance) return Affix.None;
             var pool = For(area);
             return pool[Random.Range(0, pool.Length)];

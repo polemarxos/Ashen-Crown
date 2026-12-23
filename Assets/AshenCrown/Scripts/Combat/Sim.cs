@@ -331,8 +331,8 @@ namespace AshenCrown
                 case RoomType.Ambush:
                     {
                         g.HostNotice("Ambush!");
-                        var a = new List<EnemyType>(); for (int k = 0; k < 4 + f + extra; k++) a.Add(Pick(true));
-                        var b = new List<EnemyType>(); for (int k = 0; k < 3 + f + extra; k++) b.Add(Pick(true));
+                        var a = new List<EnemyType>(); for (int k = 0; k < Omens.More(4 + f + extra); k++) a.Add(Pick(true));
+                        var b = new List<EnemyType>(); for (int k = 0; k < Omens.More(3 + f + extra); k++) b.Add(Pick(true));
                         run.waves.Add(a); run.waves.Add(b);
                         run.nextT = now + 0.3f;
                         break;
@@ -347,7 +347,7 @@ namespace AshenCrown
                         for (int wv = 0; wv < waves; wv++)
                         {
                             var l = new List<EnemyType>();
-                            int n = 3 + f + extra + (wv > 0 ? 1 : 0);
+                            int n = Omens.More(3 + f + extra + (wv > 0 ? 1 : 0));
                             for (int k = 0; k < n; k++) l.Add(Pick(wv > 0));
                             run.waves.Add(l);
                         }
@@ -461,7 +461,7 @@ namespace AshenCrown
             float yaw = face.sqrMagnitude > 0.01f ? Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg : 180;
             var e = Enemy.Spawn(id, t, pos, yaw, hp, room, elite, affix);
             e.stateT = Enemy.SpawnTime(t);
-            e.damageMul = DmgScale * Difficulty.EnemyDmg * (elite ? 1.35f : 1f);
+            e.damageMul = DmgScale * Difficulty.EnemyDmg * Omens.EnemyDmg * (elite ? 1.35f : 1f);
             e.attackCd = Random.Range(0.3f, 1.2f);
             g.enemies[id] = e;
             w.Reset(Msg.EnemySpawn).U16(id).U8((byte)t).V2(pos).Yaw(yaw).F(hp).U8(room).U8((elite ? 1 : 0) | ((int)affix << 1));
@@ -1466,10 +1466,11 @@ namespace AshenCrown
         }
 
         /// <summary>Offer a random weapon or armour piece to a player (they take it with G).</summary>
-        public void OfferGear(PlayerInfo p, GearSlot? slot = null)
+        public void OfferGear(PlayerInfo p, GearSlot? slot = null, Rarity? rarity = null)
         {
             var sl = slot ?? (Random.value < 0.5f ? GearSlot.Weapon : GearSlot.Armor);
             var gr = Gear.Random(sl, g.floor);
+            if (rarity.HasValue) gr.rarity = rarity.Value;
             p.offer[(int)sl] = gr;
             w.Reset(Msg.GearOffer); gr.Write(w);
             g.SendTo(p, w, true);
@@ -1550,6 +1551,7 @@ namespace AshenCrown
                 d *= g.dmgMul;
                 if (src != null)
                 {
+                    d *= Omens.HeroDmg;
                     d *= 1f + 0.06f * src.Lv(Up.Might);
                     d *= 1f + Skills.Sum(src, n => n.dmg);
                     d *= 1f + src.GearDamage;
@@ -1714,6 +1716,12 @@ namespace AshenCrown
             {
                 foreach (var o in new List<Enemy>(g.enemies.Values)) if (o && o.Alive) Kill(o);
                 g.HostNotice(e.def.name + " has fallen!");
+                if (Omens.On)
+                {
+                    // the Torment prize: a legendary piece for every hero
+                    foreach (var p in g.players) OfferGear(p, null, Rarity.Legendary);
+                    g.HostNotice("Torment's prize: a legendary for everyone");
+                }
                 if (c.FinalFloor) endT = now + 4f;
             }
         }

@@ -534,6 +534,7 @@ namespace AshenCrown
             }
             state = GameState.Play;
             won = false;
+            if (f == 0 && Omens.On) Notice(Omens.Summary + "  (Torment " + Difficulty.Roman(Difficulty.torment) + ")", 6f);
             if (IsHost && f == 0 && res == null)
                 foreach (var p in players)
                     foreach (var rel in AshenCrown.Skills.Passives(p)) sim.GrantRelic(p, rel);   // skill tree passives

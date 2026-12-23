@@ -1172,6 +1172,7 @@ namespace AshenCrown
         public void Heal(int amount)
         {
             if (down) return;
+            amount = Omens.Heal(amount);
             float before = hp;
             hp = Mathf.Min(maxHp, hp + amount);
             int got = Mathf.RoundToInt(hp - before);

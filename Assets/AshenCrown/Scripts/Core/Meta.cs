@@ -20,8 +20,8 @@ namespace AshenCrown
 
         public static float EnemyHp => (level == Diff.Easy ? 0.72f : level == Diff.Hard ? 1.3f : 1f) * (1f + 0.15f * T);
         public static float EnemyDmg => (level == Diff.Easy ? 0.65f : level == Diff.Hard ? 1.25f : 1f) * (1f + 0.1f * T);
-        public static float Reward => (level == Diff.Easy ? 0.75f : level == Diff.Hard ? 1.3f : 1f) * (1f + 0.15f * T);
-        public static float EnemySpeed => level == Diff.Hard ? 1.05f + 0.01f * T : 1f;
+        public static float Reward => (level == Diff.Easy ? 0.75f : level == Diff.Hard ? 1.3f : 1f) * (1f + 0.15f * T) * Omens.RewardMul;
+        public static float EnemySpeed => (level == Diff.Hard ? 1.05f + 0.01f * T : 1f) * Omens.EnemySpeed;
         static int T => level == Diff.Hard ? torment : 0;
 
         public static string Name => level == Diff.Hard && torment > 0 ? $"Torment {Roman(torment)}" : level.ToString();
@@ -29,7 +29,7 @@ namespace AshenCrown
         public static string Describe => level switch
         {
             Diff.Easy => "Enemies have less health and hit softer. Fewer souls.",
-            Diff.Hard when torment > 0 => $"Hard, plus {15 * torment}% enemy health, {10 * torment}% damage. +{(int)((Reward - 1) * 100)}% souls and XP.",
+            Diff.Hard when torment > 0 => $"Hard, plus {15 * torment}% enemy health, {10 * torment}% damage, and {Omens.CountFor(torment)} random omen{(Omens.CountFor(torment) > 1 ? "s" : "")} (+10% souls each). Bosses drop a legendary for everyone.",
             Diff.Hard => "Tougher, faster enemies that hit harder. +30% souls and XP. Winning opens Torment.",
             _ => "The intended challenge.",
         };

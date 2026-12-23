@@ -853,6 +853,16 @@ namespace AshenCrown
             GUI.Label(new Rect(w - 520 * k, 50 * k, 500 * k, 60 * k), obj, new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             if (g.dmgMul > 1 || g.cdMul < 1 || g.hpBonus > 0 || g.staminaBonus > 0)
                 GUI.Label(new Rect(w - 520 * k, 80 * k, 500 * k, 30 * k), $"Blessings: dmg ×{g.dmgMul:0.00} · cd ×{g.cdMul:0.00} · +{g.hpBonus} hp · +{g.staminaBonus} stamina", new GUIStyle(small) { alignment = TextAnchor.UpperRight });
+            if (Omens.On)
+            {
+                var om = new Rect(w - 520 * k, 104 * k, 500 * k, 26 * k);
+                GUI.Label(om, $"<color=#e0605a>{Omens.Summary}</color>", new GUIStyle(small) { alignment = TextAnchor.UpperRight, richText = true });
+                if (om.Contains(Event.current.mousePosition))
+                {
+                    var tip = new List<string>(); foreach (var o in Omens.Active) tip.Add($"<b>{Omens.Name(o)}</b>: {Omens.Describe(o)}");
+                    GUI.Label(new Rect(w - 520 * k, 128 * k, 500 * k, 80 * k), string.Join("\n", tip), new GUIStyle(small) { alignment = TextAnchor.UpperRight, richText = true, wordWrap = true });
+                }
+            }
             Minimap(g, hero, w, h);
 
             // boss bar
