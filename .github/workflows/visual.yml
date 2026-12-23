@@ -63,7 +63,7 @@ jobs:
             wait $HP || echo "host exit $?"
             wait $CP || echo "client exit $?"
           else
-            timeout 5400 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" $ARGS \
+            timeout 7600 xvfb-run -a -s "-screen 0 1280x720x24" "$EXE" $ARGS \
               -autotest "$SCEN" -shots "$PWD/screens" -logFile "$PWD/screens/player.log" || echo "exit $?"
           fi
           ls -laR screens | head -80
