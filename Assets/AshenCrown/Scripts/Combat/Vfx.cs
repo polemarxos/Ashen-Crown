@@ -222,8 +222,21 @@ namespace AshenCrown
                 rock.transform.localScale = new Vector3(1f, 0.85f, 0.95f) * size;
             }
             foreach (var c in rock.GetComponentsInChildren<Collider>()) Object.Destroy(c);
-            var molten = Art.Lava(1.5f);
-            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 1.8f);
+            // charred rock glowing through its cracks: the boulder's own stone, blackened, with the lava pattern as its glow
+            // (all-lava made it a smooth red ball)
+            var lava = Art.Lava(1.5f);
+            var rr = rock.GetComponentInChildren<Renderer>();
+            Material molten;
+            if (rr && rr.sharedMaterial && rr.sharedMaterial.HasProperty("_EmissionColor"))
+            {
+                molten = new Material(rr.sharedMaterial);
+                if (molten.HasProperty("_Color")) molten.color = molten.color * 0.3f;
+                molten.EnableKeyword("_EMISSION");
+                molten.SetTexture("_EmissionMap", lava.mainTexture);
+                molten.SetTextureScale("_EmissionMap", new Vector2(1.5f, 1.5f));
+            }
+            else molten = lava;
+            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 2.2f);
             foreach (var r in rock.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = molten; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
             rock.transform.localPosition = Vector3.zero;
             go.AddComponent<MeteorFall>().Init(go.transform.position, aim, fall, radius, size, rock, molten);
@@ -283,17 +296,64 @@ namespace AshenCrown
             ps.Play();
         }
 
-        /// <summary>A pillar of light (holy).</summary>
+        /// <summary>
+        /// A shaft of light (holy): a few soft upright light sheets turned to the camera, brightest at the ground and
+        /// fading up into the air, slowly widening, with motes drifting up through it. (It was a lit cylinder: a hard-edged
+        /// glowing post.)
+        /// </summary>
         static void Beam(Vector3 pos, Color c, float width, float life)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Object.Destroy(go.GetComponent<Collider>());
-            go.name = "Beam";
-            go.transform.position = new Vector3(pos.x, 1.7f, pos.z);
-            go.transform.localScale = new Vector3(width, 1.7f, width);
-            var m = Art.Additive(new Color(c.r, c.g, c.b, 0.28f * Mathf.Clamp01(c.a))); m.mainTexture = Fx.Soft;
-            var r = go.GetComponent<Renderer>(); r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            go.AddComponent<Fade>().Init(life, m, 0);
+            var ps = Sys("Beam", new Vector3(pos.x, pos.y, pos.z), life);
+            var m = ps.main;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.85f, life);
+            m.startSpeed = 0f;
+            m.startSize3D = true;
+            float w = Mathf.Max(0.35f, width * 1.6f);
+            m.startSizeX = new ParticleSystem.MinMaxCurve(w * 0.7f, w * 1.1f);
+            m.startSizeY = new ParticleSystem.MinMaxCurve(4.2f, 5.2f);
+            m.startSizeZ = 1f;
+            m.startColor = new Color(c.r, c.g, c.b, 0.33f * Mathf.Clamp01(c.a));
+            var sh = ps.shape; sh.enabled = false;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.separateAxes = true;
+            sz.x = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0, 0.8f, 1, 1.25f)); sz.y = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1f, 1, 1.05f)); sz.z = 1f;
+            Burst(ps, 3);
+            FadeOut(ps, 0.2f);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.VerticalBillboard;
+            r.pivot = new Vector3(0, 0.5f, 0);   // the sheet stands on the ground, not centred on it
+            var mat = Art.Additive(Color.white); mat.mainTexture = ShaftTex();
+            r.sharedMaterial = mat;
+            ps.Play();
+            // motes rising through the light
+            var mo = Sys("BeamMotes", pos + Vector3.up * 0.2f, life + 1f);
+            var mm = mo.main; mm.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.2f); mm.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 1.6f);
+            mm.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f); mm.startColor = Color.Lerp(c, Color.white, 0.6f);
+            var msh = mo.shape; msh.shapeType = ParticleSystemShapeType.Circle; msh.radius = w * 0.45f; msh.rotation = new Vector3(-90, 0, 0);
+            var em = mo.emission; em.rateOverTime = 18f;
+            var mmain = mo.main; mmain.duration = Mathf.Max(0.2f, life * 0.8f);
+            FadeOut(mo, 0.15f);
+            mo.GetComponent<ParticleSystemRenderer>().sharedMaterial = Fx.ParticleMat(Color.white, true);
+            mo.Play();
+        }
+
+        static Texture2D shaft;
+        /// <summary>Soft at the sides, bright at the foot, gone at the top.</summary>
+        static Texture2D ShaftTex()
+        {
+            if (shaft) return shaft;
+            const int W = 32, H = 128;
+            shaft = new Texture2D(W, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = (x + 0.5f) / W * 2f - 1f, v = (y + 0.5f) / H;
+                    float side = Mathf.Pow(Mathf.Clamp01(1f - u * u), 1.6f);
+                    float up = Mathf.Pow(1f - v, 1.4f) * Mathf.SmoothStep(0f, 1f, v * 12f);   // a soft foot, fading upward
+                    float a = side * up;
+                    shaft.SetPixel(x, y, new Color(a, a, a, a));
+                }
+            shaft.Apply();
+            return shaft;
         }
 
         /// <summary>A body crumbling: a grey cloud sinking down, ash motes, a few bones.</summary>
