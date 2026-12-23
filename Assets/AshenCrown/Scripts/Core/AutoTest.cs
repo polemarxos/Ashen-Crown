@@ -1225,7 +1225,7 @@ namespace AshenCrown
 
         static readonly string[] HungOrMounted = { "Chain", "Banner", "Sconce", "Torch", "Light", "Cobweb", "Portal", "Lantern", "Chandelier", "Flag", "Soot",
             "Window", "Ceiling", "Flame", "Ember", "Spark", "Smoke", "Rain", "Snow", "Mist", "Halo", "Glow", "Beam", "Shaft", "Sky", "Weather", "Decal", "Label",
-            "Board", "Mirror", "Gate", "Door", "Wall", "Battlement", "Niche", "Skull", "Rope", "Peg", "Canvas", "Embers", "Puddle", "Water", "Shallow" };
+            "Board", "Mirror", "Gate", "gate", "Door", "door", "Wall", "Battlement", "Niche", "Skull", "Rope", "Peg", "Canvas", "Embers", "Puddle", "Water", "Shallow" };
 
         static bool Mounted(Transform t)
         {
@@ -1283,6 +1283,15 @@ namespace AshenCrown
                     foreach (var c in Physics.OverlapBox(grown.center, grown.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
                         if (!c.transform.IsChildOf(r.transform)) { touches = true; break; }
                 if (touches) continue;
+                // a part of a model (a latch, a bung) floats only if the whole model does
+                var holder = r.transform;
+                while (holder.parent && holder.parent != root && !holder.parent.name.StartsWith("Room") && holder.parent.name != "Camp") holder = holder.parent;
+                if (holder != r.transform)
+                {
+                    var hb = r.bounds; foreach (var hr in holder.GetComponentsInChildren<Renderer>()) if (!(hr is ParticleSystemRenderer)) hb.Encapsulate(hr.bounds);
+                    if (Physics.Raycast(new Vector3(hb.center.x, hb.max.y + 0.3f, hb.center.z), Vector3.down, out var hh, hb.size.y + 3f, ~0, QueryTriggerInteraction.Ignore) && Mathf.Abs(hb.min.y - hh.point.y) < 0.08f) continue;
+                    if (hb.min.y < 0.06f && hb.min.y > -0.3f) continue;
+                }
                 floating++;
                 worst.Add((best == float.MaxValue ? 99f : best, TPath(r.transform) + FormattableString.Invariant($" at ({b.center.x:0.0},{b.min.y:0.00},{b.center.z:0.0})")));
             }
@@ -1368,7 +1377,8 @@ namespace AshenCrown
             foreach (var st in g.camp.stations)
             {
                 var look = st.labelAt - Vector3.up * 1.3f;
-                var from = st.pos + (st.pos - look).normalized * 2.5f + Vector3.up * 1.2f;
+                var away = Hero.Flat(st.pos - look);
+                var from = st.pos + (away.sqrMagnitude > 0.01f ? away.normalized : Vector3.back) * 2.2f + Vector3.up * 1.7f;
                 if (Hero.Flat(st.pos - look).sqrMagnitude < 0.01f) from = look + new Vector3(0, 1.5f, -3.5f);
                 yield return CampShot(g, "props_camp_" + st.name.Replace(' ', '_').ToLowerInvariant(), from, look);
             }
@@ -1396,12 +1406,16 @@ namespace AshenCrown
                 if (area == Area.Catacombs && g.castle.spikes.Count > 0)
                 {
                     var sp = g.castle.spikes[0];
+                    var at = sp + new Vector3(-2.2f, 1.4f, -2.2f);
+                    g.cam.useShot = true; g.cam.shotOverride = at; g.cam.shotRot = Quaternion.LookRotation(sp + Vector3.up * 0.3f - at);
+                    yield return new WaitForSeconds(0.3f);
                     Hazards.Show(HazardKind.Spikes, sp);
-                    yield return new WaitForSeconds(Hazards.Windup(HazardKind.Spikes) + 0.05f);
-                    yield return CampShot(g, "props_catacombs_spikes", sp + new Vector3(-2.2f, 1.4f, -2.2f), sp + Vector3.up * 0.3f);
+                    yield return new WaitForSeconds(Hazards.Windup(HazardKind.Spikes) + 0.1f);
+                    yield return Shot("props_catacombs_spikes");
+                    g.cam.useShot = false;
                 }
             }
-            Log($"props: {propFloat} floating, {propOverlap} NPC overlaps in all");
+            Log($"props: {propFloat} floating, {propOverlap} NPC overlaps in all; stood up from their files: {string.Join(", ", Art.Turned)}");
         }
 
         /// <summary>

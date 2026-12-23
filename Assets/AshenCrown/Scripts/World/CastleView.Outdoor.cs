@@ -305,7 +305,7 @@ namespace AshenCrown
                         Dist(px, pz, out var dr, out var dc);
                         float d = Mathf.Min(dr, dc);
                         if (d < 30f || d > 72f || R() > 0.42f) continue;
-                        string tn = b.id == Area.Frostpeak ? "proc_fir" : R() < 0.25f && b.id == Area.Forest ? "proc_fir" : "proc_tree";
+                        string tn = b.id == Area.Frostpeak ? "proc_fir" : "proc_tree";   // the firs are snow-laden: mountain only
                         if (!System.Array.Exists(b.bigProps, n => n == "proc_tree" || n == "proc_fir") && b.id != Area.Frostpeak) break;
                         float size = 11f + R() * 9f;
                         inst.Add(tn, new Vector3(px, GroundMin(b, px, pz, 0.6f) - 0.3f, pz), R() * 360f, size, (R() - 0.5f) * 6f, shadows: false);

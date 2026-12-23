@@ -298,13 +298,13 @@ namespace AshenCrown
             return candleMesh;
         }
 
-        static Material waxMat, wickMat;
+        static Material waxMat, wickMat, poolMat;
         public static Material Wax()
         {
             if (waxMat) return waxMat;
             waxMat = new Material(Art.Mat("Base_StdEmit"));
             waxMat.SetColor("_Color", new Color(0.86f, 0.8f, 0.66f));
-            waxMat.SetColor("_EmissionColor", new Color(0.2f, 0.12f, 0.05f));   // light glowing through the wax
+            waxMat.SetColor("_EmissionColor", new Color(0.05f, 0.03f, 0.012f));   // a hint of light through the wax
             waxMat.SetFloat("_Glossiness", 0.45f);
             return waxMat;
         }
@@ -322,7 +322,8 @@ namespace AshenCrown
             var mr = body.AddComponent<MeshRenderer>(); mr.sharedMaterial = Wax();
             if (pool)
             {
-                var puddle = CastleView.Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.004f, 0), new Vector3(radius * 4.5f, 0.004f, radius * 4.2f), Wax());
+                poolMat ??= Art.Color(new Color(0.8f, 0.74f, 0.6f), 0.5f);
+                var puddle = CastleView.Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.004f, 0), new Vector3(radius * 4.5f, 0.004f, radius * 4.2f), poolMat);
                 Object.Destroy(puddle.GetComponent<Collider>());
             }
             wickMat ??= Art.Color(new Color(0.05f, 0.04f, 0.03f), 0.1f);
@@ -342,9 +343,7 @@ namespace AshenCrown
                 float h = 0.12f + (float)rng.NextDouble() * 0.3f;
                 Candle(parent, p + new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr), h, true, true, 0.028f + (float)rng.NextDouble() * 0.02f);
             }
-            // the floor around them is spattered with old wax
-            var drip = CastleView.Prim(PrimitiveType.Cylinder, parent, Vector3.zero, new Vector3(ring * 2.2f, 0.002f, ring * 2f), Wax());
-            drip.position = p + Vector3.up * 0.002f; Object.Destroy(drip.GetComponent<Collider>());
+
         }
 
         /// <summary>
@@ -381,6 +380,7 @@ namespace AshenCrown
             var tex = Tex("soot"); if (!tex) return;
             var m = sootMat ??= MakeAlpha(tex, new Color(0f, 0f, 0f, 0.75f));
             var q = CastleView.Prim(PrimitiveType.Quad, parent, Vector3.zero, new Vector3(w, h, 1f), m);
+            q.name = "Soot";
             var f = Hero.Flat(outward).normalized;
             q.position = bottom + Vector3.up * (h * 0.5f) + f * 0.02f;
             q.rotation = Quaternion.LookRotation(-f);

@@ -116,7 +116,43 @@ namespace AshenCrown
         }
 
         /// <summary>Instantiates a Poly Haven prop scaled so its largest (or given) dimension matches.</summary>
-        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick", "gothic_statue", "wooden_bookshelf_worn" };   // authored Z-up: stood up when they measure lying down
+        /// <summary>
+        /// True size of each FBX prop (width, depth, height with Z up, measured in Blender by Tools/Assets: see notes).
+        /// Some Poly Haven FBX come in lying on a side (the fire pit stood on edge like a wheel, the table on its side):
+        /// the axis that matches the true height is turned up.
+        /// </summary>
+        static readonly Dictionary<string, Vector3> TrueDims = new Dictionary<string, Vector3>
+        {
+            ["Chandelier_01"] = new Vector3(0.746f, 0.816f, 0.798f),
+            ["Lantern_01"] = new Vector3(0.122f, 0.097f, 0.294f),
+            ["book_encyclopedia_set_01"] = new Vector3(0.551f, 0.163f, 0.237f),
+            ["folding_wooden_stool"] = new Vector3(0.528f, 0.547f, 0.442f),
+            ["gothic_statue"] = new Vector3(1.477f, 1.564f, 1.74f),
+            ["kite_shield"] = new Vector3(0.543f, 0.135f, 1.394f),
+            ["large_castle_door"] = new Vector3(2.012f, 0.339f, 2.965f),
+            ["large_iron_gate"] = new Vector3(2.95f, 0.097f, 2.929f),
+            ["ornate_medieval_dagger"] = new Vector3(0.12f, 0.025f, 0.349f),
+            ["ornate_medieval_mace"] = new Vector3(0.095f, 0.102f, 0.63f),
+            ["ornate_war_hammer"] = new Vector3(0.144f, 0.035f, 0.711f),
+            ["stone_fire_pit"] = new Vector3(1.448f, 1.433f, 0.388f),
+            ["treasure_chest"] = new Vector3(0.959f, 0.523f, 0.619f),
+            ["wicker_basket_01"] = new Vector3(0.383f, 0.295f, 0.117f),
+            ["wine_barrel_01"] = new Vector3(0.742f, 0.756f, 0.871f),
+            ["wooden_axe"] = new Vector3(0.047f, 0.214f, 0.63f),
+            ["wooden_axe_02"] = new Vector3(0.051f, 0.226f, 0.704f),
+            ["wooden_bookshelf_worn"] = new Vector3(1.374f, 0.581f, 2.063f),
+            ["wooden_bucket_01"] = new Vector3(0.367f, 0.342f, 0.55f),
+            ["wooden_candlestick"] = new Vector3(0.097f, 0.099f, 0.22f),
+            ["wooden_crate_01"] = new Vector3(0.825f, 0.409f, 0.35f),
+            ["wooden_crate_02"] = new Vector3(1.166f, 0.529f, 0.464f),
+            ["wooden_lantern_01"] = new Vector3(0.221f, 0.235f, 0.53f),
+            ["wooden_stool_01"] = new Vector3(0.425f, 0.442f, 0.437f),
+            ["wooden_table_02"] = new Vector3(1.134f, 0.706f, 0.8f),
+            ["antique_ceramic_vase_01"] = new Vector3(0.255f, 0.255f, 0.44f),
+            ["ceramic_vase_02"] = new Vector3(0.218f, 0.218f, 0.309f),
+            ["ceramic_vase_03"] = new Vector3(0.112f, 0.112f, 0.414f),
+            ["planter_pot_clay"] = new Vector3(0.266f, 0.263f, 0.222f)
+        };
 
         /// <summary>Plant and rock sets: each object in the file is its own variant (see Tools/Assets/optimize_models.py).</summary>
         public static bool IsVariantSet(string name) =>
@@ -125,6 +161,8 @@ namespace AshenCrown
             name.StartsWith("dry_branches");
 
         static string keepPart;
+        /// <summary>Models stood up because their file had them on a side (tests log it).</summary>
+        public static readonly HashSet<string> Turned = new HashSet<string>();
         /// <summary>One named object out of a model file (e.g. one holder out of brass_candleholders).</summary>
         public static GameObject PropPart(string name, string part, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true)
         {
@@ -187,11 +225,21 @@ namespace AshenCrown
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             go.transform.localScale = Vector3.one;
             var b = Bounds(go);
-            if (Tall.Contains(name) && b.size.y < Mathf.Max(b.size.x, b.size.z))
+            if (TrueDims.TryGetValue(name, out var td))
             {
-                // authored lying down (Z-up): stand it up
-                go.transform.rotation = b.size.z >= b.size.x ? Quaternion.Euler(-90, 0, 0) : Quaternion.Euler(0, 0, 90);
-                b = Bounds(go);
+                float tmax = Mathf.Max(td.x, td.y, td.z), umax = Mathf.Max(b.size.x, b.size.y, b.size.z);
+                if (tmax > 1e-4f && umax > 1e-4f)
+                {
+                    float hr = td.z / tmax, rx = b.size.x / umax, ry = b.size.y / umax, rz = b.size.z / umax;
+                    if (Mathf.Abs(ry - hr) > 0.12f)
+                    {
+                        // turn the axis that has the true height up
+                        if (Mathf.Abs(rz - hr) <= Mathf.Abs(rx - hr)) go.transform.rotation = Quaternion.Euler(-90, 0, 0);
+                        else go.transform.rotation = Quaternion.Euler(0, 0, 90);
+                        b = Bounds(go);
+                        Turned.Add(name);
+                    }
+                }
             }
             float dim = byHeight ? b.size.y : Mathf.Max(b.size.x, b.size.y, b.size.z);
             float s = dim > 1e-4f ? size / dim : 1f;

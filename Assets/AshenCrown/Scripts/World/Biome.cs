@@ -49,7 +49,7 @@ namespace AshenCrown
                 id = Area.Forest, gradeLo = new Color(0.9f, 1.0f, 1.0f), gradeHi = new Color(0.98f, 1.02f, 0.96f), gradeSat = 0.88f, heightFog = 0.03f, ambience = "amb_rain", name = "Blackwood", subtitle = "A drowned wood of dead trees and mist", outdoor = true,
                 sky = "misty_pines", skyExposure = 0.45f, sun = new Color(0.75f, 0.8f, 0.85f), sunIntensity = 0.55f, sunEuler = new Vector3(40, 120, 0),
                 ambient = new Color(0.22f, 0.25f, 0.24f), fog = new Color(0.2f, 0.23f, 0.23f), fogDensity = 0.03f, weather = Weather.Rain, wet = 0.6f,
-                floor = "T_forest_ground_04", path = "T_forest_leaves_02", hills = "T_sparse_grass", wall = "T_mossy_rock",
+                floor = "T_forest_ground_04", path = "T_forest_leaves_02", hills = "T_leafy_grass", wall = "T_mossy_rock",
                 bigProps = new[] { "proc_tree", "proc_tree", "proc_tree", "dead_tree_trunk", "dead_tree_trunk_02", "root_cluster_01", "root_cluster_02", "tree_stump_02", "rock_moss_set_02", "rock_09" },
                 smallProps = new[] { "tree_stump_02", "shrub_01", "rock_09", "moss_01", "dry_branches_medium_01" },
                 ground = new[] { "fern_02", "grass_medium_01", "nettle_plant", "shrub_02", "shrub_03", "shrub_04", "grass_bermuda_01" },
