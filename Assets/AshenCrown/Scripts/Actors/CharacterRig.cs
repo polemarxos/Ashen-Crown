@@ -882,7 +882,11 @@ namespace AshenCrown
         void Add(Mix mx, AnimationClip c, int i, string clip)
         {
             var p = AnimationClipPlayable.Create(graph, c);
-            p.SetApplyFootIK(false);
+            // Humanoid foot IK: a captured clip retargeted onto a body with other proportions only keeps its feet where
+            // the actor's feet were (planted on the ground) with the clip's foot goals applied. Without it the
+            // retargeted legs swing a different stride and the planted foot slid at half the body's speed at ANY step
+            // rate (stepcal test): the "feet doing something weird" the player kept seeing.
+            p.SetApplyFootIK(animator && animator.isHuman && mx != actUp);
             mx.mixer.SetInputCount(i + 1);
             graph.Connect(p, 0, mx.mixer, i);
             mx.mixer.SetInputWeight(i, 0);
