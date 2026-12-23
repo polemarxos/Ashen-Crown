@@ -1829,6 +1829,16 @@ namespace AshenCrown
             Settings.cls = HeroClass.Warden;
             g.HostGame(false, false);
             yield return new WaitForSeconds(1f);
+            // omens: drawn from the run seed, one per three tiers, the same every time
+            Difficulty.level = Diff.Hard;
+            foreach (int tier in new[] { 0, 2, 5, 9 })
+            {
+                Difficulty.torment = tier;
+                string a = Omens.Summary, b = Omens.Summary;
+                int n = Omens.Active.Count;
+                Log($"omens: torment {tier} seed {g.seed}: {(a == "" ? "none" : a)} (reward x{Omens.RewardMul:0.0})");
+                if (n != Omens.CountFor(tier) || a != b) { Log($"ERROR: torment {tier} drew {n} omens (want {Omens.CountFor(tier)})"); errors++; }
+            }
             Difficulty.level = Diff.Hard; Difficulty.torment = 0;
             g.godMode = true;
             g.StartRun();
