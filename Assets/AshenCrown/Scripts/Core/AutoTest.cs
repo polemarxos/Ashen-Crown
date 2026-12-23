@@ -1614,9 +1614,8 @@ namespace AshenCrown
                     bool aiWalks = false; var aiFrom = e.transform.position; Vector3? pushedTo = null;
                     for (int i = 0; i < 200 && e; i++)
                     {
-                        if (i == 12) aiWalks = Hero.Flat(e.transform.position - aiFrom).magnitude > 0.1f;
-                        // the AI may wake up later (bosses after their intro): from then on it sets the pace alone
-                        if (pushedTo.HasValue && Hero.Flat(e.transform.position - pushedTo.Value).magnitude > 0.004f) aiWalks = true;
+                        // bosses have no AI outside their room: they are always walked by the test
+                        if (i == 12 && !d.boss) aiWalks = Hero.Flat(e.transform.position - aiFrom).magnitude > 0.1f;
                         pushedTo = null;
                         if (i > 12 && !aiWalks)
                         {
@@ -1651,7 +1650,7 @@ namespace AshenCrown
                     Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false; CharacterRig.TestRateMul = 1f;
                     if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
                     string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
-                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
+                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s ({moving} frames) | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
                 }
             }
             foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);

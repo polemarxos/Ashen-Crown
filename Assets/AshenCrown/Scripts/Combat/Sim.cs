@@ -166,7 +166,7 @@ namespace AshenCrown
                 dir = c.Walkable(pos + side * 1.5f) ? side : c.Walkable(pos + other * 1.5f) ? other : -dir;
             }
             Move(e, dir, e.def.speed, dt);
-            Face(e, dir, dt * 12f);
+            Face(e, dir, dt * 30f);   // a runner faces where it runs (the rig smooths the turn)
         }
 
         /// <summary>Knocked into lava, bog or poison: the world finishes the job.</summary>

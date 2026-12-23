@@ -1127,7 +1127,7 @@ namespace AshenCrown
                 var info = ClipInfo.Get(baseMix.clipOf[i]);
                 float si = locoS.TryGetValue(i, out var sv) ? sv : s;   // a diagonal made of two straight clips: each covers its share
                 float gs = GaitSpeed(baseMix.clipOf[i]);
-                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale) * StepFix(baseMix.clipOf[i]), 0.55f, style == "Crawler" ? 3.2f : 1.75f) : 1f;   // past this the legs look sped up: better a gait change (but feet that skate look worse than a quick step)
+                float r = gs > 0.1f ? Mathf.Clamp(si / (gs * scale) * StepFix(baseMix.clipOf[i]) * BodyStepFix(baseMix.clipOf[i]), 0.55f, style == "Crawler" ? 3.2f : 1.75f) : 1f;   // past this the legs look sped up: better a gait change (but feet that skate look worse than a quick step)
                 baseMix.phased[i] = true;
                 rate += w * r / info.length; wsum += w;
             }
@@ -1652,6 +1652,10 @@ namespace AshenCrown
         {
             ["MX_RunFast"] = 0.85f, ["MX_RunStd"] = 0.9f, ["MX_SS_Run"] = 0.7f, ["MX_MG_Walk"] = 1.12f, ["MX_AX_Run"] = 0.95f,
         };
+        /// <summary>A clip that plants on one body but not another (legs test rate sweeps): Castle Guard 02's shield run
+        /// planted 43% at x1.25 against 5% as tuned for the Paladin.</summary>
+        static readonly Dictionary<string, float> bodyStepFix = new Dictionary<string, float> { ["CastleGuard02/MX_SS_Run"] = 1.25f };
+        float BodyStepFix(string clip) => mx != null && clip != null && bodyStepFix.TryGetValue(mx.slug + "/" + clip, out var f) ? f : 1f;
         static float StepFix(string clip) => clip != null && stepFix.TryGetValue(clip, out var f) ? f : 1f;   // tests: scale every step rate to find where the feet plant
         Vector3 sfL, sfR, sfPos; bool sfInit;
         /// <summary>
