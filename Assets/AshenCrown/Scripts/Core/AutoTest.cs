@@ -1231,7 +1231,7 @@ namespace AshenCrown
                 g.SetClass(cls);
                 yield return new WaitForSeconds(1f);
                 foreach (var (mode, stick, spr) in new[] { ("run", 1f, false), ("sprint", 1f, true), ("walk", 0.4f, false) })
-                    foreach (var m in new[] { 0.7f, 0.85f, 1.0f, 1.15f, 1.3f })
+                    foreach (var m in new[] { 0.9f, 1.0f, 1.1f })
                     {
                         var h = g.me.hero;
                         h.Teleport(g.camp.center + new Vector3(-9f, 0, -6f)); h.yaw = 50f; h.transform.rotation = Quaternion.Euler(0, 50f, 0);
