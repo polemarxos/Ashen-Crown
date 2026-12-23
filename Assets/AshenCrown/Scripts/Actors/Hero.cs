@@ -509,7 +509,7 @@ namespace AshenCrown
             if (b == null) return;
             // the step you hear depends on the ground; armour clinks on the heavy classes
             bool wet = wading || Decals.InPuddle(Pos);
-            string stepSnd = wet ? "step_water" : b.id switch { Area.Frostpeak => "step_snow", Area.Marsh => "step_mud", Area.Forest => "step_grass", _ => "step" };
+            string stepSnd = wet ? "step_water" : Sfx.Surface(Pos);
             Sfx.Play(stepSnd, Pos, (sprinting ? 0.2f : 0.13f) * (local ? 1f : 0.8f));
             if ((def.id == HeroClass.Knight || def.id == HeroClass.Warden) && Random.value < 0.5f) Sfx.Play("clank", Pos, 0.08f);
             var f = Flat(transform.forward); var r = Vector3.Cross(Vector3.up, f);

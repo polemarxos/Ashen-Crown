@@ -100,6 +100,9 @@ namespace AshenCrown
             foreach (var sp in castle.spikes) Dressing.SpikePlate(transform, sp);
             set.Emit(transform, "Castle");
             IndoorLighting();
+            // the halls' own small sounds: water dripping in the crypts, chains stirring
+            if (biome.id == Area.Catacombs) gameObject.AddComponent<AmbientBits>().Init("drip", 2.5f, 7f, 0.25f);
+            if (biome.id == Area.Catacombs || biome.id == Area.Forge) gameObject.AddComponent<AmbientBits>().Init("chain_creak", 9f, 20f, 0.12f);
             Kickables(rng);
             if (biome.id == Area.Castle) foreach (var r in castle.rooms) if (r.type != RoomType.Start) WindowLight(r, rng);
         }
@@ -401,6 +404,7 @@ namespace AshenCrown
             head.localRotation = Quaternion.Euler(25, 0, 0);
             Dressing.Soot(transform, pos + Vector3.up * 0.35f, facing, 0.7f, 1.5f);
             var flame = Fx.Flame(t, new Vector3(0, 0.42f, 0.3f), 0.55f);
+            Sfx.Loop("loop_torch", t, new Vector3(0, 0.42f, 0.3f), 0.16f, 1f, 7f);
             var light = new GameObject("Light").AddComponent<Light>();
             light.transform.SetParent(t, false);
             light.transform.localPosition = new Vector3(0, 0.5f, 0.6f);
@@ -678,7 +682,9 @@ namespace AshenCrown
                 for (float u = 3; u < Mathf.Max(s.width, s.height); u += 7f)
                 {
                     var lp = s.width > s.height ? new Vector3(s.xMin + u, 0.6f, s.center.y) : new Vector3(s.center.x, 0.6f, s.yMin + u);
-                    PointLight(transform, lp, new Color(1f, 0.4f, 0.12f), 6f, 1.4f).gameObject.AddComponent<Flicker>();
+                    var ll = PointLight(transform, lp, new Color(1f, 0.4f, 0.12f), 6f, 1.4f);
+                    ll.gameObject.AddComponent<Flicker>();
+                    Sfx.Loop("loop_lava", ll.transform, Vector3.down * 0.5f, 0.25f, 1.5f, 9f);
                 }
             }
             int nLo = 0, nHi = 0;
@@ -1030,6 +1036,7 @@ namespace AshenCrown
             Fx.Flame(t, new Vector3(0, 1.05f * s, 0), 1.0f * s);
             Fx.Embers(t, new Vector3(0, 1.4f * s, 0), 0.35f * s);
             PointLight(t, new Vector3(0, 1.9f * s, 0), new Color(1f, 0.5f, 0.2f), 11, 1.8f).gameObject.AddComponent<Flicker>();
+            Sfx.Loop("loop_fire", t, new Vector3(0, 1f * s, 0), 0.35f, 1.5f, 11f);
             var col = t.gameObject.AddComponent<CapsuleCollider>(); col.center = new Vector3(0, 0.5f * s, 0); col.radius = 0.4f * s; col.height = 1.1f * s;
         }
 
@@ -1361,6 +1368,21 @@ namespace AshenCrown
         {
             float t = Time.time * 7f + seed;
             l.intensity = baseI * (0.85f + 0.15f * Mathf.PerlinNoise(t, seed) + 0.05f * Mathf.Sin(t * 3.1f));
+        }
+    }
+
+    /// <summary>Now and then a small sound somewhere near the listener (drips, chains): the room is alive.</summary>
+    public class AmbientBits : MonoBehaviour
+    {
+        string snd; float lo, hi, vol, next;
+        public void Init(string name, float minGap, float maxGap, float volume) { snd = name; lo = minGap; hi = maxGap; vol = volume; next = Time.time + Random.Range(lo, hi); }
+        void Update()
+        {
+            if (Time.time < next || snd == null) return;
+            next = Time.time + Random.Range(lo, hi);
+            var cam = Camera.main; if (!cam) return;
+            var d = Random.insideUnitCircle.normalized * Random.Range(4f, 11f);
+            Sfx.Play(snd, cam.transform.position + new Vector3(d.x, Random.Range(0.5f, 3f), d.y), vol);
         }
     }
 }

@@ -251,6 +251,7 @@ namespace AshenCrown
             float speed = animVel.magnitude;
             bool walking = state == 1 || state == 7;
             if (rig.moving) rig.moving = walking && speed > 0.15f; else rig.moving = walking && speed > 0.35f;
+            if (rig.moving) EnemySteps(speed * dt);
             if (state == 4) { rig.Loop(def.undead ? "Zombie_Idle_Loop" : "Crouch_Idle_Loop"); return; }
             string idle = def.idle ?? (def.undead ? "Zombie_Idle_Loop" : def.id == EnemyType.Cultist ? "Spell_Simple_Idle_Loop" : def.boss ? "Idle_Shield_Loop" : "Sword_Idle");
             rig.Locomote(walking ? Gaits() : CharacterRig.LocoSet.Walker, walking ? animVel : Vector3.zero, idle);
@@ -258,6 +259,20 @@ namespace AshenCrown
 
         Vector3 animVel;
         CharacterRig.LocoSet gaits;
+        float stepDist;
+
+        /// <summary>Footsteps of enemies near the camera: by the ground under them, heavy and low for big bodies.</summary>
+        void EnemySteps(float moved)
+        {
+            float sc = Mathf.Max(0.5f, transform.lossyScale.y);
+            stepDist += moved;
+            if (stepDist < 0.85f * sc) return;
+            stepDist = 0f;
+            var cam = Camera.main;
+            if (!cam || (cam.transform.position - transform.position).sqrMagnitude > 16f * 16f) return;
+            bool heavy = def.boss || sc > 1.25f;
+            Sfx.Play(Sfx.Surface(transform.position), transform.position, heavy ? 0.22f : 0.08f, 1f, heavy ? 0.72f : 1f);
+        }
 
         /// <summary>The walks and runs that suit this kind (zombies shamble, the king strides, scouts sprint).</summary>
         CharacterRig.LocoSet Gaits()

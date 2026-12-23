@@ -56,6 +56,7 @@ namespace AshenCrown
             mr.shadowCastingMode = ShadowCastingMode.On;
             var f = go.AddComponent<WindFlag>();
             f.Init(width, height, wind);
+            if (wind >= 0.6f) Sfx.Loop("loop_flag", go.transform, new Vector3(0, -height * 0.5f, 0), 0.12f, 1f, 7f);
             return go.transform;
         }
 
@@ -120,6 +121,7 @@ namespace AshenCrown
             l.transform.SetParent(t, false); l.transform.localPosition = new Vector3(0, 0, -0.8f);
             l.type = LightType.Point; l.color = col; l.range = 10f; l.intensity = 1.8f; l.shadows = LightShadows.None;
             l.gameObject.AddComponent<Flicker>();
+            Sfx.Loop("loop_portal", t, Vector3.zero, 0.35f, 2f, 14f);
             return t;
         }
 

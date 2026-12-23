@@ -9,6 +9,9 @@ boom_3.ogg | "hit someting" by TROLlox_78 | https://freesound.org/s/274119/ | CC
 boom_4.ogg | "Explosion.wav" by Nbs%20Dark | https://freesound.org/s/94185/ | CC0
 breath_1.ogg | "Heavy Breath - 1.wav" by SpaceJoe | https://freesound.org/s/485684/ | CC0
 breath_2.ogg | "It&#x27;s so fucking hot out here" by riippumattog | https://freesound.org/s/873175/ | CC0
+chain_creak_1.ogg | "Chains Rattling.wav" by mffm | https://freesound.org/s/235960/ | CC0
+chain_creak_2.ogg | "Chains Rattling" by evantheblonde | https://freesound.org/s/368995/ | CC0
+chain_creak_3.ogg | "Chain rattling" by georgesavic | https://freesound.org/s/593458/ | CC0
 chime_1.ogg | "Small Bell #2" by steffcaffrey | https://freesound.org/s/452379/ | CC0
 chime_2.ogg | "Fantasy_ui_Button_5.wav" by ZenithInfinitiveStudios | https://freesound.org/s/376749/ | CC0
 clank_1.ogg | "Knight Right Footstep on Gravel 5 (With Chainmail)" by Ali_6868 | https://freesound.org/s/384890/ | CC0
@@ -19,6 +22,8 @@ death_1.ogg | "rip_tear FLESH!.wav" by aust_paul | https://freesound.org/s/30931
 death_2.ogg | "Slime Death" by qubodup | https://freesound.org/s/751340/ | CC0
 death_3.ogg | "monster_sound_medium_death.wav" by Leadstarson | https://freesound.org/s/559621/ | CC0
 death_4.ogg | "enemy death.mp3" by Loyalty_Freak_Music | https://freesound.org/s/407474/ | CC0
+drip_1.ogg | "Water Drop 01" by LilMati | https://freesound.org/s/348022/ | CC0
+drip_2.ogg | "Water Drop 02" by LilMati | https://freesound.org/s/349873/ | CC0
 enemy_death_1.ogg | "Wilhelm Scream" by qubodup | https://freesound.org/s/813308/ | CC0
 enemy_death_2.ogg | "Man screaming being murdered.wav" by EricSueiro | https://freesound.org/s/220819/ | CC0
 enemy_death_3.ogg | "Male_Death_04" by Artmasterrich | https://freesound.org/s/345456/ | CC0
@@ -95,6 +100,11 @@ hurt_4.ogg | "Oof (original)" by unfa | https://freesound.org/s/719053/ | CC0
 hurt_5.ogg | "Male Death Sound" by Blankened | https://freesound.org/s/554443/ | CC0
 ice_1.ogg | "Hard Glass Impact" by deleted_user_3656686 | https://freesound.org/s/418194/ | CC0
 ice_2.ogg | "Ice Crack 1" by j_p_higgins | https://freesound.org/s/262635/ | CC0
+loop_fire_1.ogg | "Ambiance_Fire_Bushes_Loop_Stereo.wav" by Nox_Sound | https://freesound.org/s/564621/ | CC0
+loop_flag_1.ogg | "waving flag" by AlaskaRobotics | https://freesound.org/s/221090/ | CC0
+loop_lava_1.ogg | "Lava Loop 2" by Fission9 | https://freesound.org/s/474850/ | CC0
+loop_portal_1.ogg | "energy hum.wav" by firestorm185 | https://freesound.org/s/423221/ | CC0
+loop_torch_1.ogg | "Gas Torch Light" by SyntaxSeed | https://freesound.org/s/244229/ | CC0
 metal_1.ogg | "Sword.wav" by hello_flowers | https://freesound.org/s/37596/ | CC0
 metal_2.ogg | "Sword Clash" by loudernoises | https://freesound.org/s/334169/ | CC0
 metal_3.ogg | "Sword_Clash (7).wav" by JohnBuhr | https://freesound.org/s/326868/ | CC0
@@ -123,6 +133,12 @@ step_3.ogg | "Foot_Stone1.wav" by mitchanary | https://freesound.org/s/505135/ |
 step_4.ogg | "Footsteps Stone (6).wav" by Wdomino | https://freesound.org/s/517137/ | CC0
 step_5.ogg | "Footsteps_Stone_4.wav" by KieranKeegan | https://freesound.org/s/422762/ | CC0
 step_6.ogg | "Ceramic Floor Socks Light Footstep 1_3" by Joao_Janz | https://freesound.org/s/483976/ | CC0
+step_dirt_1.ogg | "Right Gravel Footstep 5" by Ali_6868 | https://freesound.org/s/384880/ | CC0
+step_dirt_2.ogg | "Knight Right Footstep on Gravel 5 (With Chainmail)" by Ali_6868 | https://freesound.org/s/384890/ | CC0
+step_dirt_3.ogg | "dirt/gravel footstep 3" by Yoyodaman234 | https://freesound.org/s/223154/ | CC0
+step_dirt_4.ogg | "sandwalking_step1.wav" by BranndyBottle | https://freesound.org/s/464699/ | CC0
+step_dirt_5.ogg | "FX_003_footstep_gravel_l.wav" by d00121058 | https://freesound.org/s/390758/ | CC0
+step_dirt_6.ogg | "Footsteps_Gravel_Single_03.wav" by BenDrain | https://freesound.org/s/488071/ | CC0
 step_grass_1.ogg | "Grassy Footstep 4" by OwlStorm | https://freesound.org/s/151235/ | CC0
 step_grass_2.ogg | "default_grass_footstep.3.ogg" by Badkitty67044 | https://freesound.org/s/274679/ | CC0
 step_grass_3.ogg | "Right Grass/Grassy Footstep 2" by Ali_6868 | https://freesound.org/s/384867/ | CC0
@@ -137,6 +153,12 @@ step_snow_1.ogg | "Crunch" by wubitog | https://freesound.org/s/234783/ | CC0
 step_snow_2.ogg | "Steps_Fine_Snow_Or_Sand_Strong_29" by BlondPanda | https://freesound.org/s/778568/ | CC0
 step_snow_3.ogg | "footsteps - ice 08.wav" by Anthousai | https://freesound.org/s/405635/ | CC0
 step_snow_4.ogg | "Snow Stepper Perc" by adh.dreaming | https://freesound.org/s/664997/ | CC0
+step_stone_1.ogg | "concrete footstep 3" by Yoyodaman234 | https://freesound.org/s/166507/ | CC0
+step_stone_2.ogg | "SFX Player Action: Footstep" by trullilulli | https://freesound.org/s/422644/ | CC0
+step_stone_3.ogg | "Concrete Footstep 2.mp3" by matth3wc04 | https://freesound.org/s/690006/ | CC0
+step_stone_4.ogg | "Cloth_And_Shoes_On_Concrete_22" by BlondPanda | https://freesound.org/s/778502/ | CC0
+step_stone_5.ogg | "ESE - Foot Step - Concrete 2.wav" by EpicSoundEffects | https://freesound.org/s/475859/ | CC0
+step_stone_6.ogg | "Footstep Wood/Concrete Chamber Echo 10" by Jakegwizdak | https://freesound.org/s/565489/ | CC0
 step_water_1.ogg | "Small Puddle Splash" by Robo9418 | https://freesound.org/s/841834/ | CC0
 step_water_2.ogg | "step_water" by coffeemakessounds | https://freesound.org/s/849638/ | CC0
 step_water_3.ogg | "peedrum long 1" by Logicogonist | https://freesound.org/s/807973/ | CC0
@@ -151,6 +173,9 @@ swing_3.ogg | "Clean fast Swoosh.aiff" by Danjocross | https://freesound.org/s/5
 swing_4.ogg | "swosh swinging sword 37.flac" by qubodup | https://freesound.org/s/60024/ | CC0
 swing_5.ogg | "MXL993_Yarstick_Swoosh_5.wav" by Wdfourtee | https://freesound.org/s/192055/ | CC0
 swing_6.ogg | "FX - Swoosh - Fried Fish" by bolkmar | https://freesound.org/s/475140/ | CC0
+ui_hover_1.ogg | "Soft UI Button Click" by Jummit | https://freesound.org/s/528561/ | CC0
+ui_open_1.ogg | "Page Turn 01" by LilMati | https://freesound.org/s/397548/ | CC0
+ui_open_2.ogg | "turnPage.mp3" by partheeban | https://freesound.org/s/457767/ | CC0
 whoosh_heavy_1.ogg | "Whoosh" by qubodup | https://freesound.org/s/60013/ | CC0
 whoosh_heavy_2.ogg | "fast simple chop 5.aif" by dave.des | https://freesound.org/s/127197/ | CC0
 whoosh_heavy_3.ogg | "Throwing / Whip Effect" by denao270 | https://freesound.org/s/346373/ | CC0

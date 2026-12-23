@@ -148,6 +148,7 @@ namespace AshenCrown
             {
                 var bz = Art.Prop("stone_fire_pit", 0.9f, t, t.TransformPoint(new Vector3(x, 0, 1.0f)), 0, false);
                 Fx.Flame(bz.transform, new Vector3(0, 0.25f, 0), 0.8f);
+                Sfx.Loop("loop_fire", bz.transform, new Vector3(0, 0.3f, 0), 0.3f, 1.5f, 10f);
             }
             Dressing.Portal(t, new Vector3(0, 2.3f, 0), 3.5f, 4.3f, new Color(1f, 0.42f, 0.14f));
             var col = new GameObject("GateBlock").AddComponent<BoxCollider>();

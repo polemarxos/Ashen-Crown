@@ -512,6 +512,7 @@ namespace AshenCrown
             Fx.Flame(t, new Vector3(0, 0.32f, 0), 1.3f);
             Fx.Embers(t, new Vector3(0, 0.7f, 0), 0.5f);
             PointLight(t, new Vector3(0, 1.2f, 0), new Color(1f, 0.55f, 0.25f), 13, 2.2f).gameObject.AddComponent<Flicker>();
+            Sfx.Loop("loop_fire", t, new Vector3(0, 0.4f, 0), 0.55f, 2f, 14f);
             if (Art.HasModel("dry_branches_medium_01")) Art.Prop("dry_branches_medium_01", 1.1f, t, p + new Vector3(1.3f, 0, -0.6f), 40, false);
             // seats: two stumps and a fallen log, at sitting distance from the heat
             string stump = Art.HasModel("tree_stump_02") ? "tree_stump_02" : "tree_stump_01";

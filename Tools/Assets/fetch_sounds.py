@@ -50,6 +50,18 @@ SOUNDS = {
     "enemy_shout": ("war cry", 4, 3),
     "enemy_death": ("man death scream", 4, 2),
     "breath":     ("heavy breathing tired", 2, 4),
+    # world sound pass (23 Dec 2026): ground steps, loops near things
+    "step_dirt":    ("footstep gravel", 6, 0.9),
+    "step_stone":   ("footstep concrete", 6, 0.9),
+    "loop_fire":    ("campfire crackling loop", 1, 30),
+    "loop_torch":   ("torch fire burning", 1, 20),
+    "loop_portal":  ("energy hum", 1, 30),
+    "loop_lava":    ("lava bubbling", 1, 30),
+    "loop_flag":    ("flag flapping wind", 1, 30),
+    "drip":         ("water drip cave", 5, 2),
+    "chain_creak":  ("chains rattle", 3, 4),
+    "ui_open":      ("book page turn", 2, 1.2),
+    "ui_hover":     ("ui tick soft", 2, 0.3),
     # area ambience (long loops)
     "amb_rain":   ("rain", 1, 120),
     "amb_wind":   ("blizzard wind", 1, 120),
@@ -62,7 +74,7 @@ SOUNDS = {
     "music_boss":    ("epic battle music", 1, 300),
     "music_dungeon": ("dungeon ambience", 1, 300),
 }
-MIN_DUR = {"music_ambient": 40, "music_boss": 30, "music_dungeon": 40,
+MIN_DUR = {"loop_fire": 8, "loop_torch": 6, "loop_portal": 6, "loop_lava": 6, "loop_flag": 6, "music_ambient": 40, "music_boss": 30, "music_dungeon": 40,
            "amb_rain": 25, "amb_wind": 25, "amb_swamp": 25, "amb_fire": 20, "amb_cave": 25, "amb_battle": 25}
 BAD = re.compile(r"gun|bullet|crossbow|denied|arrow|machine|sci-?fi|laser|car|phone|robot", re.I)
 

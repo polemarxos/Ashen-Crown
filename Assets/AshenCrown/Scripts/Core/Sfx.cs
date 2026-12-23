@@ -135,6 +135,49 @@ namespace AshenCrown
 
         public static void Ui(string name) => Play(name, Vector3.zero, 0.6f, 0f);
 
+        /// <summary>
+        /// A looping 3D sound on an object (a fire crackling, a torch, the portal's hum, a banner flapping, lava):
+        /// heard only near it, started at a random point so many of them never sound in step.
+        /// </summary>
+        public static AudioSource Loop(string name, Transform parent, Vector3 lp, float vol, float near = 1.5f, float far = 12f)
+        {
+            if (!parent) return null;
+            var v = Variants(name);
+            if (v == null || v.Length == 0 || Resources.Load<AudioClip>("Audio/" + name + "_1") == null) return null;
+            var go = new GameObject("Loop " + name);
+            go.transform.SetParent(parent, false); go.transform.localPosition = lp;
+            var s = go.AddComponent<AudioSource>();
+            s.clip = v[Random.Range(0, v.Length)];
+            s.loop = true; s.playOnAwake = false; s.spatialBlend = 1f;
+            s.rolloffMode = AudioRolloffMode.Linear; s.minDistance = near; s.maxDistance = far;
+            s.dopplerLevel = 0f; s.priority = 200;
+            s.volume = vol * volume;
+            s.pitch = Random.Range(0.95f, 1.05f);
+            s.time = Random.Range(0f, Mathf.Max(0f, s.clip.length - 0.1f));
+            s.Play();
+            go.AddComponent<LoopVolume>().baseVol = vol;
+            return s;
+        }
+
+        /// <summary>The step sound for the ground at a point: paving, dirt paths, grass and leaves off the path, snow, mud, stone halls.</summary>
+        public static string Surface(Vector3 p)
+        {
+            var b = Sky.current;
+            if (b == null) return "step";
+            if (!b.outdoor) return Has("step_stone") ? "step_stone" : "step";
+            bool inRoom = false;
+            var c = Game.I ? Game.I.castle : null;
+            if (c != null) foreach (var r in c.rooms) if (r.Contains(p)) { inRoom = true; break; }
+            if (c != null && !inRoom) foreach (var cr in c.corridors) if (cr.rect.Contains(new Vector2(p.x, p.z))) { inRoom = true; break; }
+            return b.id switch
+            {
+                Area.Frostpeak => "step_snow",
+                Area.Marsh => "step_mud",
+                Area.Courtyard => "step",
+                _ => inRoom && Has("step_dirt") ? "step_dirt" : "step_grass",
+            };
+        }
+
         public static bool Has(string name) => Variants(name).Length > 0 && Resources.Load<AudioClip>("Audio/" + name + "_1") != null;
 
         static AudioReverbZone zone;
@@ -154,5 +197,14 @@ namespace AshenCrown
                 _ => AudioReverbPreset.Forest,
             };
         }
+    }
+
+    /// <summary>Keeps a looping sound at the game's sound volume.</summary>
+    public class LoopVolume : MonoBehaviour
+    {
+        public float baseVol = 1f;
+        AudioSource src;
+        void Start() => src = GetComponent<AudioSource>();
+        void Update() { if (src) src.volume = baseVol * Sfx.volume; }
     }
 }
