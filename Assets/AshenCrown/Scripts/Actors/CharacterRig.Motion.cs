@@ -198,13 +198,59 @@ namespace AshenCrown
         /// capsule's lowest point is beside its centre, so a body drawn at the controller's position hovers. The
         /// rig lowers itself onto the ground actually under it (never more than 15 cm; bodies without a controller are also lifted up to 25 cm out of a hill).
         /// </summary>
+        // a soft dark patch on the ground under the body: the overcast areas give characters almost no sun shadow,
+        // and without one a body looks as if it floats however its feet are placed
+        Transform contact; Material contactMat; static Texture2D contactTex;
+        void ContactShadow(bool onGround, RaycastHit hit)
+        {
+            if (dead || ragdolled || !onGround || Quality.preset == 0) { if (contact) contact.gameObject.SetActive(false); return; }
+            if (!contact)
+            {
+                var baseMat = Art.Mat("Base_Decal");
+                if (!baseMat || !baseMat.shader || !baseMat.shader.isSupported) return;
+                if (!contactTex)
+                {
+                    const int N = 64;
+                    contactTex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                    var px = new Color32[N * N];
+                    for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                    {
+                        float d = new Vector2(x - N / 2 + 0.5f, y - N / 2 + 0.5f).magnitude / (N / 2f);
+                        float a = Mathf.Clamp01(1f - d); a = a * a * (3f - 2f * a);
+                        px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                    }
+                    contactTex.SetPixels32(px); contactTex.Apply(false, true);
+                }
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Destroy(go.GetComponent<Collider>());
+                go.name = "ContactShadow";
+                contactMat = new Material(baseMat) { mainTexture = contactTex };
+                contactMat.SetColor("_Color", new Color(0f, 0f, 0f, 0.5f));
+                contactMat.SetFloat("_Smooth", 0f);
+                var r = go.GetComponent<Renderer>();
+                r.sharedMaterial = contactMat;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                contact = go.transform;
+            }
+            contact.gameObject.SetActive(true);
+            float sc = Mathf.Max(0.3f, transform.lossyScale.y);
+            contact.position = hit.point + hit.normal * 0.015f;
+            contact.rotation = Quaternion.LookRotation(-hit.normal, transform.forward);
+            float size = 1.15f * sc * height / 1.8f;
+            contact.localScale = new Vector3(size * 0.8f, size, 1f);
+        }
+
+        void DestroyContact() { if (contact) Destroy(contact.gameObject); if (contactMat) Destroy(contactMat); }
+
         void StandOnGround()
         {
             var par = transform.parent;
-            if (!par || dead) return;
+            if (!par || dead) { if (contact) contact.gameObject.SetActive(false); return; }
             float want = 0f;
             var o = par.position;
-            if (Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var hit, 0.8f, Layers.SolidMask, QueryTriggerInteraction.Ignore))
+            bool onGround = Physics.Raycast(o + Vector3.up * 0.5f, Vector3.down, out var hit, 0.8f, Layers.SolidMask, QueryTriggerInteraction.Ignore);
+            ContactShadow(onGround, hit);
+            if (onGround)
                 // bodies without a controller (enemies placed by the host) may also stand a little low on a hill: lift them
                 want = Mathf.Clamp(o.y - hit.point.y, (hasCC < 0 ? (hasCC = par.GetComponent<CharacterController>() ? 1 : 0) : hasCC) == 1 ? 0f : -0.25f, 0.15f);
             float dt = Time.deltaTime;

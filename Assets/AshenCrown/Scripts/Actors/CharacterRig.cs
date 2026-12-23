@@ -2005,6 +2005,7 @@ namespace AshenCrown
 
         void OnDestroy()
         {
+            DestroyContact();
             if (graph.IsValid()) graph.Destroy();
         }
     }
