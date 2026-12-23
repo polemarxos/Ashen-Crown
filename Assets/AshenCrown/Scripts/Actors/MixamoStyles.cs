@@ -13,6 +13,8 @@ namespace AshenCrown
         {
             ["Shield"] = new Dictionary<string, string>
             {
+                // the Knight's taunt: the powering-up roar (it was the shield raised, the same as Guard)
+                ["Taunt_Roar"] = "MX_SS_PowerUp",
                 ["Boss_Cast"] = "MX_SS_PowerUp", ["Boss_Move"] = "MX_AX_Thump", ["Boss_Roar"] = "MX_SS_PowerUp",
                 ["Boss_Slam"] = "MX_SS_Leap", ["Calm_Idle_Loop"] = "MX_UN_Fidget1", ["Cast_Fireball"] = "MX_CastThrow",
                 ["Cast_Ground"] = "MX_MG_Area2", ["Cast_Heal"] = "MX_Heal", ["Cast_Meteor"] = "MX_MG_Clap",

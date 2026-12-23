@@ -325,37 +325,18 @@ namespace AshenCrown
                 if (target.sqrMagnitude < curVel.sqrMagnitude) accel *= 1.4f;
                 if (Vector3.Dot(target, curVel) < 0) accel *= 1.8f;   // reversing: plant and push off
                 var prevVel = curVel;
-                // weight in the feet: a planted pivot when reversing out of a run, a braking stop when letting go
-                // Captured starts, stops and pivots play the whole body in place while the hero is already at (or still at)
-                // full speed: the player's log showed the feet skating through every start and stop. Off; the gait blend
-                // carries starts and stops.
-                const bool footwork = false;
-                if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 3.6f)
+                // weight in the feet: captured starts and stops. While one plays the hero travels exactly as far and as fast
+                // as the capture does (FootworkCurves), so the planted feet stay put; it is played at the rate that meets
+                // the hero's own speed (a stop starts at run speed, a start ends at it). Any new input cancels it.
+                if (local && fwKey == null && castLock <= 0 && !strafe && !rig.Busy && rollT <= 0 && dashT <= 0 && Time.time > footworkAt && rig.mx != null)
                 {
-                    if (target.sqrMagnitude > 1f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Pivot_180") != null)
-                    { rig.Play("Pivot_180", 1.7f, 0.06f, true); footworkAt = Time.time + 0.9f; }
-                    else if (target.sqrMagnitude < 0.01f && rig.Resolve("Run_Stop") != null)
-                    { rig.Play("Run_Stop", 1.25f, 0.1f, true); footworkAt = Time.time + 1.0f; }
+                    float pv = prevVel.magnitude;
+                    if (pv > 3.6f && target.sqrMagnitude < 0.01f) BeginFootwork("Run_Stop", false, pv, prevVel / pv);
+                    else if (pv > 1.0f && pv <= 3.6f && target.sqrMagnitude < 0.01f) BeginFootwork("Walk_Stop", false, pv, prevVel / pv);
+                    else if (pv < 0.4f && standT > 0.35f && target.magnitude > 4f) BeginFootwork("Run_Start", true, target.magnitude, target.normalized);
+                    else if (pv < 0.4f && standT > 0.5f && target.magnitude > 0.6f && target.magnitude <= 4f) BeginFootwork("Walk_Start", true, target.magnitude, target.normalized);
                 }
-                // reversing at a walk: the shield-bearer's walking half-turn
-                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
-                         && target.sqrMagnitude > 0.5f && Vector3.Dot(target.normalized, prevVel.normalized) < -0.6f && rig.Resolve("Walk_Pivot_180") != null)
-                { rig.Play("Walk_Pivot_180", 1.5f, 0.08f, true); footworkAt = Time.time + 0.7f; }
-                // letting go at a walk: the captured walking stop (cut short as soon as you move again)
-                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude > 1.0f && prevVel.magnitude <= 3.6f
-                         && target.sqrMagnitude < 0.01f && rig.Resolve("Walk_Stop") != null)
-                { rig.Play("Walk_Stop", 1.6f, 0.12f, true); footworkAt = Time.time + 1.2f; stopEnd = Time.time + 1.1f; }
-                if (stopEnd > Time.time && target.sqrMagnitude > 0.01f) { rig.Clear(); stopEnd = 0; }
-                // pushing off from a stand into a run: the first strides lean in
-                if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.35f
-                    && target.magnitude > 4f && rig.Resolve("Run_Start") != null)
-                { rig.Play("Run_Start", 1.5f, 0.08f, true); footworkAt = Time.time + 0.6f; }
-                // setting off at a walk: the first captured steps (the weight shifts before the foot lifts), then the walk
-                else if (footwork && local && castLock <= 0 && !strafe && !rig.Busy && Time.time > footworkAt && prevVel.magnitude < 0.4f && standT > 0.5f
-                    && target.magnitude > 0.6f && target.magnitude <= 4f && rig.Resolve("Walk_Start") != null)
-                { rig.Play("Walk_Start", 1.35f, 0.1f, true); footworkAt = Time.time + 0.9f; walkStartEnd = Time.time + 0.75f; walkStartDir = target.normalized; }
-                if (walkStartEnd > 0f && (Time.time > walkStartEnd || target.sqrMagnitude < 0.01f || Vector3.Dot(target.normalized, walkStartDir) < 0.7f))
-                { if (rig.Busy && Time.time < walkStartEnd + 0.1f) rig.Clear(); walkStartEnd = 0f; }
+                bool footworkMoves = fwKey != null && StepFootwork(dt, target);
                 standT = curVel.magnitude < 0.4f ? standT + dt : 0f;
                 // standing about with nothing to fight: now and then look round or check the weapon
                 if (fidgetEnd > Time.time && (target.sqrMagnitude > 0.01f || castLock > 0)) { rig.Clear(); fidgetEnd = 0; }
@@ -391,7 +372,7 @@ namespace AshenCrown
                     fallDist = 0;
                 }
                 lastY = transform.position.y;
-                curVel = Vector3.MoveTowards(curVel, target, accel * dt);
+                if (!footworkMoves) curVel = Vector3.MoveTowards(curVel, target, accel * dt);
                 vel = curVel;
                 rig.accel = (curVel - prevVel) / Mathf.Max(dt, 1e-4f);
                 if (strafe)
@@ -795,7 +776,12 @@ namespace AshenCrown
             lastAim = aim + Vector3.up * 1.2f;
             bool swept = slot == 0 && ab.fx == Eff.Cone && rig.HasWeapon;
             if (swept) BeginSweep(ab, dir);
-            g.SendCast(slot | (variant << 4) | (swept ? 128 : 0), pos, dir, aim, target);
+            // a thrown spell, flask or hook leaves the hand when the hand throws it (the capture's fastest moment), for
+            // the host's damage as well as what you see; until then the chest and arm wind up toward the target
+            float rel = ReleaseDelay(ab, slot, variant);
+            int packedCast = slot | (variant << 4) | (swept ? 128 : 0);
+            if (rel > 0f) { var p0 = pos; Game.I.After(rel, () => { if (this && !down) g.SendCast(packedCast, Pos, dir, aim, target); }); }
+            else g.SendCast(packedCast, pos, dir, aim, target);
             CastVisual(slot | (variant << 4), pos, dir, aim, target);
             if (swept) { sweepFrom = Mathf.Max(0.02f, sweepStartAt); sweepEnd = sweepFrom + 0.3f; }
             if (ab.fx != Eff.Vanish && (ab.damage > 0) && vanishT > 0) vanishT = 0.05f; // the hit consumes stealth (host saw it)
@@ -879,6 +865,23 @@ namespace AshenCrown
 
         // ------------------------------------------------------------ visuals for any hero's cast
 
+        /// <summary>Seconds from starting a thrown cast to its release: the clip's fastest hand moment at the cast's speed.</summary>
+        float ReleaseDelay(AbilityDef ab, int slot, int variant)
+        {
+            if (ab.fx != Eff.Bolt && ab.fx != Eff.Fireball && ab.fx != Eff.BurnZone && ab.fx != Eff.OilZone && ab.fx != Eff.Hook) return 0f;
+            string clip = ab.anim;
+            if (slot == 0 && variant >= 2 && VariantClip(variant) is string vc && Art.HasClip(vc)) clip = vc;
+            string real = rig.Resolve(clip) ?? clip;
+            var cl = Art.Clip(real); if (!cl) return 0f;
+            float spd = slot == 0 ? Mathf.Clamp(1.1f / Mathf.Max(0.2f, ab.cooldown), 1f, 2.4f) : 1.2f;
+            var ci = ClipInfo.Get(real);
+            float at = (ci.contact > 0 ? ci.contact : cl.length * 0.45f) / spd;
+            return Mathf.Clamp(at, 0.08f, slot == 0 ? 0.28f : 0.45f);   // the basic bolt stays quick
+        }
+
+        /// <summary>Where a thrown cast leaves from: the throwing hand (the chest if the body has none).</summary>
+        Vector3 ThrowFrom(Vector3 pos, Vector3 d) => rig.handR ? rig.handR.position + d * 0.15f : pos + Vector3.up * 1.35f + d * 0.5f;
+
         public void CastVisual(int packed, Vector3 pos, Vector3 dir, Vector3 aim, int target)
         {
             int slot = packed & 15, variant = (packed >> 4) & 7;
@@ -940,16 +943,24 @@ namespace AshenCrown
                     }
                     break;
                 case Eff.Bolt:
-                    foreach (var d in SplitDirs(dir))
-                        Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 26f, ab.range, new Color(1f, 0.5f, 0.15f), 0.25f, null);
-                    Sfx.Play("fire", pos, 0.45f);
+                    Game.I.After(ReleaseDelay(ab, slot, variant), () =>
+                    {
+                        if (!this) return;
+                        foreach (var d in SplitDirs(dir))
+                            Projectile.Visual(ThrowFrom(pos, d), d, 26f, ab.range, new Color(1f, 0.5f, 0.15f), 0.25f, null);
+                        Sfx.Play("fire", Pos, 0.45f);
+                    });
                     break;
                 case Eff.Fireball:
-                    foreach (var d in SplitDirs(Flat(aim - pos).normalized))
-                    Projectile.Visual(pos + Vector3.up * 1.35f + d * 0.5f, d, 20f, Vector3.Distance(Flat(pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.8f,
-                        p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1.35f); Vfx.Shockwave(p, ab.radius * 0.7f, new Color(1f, 0.55f, 0.2f)); Sfx.Play("boom", p, 0.8f); });
-                    if (rig.handR) Vfx.ElementBurst(rig.handR.position, Elem.Fire, 0.6f);   // the flame gathers in the hand as it is thrown
-                    Sfx.Play("fire", pos, 0.7f);
+                    if (rig.handR) Vfx.ElementBurst(rig.handR.position, Elem.Fire, 0.6f);   // the flame gathers in the hand
+                    Game.I.After(ReleaseDelay(ab, slot, variant), () =>
+                    {
+                        if (!this) return;
+                        foreach (var d in SplitDirs(Flat(aim - Pos).normalized))
+                            Projectile.Visual(ThrowFrom(pos, d), d, 20f, Vector3.Distance(Flat(Pos), Flat(aim)), new Color(1f, 0.45f, 0.1f), 0.8f,
+                                p => { Vfx.Explosion(p, ab.radius, Elem.Fire, 1.35f); Vfx.Shockwave(p, ab.radius * 0.7f, new Color(1f, 0.55f, 0.2f)); Sfx.Play("boom", p, 0.8f); });
+                        Sfx.Play("fire", Pos, 0.7f);
+                    });
                     break;
                 case Eff.Dash:
                     Fx.Burst(pos + Vector3.up, col * 0.8f, 1f, 20, 0.4f);
@@ -993,8 +1004,13 @@ namespace AshenCrown
                     break;
                 case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
                     if (ab.fx != Eff.Meteor)
-                        Projectile.Visual(pos + Vector3.up * 1.4f + dir * 0.4f, Flat(aim - pos).normalized, 18f, Vector3.Distance(Flat(pos), Flat(aim)),
-                            ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), 0.3f, null);
+                        Game.I.After(ReleaseDelay(ab, slot, variant), () =>
+                        {
+                            if (!this) return;
+                            var d = Flat(aim - Pos).normalized;
+                            Projectile.Visual(ThrowFrom(pos, d), d, 18f, Vector3.Distance(Flat(Pos), Flat(aim)),
+                                ab.fx == Eff.OilZone ? new Color(0.25f, 0.2f, 0.1f) : new Color(1f, 0.5f, 0.15f), 0.3f, null);
+                        });
                     if (ab.fx == Eff.Meteor)
                     {
                         // the meteor is called down from the sky: hands raised, a glow above, then it falls
@@ -1031,8 +1047,12 @@ namespace AshenCrown
                     Fx.Ring(new Vector3(pos.x, 0.04f, pos.z), ab.radius * 0.2f, new Color(1f, 0.9f, 0.55f, 0.5f), 0.7f).AddComponent<Grow>().Init(ab.radius, 0.4f);
                     break;
                 case Eff.Hook:
-                    Projectile.Visual(pos + Vector3.up * 1.3f, dir, 40f, ab.range, new Color(0.7f, 0.7f, 0.75f), 0.12f, null);
-                    Sfx.Play("metal", pos, 0.6f);
+                    Game.I.After(ReleaseDelay(ab, slot, variant), () =>
+                    {
+                        if (!this) return;
+                        Projectile.Visual(ThrowFrom(pos, dir), dir, 40f, ab.range, new Color(0.7f, 0.7f, 0.75f), 0.12f, null);
+                        Sfx.Play("metal", Pos, 0.6f);
+                    });
                     break;
             }
         }
@@ -1165,8 +1185,52 @@ namespace AshenCrown
                 return;
             }
             if (hp <= 0) GoDown();
-            else if (castLock <= 0 && rollT <= 0 && dmg >= 25) rig.Struck(from, true, 1.3f);
-            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Struck(from, false, 1.4f);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 25) rig.Struck(from, true, 1.3f, 0.06f, curVel.magnitude > 2.2f);
+            else if (castLock <= 0 && rollT <= 0 && dmg >= 8) rig.Struck(from, false, 1.4f, 0.06f, curVel.magnitude > 2.2f);
+        }
+
+        // ---------------------------------------------------------------- captured starts and stops
+
+        string fwKey; Vector2[] fwCurve; float fwT, fwDur, fwRate, fwLen; Vector3 fwDir; bool fwStart;
+
+        bool BeginFootwork(string key, bool start, float speed, Vector3 dir)
+        {
+            var real = rig.Resolve(key);
+            if (real == null || !FootworkCurves.Curves.TryGetValue(real, out var c)) return false;
+            var clip = Art.Clip(real); if (!clip) return false;
+            float h = Mathf.Max(0.3f, rig.height / 1.8f);
+            // match speeds where the capture meets the game: a stop begins at the hero's speed, a start ends at it
+            float clipSpeed = FootworkCurves.Speed(c, start ? 0.94f : 0.04f, clip.length) * h;
+            if (clipSpeed < 0.3f) return false;
+            fwRate = Mathf.Clamp(speed / clipSpeed, 0.9f, 2.2f);
+            fwKey = key; fwCurve = c; fwLen = clip.length; fwDur = fwLen / fwRate; fwT = 0f; fwDir = dir; fwStart = start;
+            // a walk start is a long capture (three seconds of shuffling): only its first steps
+            if (key == "Walk_Start") fwDur = Mathf.Min(fwDur, 0.75f);
+            rig.Play(key, fwRate, start ? 0.1f : 0.08f, true);
+            footworkAt = Time.time + fwDur + 0.25f;
+            return true;
+        }
+
+        /// <summary>The hero moves as the capture does; false when it ends or input takes over.</summary>
+        bool StepFootwork(float dt, Vector3 target)
+        {
+            fwT += dt;
+            bool input = target.sqrMagnitude > 0.01f;
+            bool cancel = rollT > 0 || dashT > 0 || castLock > 0 || !rig.Busy
+                          || (!fwStart && input)                                                   // set off again: the stop lets go
+                          || (fwStart && (!input || Vector3.Dot(target.normalized, fwDir) < 0.7f)); // let go or turned away
+            if (cancel || fwT >= fwDur)
+            {
+                if (cancel && rig.Busy && !(rollT > 0 || dashT > 0 || castLock > 0)) rig.Clear();
+                fwKey = null;
+                return false;
+            }
+            if (fwStart && input) fwDir = Vector3.Slerp(fwDir, target.normalized, Mathf.Clamp01(dt * 6f));   // steer a little
+            float h = Mathf.Max(0.3f, rig.height / 1.8f);
+            float spd = Mathf.Max(0f, FootworkCurves.Speed(fwCurve, fwT / (fwLen / fwRate), fwLen) * h * fwRate);
+            curVel = fwDir * spd;
+            if (fwStart) yaw = Mathf.Atan2(fwDir.x, fwDir.z) * Mathf.Rad2Deg;
+            return true;
         }
 
         public void Heal(int amount)

@@ -349,7 +349,7 @@ namespace AshenCrown
                 if (to.sqrMagnitude > 0.1f)
                 {
                     float ang = Mathf.Clamp(Vector3.SignedAngle(f, to.normalized, Vector3.up), -50f, 50f);
-                    chest.rotation = Quaternion.AngleAxis(ang * (mx != null ? 0.4f : 0.7f), Vector3.up) * chest.rotation;
+                    chest.rotation = Quaternion.AngleAxis(ang * (mx != null ? 0.65f : 0.7f), Vector3.up) * chest.rotation;   // a thrown spell turns the shoulders into the throw
                 }
             }
             // look: the head turns toward the target if it's in front (±75°), smoothly
@@ -1379,9 +1379,12 @@ namespace AshenCrown
         }
 
         /// <summary>A hit reaction away from where the blow came from (big ones knock the whole body).</summary>
-        public void Struck(Vector3 from, bool big, float speed = 1.4f, float fadeTime = 0.05f)
+        /// <summary>A hit reaction away from the blow. Big ones take the whole body, unless the legs are running:
+        /// then the chest, head and arms take it and the run carries on under them (upperOnly).</summary>
+        public void Struck(Vector3 from, bool big, float speed = 1.4f, float fadeTime = 0.05f, bool upperOnly = false)
         {
-            Play((big ? "HitBig_" : "Hit_") + SideOf(from), speed, fadeTime, big);
+            Play((big ? "HitBig_" : "Hit_") + SideOf(from), speed, fadeTime, big && !upperOnly);
+            if (upperOnly) Flinch(from, big ? 40f : 20f);   // the springs give the extra jolt the legs don't
         }
 
         /// <summary>Fall dead away from the killing blow (two falls each way where the style has them).</summary>

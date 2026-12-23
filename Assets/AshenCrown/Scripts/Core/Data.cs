@@ -90,7 +90,7 @@ namespace AshenCrown
                 abilities = new[]
                 {
                     new AbilityDef { name = "Shield Bash", desc = "Charge forward, stun what you hit.", fx = Eff.Dash, cooldown = 6, damage = 22, range = 5, radius = 1.6f, stun = 1.4f, anim = "Shield_Dash", fullBody = true },
-                    new AbilityDef { name = "Taunt", desc = "Enemies nearby attack you. Take 40% less damage for 5 s.", fx = Eff.Taunt, cooldown = 14, range = 11, duration = 5, anim = "Shield_OneShot" },
+                    new AbilityDef { name = "Taunt", desc = "Enemies nearby attack you. Take 40% less damage for 5 s.", fx = Eff.Taunt, cooldown = 14, range = 11, duration = 5, anim = "Taunt_Roar" },
                     new AbilityDef { name = "Guard", desc = "Raise your shield: 70% less damage for 3 s.", fx = Eff.Guard, cooldown = 10, duration = 3, anim = "Sword_Block", lockTime = 0.2f },
                     new AbilityDef { name = "Judgement", desc = "Slam the ground: huge damage and stun around you.", fx = Eff.Slam, cooldown = 45, damage = 90, radius = 6.5f, stun = 2f, anim = "Sword_GroundPound", fullBody = true, lockTime = 0.8f },
                 },

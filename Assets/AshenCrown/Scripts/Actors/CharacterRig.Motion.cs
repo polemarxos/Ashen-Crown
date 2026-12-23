@@ -39,6 +39,7 @@ namespace AshenCrown
             Vector3 want = Vector3.zero;
             bool active = false;
             if (oneShot != null && oneShotFull && oneShotIdx >= 0 && oneShotIdx < actMix.players.Count
+                && !FootworkCurves.Curves.ContainsKey(oneShot)   // the hero itself travels these (Hero.StepFootwork)
                 && MixamoRoot.Curves.TryGetValue(oneShot, out var curve))
             {
                 var pl = actMix.players[oneShotIdx];
