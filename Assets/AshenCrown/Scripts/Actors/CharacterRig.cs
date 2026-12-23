@@ -1538,7 +1538,7 @@ namespace AshenCrown
         /// </summary>
         static readonly Dictionary<string, float> stepFix = new Dictionary<string, float>
         {
-            ["MX_RunFast"] = 0.85f, ["MX_RunStd"] = 0.9f, ["MX_SS_Run"] = 0.78f, ["MX_MG_Walk"] = 1.12f, ["MX_AX_Run"] = 0.95f,
+            ["MX_RunFast"] = 0.85f, ["MX_RunStd"] = 0.9f, ["MX_SS_Run"] = 0.7f, ["MX_MG_Walk"] = 1.12f, ["MX_AX_Run"] = 0.95f,
         };
         static float StepFix(string clip) => clip != null && stepFix.TryGetValue(clip, out var f) ? f : 1f;   // tests: scale every step rate to find where the feet plant
         Vector3 sfL, sfR, sfPos; bool sfInit;
