@@ -1524,6 +1524,8 @@ namespace AshenCrown
                     Vector3 prev = e.transform.position, pl = foot[0].position, pr = foot[1].position; float spSum = 0;
                     // walked across the room by the test at its own pace (an enemy outside a room has no AI)
                     var walkDir = Hero.Flat(h.Pos - e.transform.position).normalized;
+                    yield return new WaitForSeconds(Enemy.SpawnTime(d.id) + 0.4f);   // out of the ground first (a one-shot)
+                    if (!e) continue;
                     for (int i = 0; i < 200 && e; i++)
                     {
                         if (i > 12)
