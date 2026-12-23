@@ -78,6 +78,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "skins") { yield return SkinCheck(g); Finish(); yield break; }
             if (scenario == "legsenemy") { yield return LegCheckEnemies(g); Finish(); yield break; }
             if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
             if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
@@ -1505,6 +1506,60 @@ namespace AshenCrown
         /// The legs test for every enemy and boss: each walks/runs at the hero across the start room; per leg the knee
         /// bow and toe direction against its travel, hips against travel, and how often the slower foot stands still.
         /// </summary>
+        /// <summary>
+        /// Every wardrobe armour of every class, worn in the camp: front, side and back standing; side running; side
+        /// swinging. Logs the grip angle, how far the shield sits from the left forearm, and the body's height.
+        /// </summary>
+        IEnumerator SkinCheck(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(2f);
+            bool af0 = AllowFeats; AllowFeats = true;
+            var c = g.camp.center;
+            foreach (var cls in new[] { HeroClass.Knight, HeroClass.Pyromancer, HeroClass.Rogue, HeroClass.Warden })
+            {
+                g.SetClass(cls);
+                yield return new WaitForSeconds(0.8f);
+                string cmat = ClassDef.Get(cls).mat;
+                int n = Mixamo.SkinNames.TryGetValue(cmat, out var names) ? names.Length : 1;
+                for (int v = 0; v < n; v++)
+                {
+                    g.me.look.Put(0, Mixamo.SkinBody(cmat, v));
+                    g.RefreshMenuHero();
+                    g.SyncCampHeroes();
+                    yield return new WaitForSeconds(1.2f);
+                    var h = g.me.hero;
+                    if (!h) continue;
+                    var spot = c + new Vector3(0, 0, -4f);
+                    h.Teleport(spot); h.yaw = 0f; h.transform.rotation = Quaternion.identity;
+                    yield return new WaitForSeconds(1.5f);
+                    string tag = $"skin_{cls}_{v}";
+                    var rig = h.rig;
+                    var shield = rig.transform.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.Contains("kite_shield"));
+                    var fore = rig.Bone("lowerarm_l");
+                    string sh = shield && fore ? FormattableString.Invariant($"{Vector3.Distance(shield.position, fore.position):0.00} m") : "-";
+                    Log(FormattableString.Invariant($"skin {cls} {v} {(names != null ? names[v] : "")}: body {rig.mx?.slug}, height {rig.height:0.00}, grip {rig.GripAngle():0} deg, shield from forearm {sh}"));
+                    foreach (var (dir, nm) in new[] { (Vector3.forward, "front"), (Vector3.right, "side"), (Vector3.back, "back") })
+                        yield return CampShot(g, $"{tag}_{nm}", spot + dir * 2.6f + Vector3.up * 1.3f, spot + Vector3.up * 1.0f);
+                    // running past the camera
+                    h.autoMove = Vector3.left;
+                    yield return new WaitForSeconds(0.9f);
+                    yield return CampShot(g, $"{tag}_run", h.Pos + Vector3.back * 3f + Vector3.up * 1.3f, h.Pos + Vector3.up * 1.0f);
+                    h.autoMove = Vector3.zero;
+                    yield return new WaitForSeconds(0.8f);
+                    h.yaw = 0f; h.transform.rotation = Quaternion.identity;
+                    h.AutoCast(0);
+                    yield return new WaitForSeconds(0.3f);
+                    yield return CampShot(g, $"{tag}_swing", h.Pos + Vector3.right * 2.8f + Vector3.up * 1.3f, h.Pos + Vector3.up * 1.0f);
+                    yield return new WaitForSeconds(0.8f);
+                }
+                g.me.look.Put(0, Mixamo.SkinBody(cmat, 0));
+                g.RefreshMenuHero();
+            }
+            AllowFeats = af0;
+            if (g.me.hero) g.me.hero.autoMove = null;
+        }
+
         IEnumerator LegCheckEnemies(Game g)
         {
             g.HostGame(false, true);

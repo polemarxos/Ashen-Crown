@@ -273,6 +273,13 @@ namespace AshenCrown
             go.name = name;
             ApplyMats(go, name);
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            // a held blade comes out of its sheath: the dagger file carries its scabbard as a second mesh (the
+            // Rogue held both, the blade and its case, in each hand)
+            foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
+            {
+                string n = mr.gameObject.name.ToLowerInvariant();
+                if (n.Contains("scabbard") || n.Contains("sheath")) Object.DestroyImmediate(mr.gameObject);
+            }
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             go.transform.localScale = Vector3.one;
 
