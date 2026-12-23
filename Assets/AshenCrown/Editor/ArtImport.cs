@@ -36,6 +36,17 @@ namespace AshenCrown.EditorTools
                 ti.textureCompression = TextureImporterCompression.Uncompressed;
                 return;
             }
+            if (assetPath.Contains("/Art/Decor/"))
+            {
+                // painted decor (banners, webs, soot, cracks): alpha kept clean at the edges, clamped
+                ti.textureType = TextureImporterType.Default;
+                ti.maxTextureSize = 512; ti.mipmapEnabled = true;
+                ti.sRGBTexture = !n.Contains("_alpha");
+                ti.alphaIsTransparency = !n.Contains("_alpha");
+                ti.wrapMode = n.Contains("cracks") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+                ti.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
             ti.maxTextureSize = assetPath.Contains("/Art/Characters/") || assetPath.Contains("/Art/Mixamo/") ? 2048 : 1024;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;

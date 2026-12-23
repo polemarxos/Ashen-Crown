@@ -97,14 +97,7 @@ namespace AshenCrown
             }
 
             // spike plates (catacombs): iron grates with holes, fired by the host during fights
-            var grate = Art.Color(new Color(0.07f, 0.065f, 0.06f), 0.45f, 0.85f);
-            var hole = Art.Color(new Color(0.005f, 0.005f, 0.005f), 0f);
-            foreach (var sp in castle.spikes)
-            {
-                Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(2.1f, 0.04f, 2.1f), grate).position = sp + Vector3.up * 0.02f;
-                for (int i = 0; i < 9; i++)
-                    Prim(PrimitiveType.Cylinder, transform, Vector3.zero, new Vector3(0.16f, 0.005f, 0.16f), hole).position = sp + new Vector3((i % 3 - 1) * 0.55f, 0.045f, (i / 3 - 1) * 0.55f);
-            }
+            foreach (var sp in castle.spikes) Dressing.SpikePlate(transform, sp);
             set.Emit(transform, "Castle");
             IndoorLighting();
             Kickables(rng);
@@ -115,7 +108,7 @@ namespace AshenCrown
         void Kickables(System.Random rng)
         {
             var bone = Art.Mat("C_Bone");
-            var cup = Art.Color(new Color(0.35f, 0.3f, 0.22f), 0.5f, 0.6f);
+            var cup = Art.Tex("rusty_metal_02", new Color(0.6f, 0.5f, 0.36f), 0.3f);
             foreach (var r in castle.rooms)
             {
                 int n = 3 + rng.Next(4);
@@ -383,16 +376,30 @@ namespace AshenCrown
 
         void Torch(Vector3 pos, Vector3 facing)
         {
-            if (biome.id == Area.Catacombs) { Candles(transform, pos - Vector3.up * 1.4f + facing * 0.25f, 3); return; }
+            if (biome.id == Area.Catacombs)
+            {
+                // an iron candle sconce on the wall (the candles stand in its tray, not in the air)
+                Dressing.Sconce(transform, pos - Vector3.up * 0.9f + facing * 0.02f, facing, 3);
+                var cl = new GameObject("Light").AddComponent<Light>();
+                cl.transform.SetParent(transform, false); cl.transform.position = pos - Vector3.up * 0.5f + facing * 0.6f;
+                cl.type = LightType.Point; cl.color = new Color(1f, 0.68f, 0.38f); cl.range = 7f; cl.intensity = 1.3f; cl.shadows = LightShadows.None;
+                cl.gameObject.AddComponent<Flicker>();
+                return;
+            }
             var t = new GameObject("Torch").transform;
             t.SetParent(transform, false);
             t.position = pos;
             t.rotation = Quaternion.LookRotation(facing);
-            var iron = Art.Color(new Color(0.08f, 0.07f, 0.06f), 0.4f, 0.8f);
-            var wood = Art.Mat("T_dark_wooden_planks");
-            Prim(PrimitiveType.Cube, t, new Vector3(0, -0.05f, 0.06f), new Vector3(0.08f, 0.32f, 0.12f), iron);
-            var stick = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.08f, 0.2f), new Vector3(0.07f, 0.28f, 0.07f), wood);
+            var iron = Art.Iron(0.4f);
+            var wood = Art.Tex("dark_wooden_planks", new Color(0.55f, 0.42f, 0.32f), 0.3f);
+            Prim(PrimitiveType.Cube, t, new Vector3(0, -0.05f, 0.015f), new Vector3(0.12f, 0.34f, 0.03f), iron);          // wall plate
+            Prim(PrimitiveType.Cylinder, t, new Vector3(0, -0.02f, 0.1f), new Vector3(0.022f, 0.08f, 0.022f), iron).localRotation = Quaternion.Euler(90, 0, 0);
+            Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.06f, 0.18f), new Vector3(0.11f, 0.03f, 0.11f), iron).localRotation = Quaternion.Euler(25, 0, 0);   // ring holder
+            var stick = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.08f, 0.2f), new Vector3(0.06f, 0.28f, 0.06f), wood);
             stick.localRotation = Quaternion.Euler(25, 0, 0);
+            var head = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.33f, 0.31f), new Vector3(0.09f, 0.08f, 0.09f), Art.Tex("rough_linen", new Color(0.18f, 0.12f, 0.08f), 0.5f));
+            head.localRotation = Quaternion.Euler(25, 0, 0);
+            Dressing.Soot(transform, pos + Vector3.up * 0.35f, facing, 0.7f, 1.5f);
             var flame = Fx.Flame(t, new Vector3(0, 0.42f, 0.3f), 0.55f);
             var light = new GameObject("Light").AddComponent<Light>();
             light.transform.SetParent(t, false);
@@ -635,17 +642,14 @@ namespace AshenCrown
 
         void Candles(Transform root, Vector3 p, int n, float ring = 0.35f)
         {
-            var wax = Art.Color(new Color(0.85f, 0.8f, 0.68f), 0.3f);
-            var rng = new System.Random(Mathf.RoundToInt(p.x * 13 + p.z * 7));
-            for (int i = 0; i < n; i++)
+            int seed = Mathf.RoundToInt(p.x * 13 + p.z * 7);
+            if (Art.HasModel("brass_candleholders") && n >= 4 && seed % 3 == 0)
             {
-                float a = i * 2.4f, rr = ring * Mathf.Sqrt((i + 0.5f) / n);
-                float h = 0.15f + (float)rng.NextDouble() * 0.35f;
-                var cp = p + new Vector3(Mathf.Cos(a) * rr, 0, Mathf.Sin(a) * rr);
-                var cnd = Prim(PrimitiveType.Cylinder, root, Vector3.zero, new Vector3(0.06f, h / 2, 0.06f), wax);
-                cnd.position = cp + Vector3.up * h / 2;
-                Fx.Flame(cnd, new Vector3(0, 1.15f, 0), 0.18f);
+                // a standing candelabrum among them
+                Art.PropPart("brass_candleholders", "_03", 0.9f, root, p, seed % 360);
+                n -= 3;
             }
+            Dressing.CandleCluster(root, p, n, ring, seed);
             var l = PointLight(transform, p + Vector3.up * 0.9f, new Color(1f, 0.68f, 0.38f), 5.5f, 1.2f);
             l.gameObject.AddComponent<Flicker>();
         }
@@ -883,6 +887,7 @@ namespace AshenCrown
                             else for (int j = 0; j < 3; j++) Art.Prop("rock_07", 0.25f + (float)rng.NextDouble() * 0.35f, root, p + new Vector3(j * 0.5f - 0.5f, 0, (float)rng.NextDouble() * 0.6f), rng.Next(360), false);
                         }
                         Chains(root, r, rng, 3);
+                        Cobwebs(r, root, rng, 0.85f);
                         break;
                     }
                 case Area.Forge:
@@ -900,6 +905,7 @@ namespace AshenCrown
                         int k = 0;
                         foreach (var (p, inward) in WallSpots(r, 5.5f, 0.32f))
                             if (k++ % 2 == 0) Banner(root, p, inward, Mathf.Min(r.height - 1.2f, 5.6f), rng);
+                        Cobwebs(r, root, rng, 0.3f);
                         if (big && r.doors.Count > 0)
                         {
                             var d = r.doors[rng.Next(r.doors.Count)];
@@ -926,6 +932,21 @@ namespace AshenCrown
             }
         }
 
+        /// <summary>Webs across the upper corners of a room (and low ones in a few lower corners).</summary>
+        void Cobwebs(Room r, Transform root, System.Random rng, float chance)
+        {
+            var rr = r.rect;
+            var corners = new[] { (new Vector3(rr.xMin, 0, rr.yMin), Vector3.right, Vector3.forward), (new Vector3(rr.xMax, 0, rr.yMin), Vector3.left, Vector3.forward),
+                                  (new Vector3(rr.xMin, 0, rr.yMax), Vector3.right, Vector3.back), (new Vector3(rr.xMax, 0, rr.yMax), Vector3.left, Vector3.back) };
+            foreach (var (pt, a, b) in corners)
+            {
+                if (rng.NextDouble() < chance)
+                    Dressing.Cobweb(root, pt + Vector3.up * (r.height - 0.02f) + (a + b) * 0.03f, a, b, 1.2f + (float)rng.NextDouble() * 1.3f);
+                if (rng.NextDouble() < chance * 0.35f)
+                    Dressing.Cobweb(root, pt + Vector3.up * (0.9f + (float)rng.NextDouble() * 0.6f) + (a + b) * 0.03f, a, b, 0.5f + (float)rng.NextDouble() * 0.4f);
+            }
+        }
+
         void Chains(Transform root, Room r, System.Random rng, int n)
         {
             var iron = Art.Color(new Color(0.07f, 0.065f, 0.06f), 0.5f, 0.85f);
@@ -935,27 +956,23 @@ namespace AshenCrown
                 float len = 1.2f + (float)rng.NextDouble() * 2.2f;
                 // a hanging chain ending in a hook, swinging from the ceiling
                 var pivot = new GameObject("Chain").transform; pivot.SetParent(root, false); pivot.position = p + Vector3.up * r.height;
-                Prim(PrimitiveType.Cylinder, pivot, Vector3.zero, new Vector3(0.045f, len / 2, 0.045f), iron).localPosition = Vector3.down * len / 2;
-                var hook = Prim(PrimitiveType.Cube, pivot, Vector3.zero, new Vector3(0.05f, 0.3f, 0.05f), iron);
-                hook.localPosition = Vector3.down * (len + 0.1f); hook.localRotation = Quaternion.Euler(0, 0, 35);
+                Dressing.Chain(pivot, pivot.position, len, true, 1.4f);
+                var plate = Prim(PrimitiveType.Cylinder, pivot, Vector3.zero, new Vector3(0.16f, 0.02f, 0.16f), Art.Iron());   // ceiling ring
+                plate.localPosition = Vector3.down * 0.01f;
                 var sw = pivot.gameObject.AddComponent<Sway>(); sw.axisHint = (float)rng.NextDouble() < 0.5f ? Vector3.right : Vector3.forward; sw.breeze = 1.2f; sw.stiffness = 4f;
             }
         }
 
         void Banner(Transform root, Vector3 p, Vector3 inward, float top, System.Random rng)
         {
+            // a cloth banner hung from an iron rod on the wall, gently moving in the draught
             var t = new GameObject("Banner").transform; t.SetParent(root, false);
             t.position = p + Vector3.up * top; t.rotation = Quaternion.LookRotation(inward);
-            var sw = t.gameObject.AddComponent<Sway>(); sw.axisHint = Vector3.right; sw.breeze = 1.5f; sw.stiffness = 6f;
-            var cloth = Art.Mat(rng.NextDouble() < 0.7 ? "C_Cloth_Red" : "C_Cloth_Dark");
-            Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0, 0.05f), new Vector3(0.06f, 0.75f, 0.06f), Art.Mat("T_dark_wooden_planks")).localRotation = Quaternion.Euler(0, 0, 90);
-            var cl = Prim(PrimitiveType.Cube, t, new Vector3(0, -1.5f, 0.06f), new Vector3(1.2f, 3f, 0.02f), cloth);
-            // swallow-tail end and a gold emblem
-            var tail = Prim(PrimitiveType.Cube, t, new Vector3(-0.3f, -3.15f, 0.06f), new Vector3(0.6f, 0.5f, 0.02f), cloth); tail.localRotation = Quaternion.Euler(0, 0, 18);
-            tail = Prim(PrimitiveType.Cube, t, new Vector3(0.3f, -3.15f, 0.06f), new Vector3(0.6f, 0.5f, 0.02f), cloth); tail.localRotation = Quaternion.Euler(0, 0, -18);
-            var gold = Art.Mat("C_Gold");
-            var em = Prim(PrimitiveType.Cube, t, new Vector3(0, -1.2f, 0.08f), new Vector3(0.42f, 0.42f, 0.02f), gold); em.localRotation = Quaternion.Euler(0, 0, 45);
-            Prim(PrimitiveType.Cube, t, new Vector3(0, -0.05f, 0.075f), new Vector3(1.22f, 0.08f, 0.025f), gold);
+            var rod = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0, 0.06f), new Vector3(0.04f, 0.72f, 0.04f), Art.Iron());
+            rod.localRotation = Quaternion.Euler(0, 0, 90);
+            foreach (var x in new[] { -0.72f, 0.72f }) Prim(PrimitiveType.Sphere, t, new Vector3(x, 0, 0.06f), Vector3.one * 0.07f, Art.Iron());
+            string crest = biome.id == Area.Catacombs || biome.id == Area.Forge ? "skull" : rng.NextDouble() < 0.75 ? "crown" : "skull";
+            Dressing.Banner(t, t.TransformPoint(new Vector3(0, -0.03f, 0.1f)), inward, 1.25f, 3.1f, crest, 0.25f);
         }
 
         void Altar(Room r, Transform root)
@@ -989,11 +1006,28 @@ namespace AshenCrown
             Fx.Ring(c + Vector3.up * 0.01f, half * 0.7f, new Color(0.25f, 0.06f, 0.03f, 0.55f), 1e6f, false, root);
         }
 
+        /// <summary>An iron brazier on three legs: a deep bowl of glowing coals with a fire in it.</summary>
         void Brazier(Transform root, Vector3 p, float size)
         {
-            var b = Art.Prop("stone_fire_pit", size, root, p, 0);
-            Fx.Flame(b.transform, new Vector3(0, 0.45f, 0), 1.2f);
-            PointLight(b.transform, new Vector3(0, 1.4f, 0), new Color(1f, 0.5f, 0.2f), 11, 1.8f).gameObject.AddComponent<Flicker>();
+            var t = new GameObject("Brazier").transform; t.SetParent(root, false); t.position = p;
+            float s = Mathf.Clamp(size / 0.55f, 0.8f, 1.4f);
+            var iron = Art.Iron(0.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = i * Mathf.PI * 2 / 3f;
+                var foot = new Vector3(Mathf.Cos(a) * 0.42f, 0, Mathf.Sin(a) * 0.42f) * s; var top = new Vector3(Mathf.Cos(a) * 0.3f, 0.78f, Mathf.Sin(a) * 0.3f) * s;
+                var leg = Prim(PrimitiveType.Cylinder, t, (foot + top) / 2, new Vector3(0.035f * s, (top - foot).magnitude / 2, 0.035f * s), iron);
+                leg.localRotation = Quaternion.FromToRotation(Vector3.up, top - foot);
+            }
+            Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.55f * s, 0), new Vector3(0.6f * s, 0.012f, 0.6f * s), iron);                  // lower ring
+            var bowl = Prim(PrimitiveType.Sphere, t, new Vector3(0, 0.85f * s, 0), new Vector3(0.85f * s, 0.34f * s, 0.85f * s), iron);   // the bowl
+            var rim = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.95f * s, 0), new Vector3(0.88f * s, 0.03f * s, 0.88f * s), iron);
+            var coals = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.985f * s, 0), new Vector3(0.78f * s, 0.012f, 0.78f * s), Art.Glow(new Color(1f, 0.3f, 0.06f), 1.8f));
+            coals.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Fx.Flame(t, new Vector3(0, 1.05f * s, 0), 1.0f * s);
+            Fx.Embers(t, new Vector3(0, 1.4f * s, 0), 0.35f * s);
+            PointLight(t, new Vector3(0, 1.9f * s, 0), new Color(1f, 0.5f, 0.2f), 11, 1.8f).gameObject.AddComponent<Flicker>();
+            var col = t.gameObject.AddComponent<CapsuleCollider>(); col.center = new Vector3(0, 0.5f * s, 0); col.radius = 0.4f * s; col.height = 1.1f * s;
         }
 
         /// <summary>Boss room for every area but the throne: standing stones and braziers around a ring.</summary>
@@ -1029,21 +1063,8 @@ namespace AshenCrown
                 Prim(PrimitiveType.Cube, t, new Vector3(-1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(1.6f, 2f, 0), new Vector3(0.6f, 4f, 0.7f), stone);
                 Prim(PrimitiveType.Cube, t, new Vector3(0, 4.2f, 0), new Vector3(3.9f, 0.6f, 0.8f), stone);
-                // a dim glow filling the arch and a turning swirl in front (not one white slab under bloom)
-                var vm = Art.Additive(new Color(col.r, col.g, col.b, 0.18f));
-                vm.mainTexture = Fx.Soft;
-                Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm);
-                Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, 0), new Vector3(2.6f, 3.9f, 1f), vm).localRotation = Quaternion.Euler(0, 180, 0);
-                var sm = Art.Additive(new Color(col.r, col.g, col.b, 0.38f));
-                sm.mainTexture = SwirlTex();
-                for (int side = 0; side < 2; side++)
-                {
-                    var q = Prim(PrimitiveType.Quad, t, new Vector3(0, 2f, side == 0 ? -0.02f : 0.02f), new Vector3(2.5f, 3.6f, 1f), sm);
-                    q.localRotation = Quaternion.Euler(0, side * 180, 0);
-                    q.gameObject.AddComponent<Spin>().speed = side == 0 ? 40f : -40f;
-                }
-                Fx.Embers(t, Vector3.up * 0.3f, 1.4f, col);
-                PointLight(t, new Vector3(0, 2f, -0.6f), col, 10, 1.8f).gameObject.AddComponent<Flicker>();
+                // a living vortex filling the arch (Dressing.Portal: swirling, bending the view behind it, sparks drawn in)
+                Dressing.Portal(t, new Vector3(0, 2f, 0), 2.7f, 3.95f, col);
                 Fx.Burst(p + Vector3.up * 2, col, 2f, 60, 1f, 0.4f);
                 AddPoint(room, i, t);
             }

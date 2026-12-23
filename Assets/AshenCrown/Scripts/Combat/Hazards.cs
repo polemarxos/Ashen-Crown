@@ -52,15 +52,10 @@ namespace AshenCrown
                 case HazardKind.Spikes:
                     {
                         Fx.Telegraph(pos, rad, wind, new Color(1f, 0.2f, 0.15f, 0.8f));
-                        var root = new GameObject("Spikes").transform;
-                        root.position = pos + Vector3.down * 0.7f;
-                        var iron = Art.Color(new Color(0.12f, 0.11f, 0.1f), 0.5f, 0.9f);
-                        for (int i = 0; i < 9; i++)
-                        {
-                            var sp = CastleView.Prim(PrimitiveType.Cylinder, root, new Vector3((i % 3 - 1) * 0.55f, 0.3f, (i / 3 - 1) * 0.55f), new Vector3(0.09f, 0.45f, 0.09f), iron);
-                        }
+                        // sharp forged spikes punch up out of the plate's slots
+                        var root = Dressing.SpikeBed(null, pos + Vector3.down * 0.8f, 0.55f, Mathf.RoundToInt(pos.x * 31 + pos.z * 17 + Time.time * 10));
                         var f = root.gameObject.AddComponent<Faller>();
-                        f.Init(pos + Vector3.down * 0.95f, pos + Vector3.up * 0.05f, wind, () => Sfx.Play("spikes", pos, 0.9f), 0.12f);
+                        f.Init(pos + Vector3.down * 0.8f, pos + Vector3.up * 0.02f, wind, () => { Sfx.Play("spikes", pos, 0.9f); Fx.Burst(pos + Vector3.up * 0.1f, new Color(0.45f, 0.4f, 0.35f, 0.6f), 1.2f, 18, 0.5f, 0.3f); }, 0.12f);
                         break;
                     }
             }

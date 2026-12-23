@@ -78,6 +78,7 @@ namespace AshenCrown
             }
             if (scenario == "anim") { yield return Anim(g); Finish(); yield break; }
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
+            if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
             if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
             if (scenario == "stepcal") { yield return StepCal(g); Finish(); yield break; }
             if (scenario == "recorder")
@@ -1220,6 +1221,189 @@ namespace AshenCrown
         /// while every step rate is scaled by 0.6..1.6. For each scale, after all LateUpdates, how often the slower foot
         /// is standing still (under 12% of body speed) and its median speed: the scale where feet plant best is the truth.
         /// </summary>
+        // ------------------------------------------------------------------ prop audit
+
+        static readonly string[] HungOrMounted = { "Chain", "Banner", "Sconce", "Torch", "Light", "Cobweb", "Portal", "Lantern", "Chandelier", "Flag", "Soot",
+            "Window", "Ceiling", "Flame", "Ember", "Spark", "Smoke", "Rain", "Snow", "Mist", "Halo", "Glow", "Beam", "Shaft", "Sky", "Weather", "Decal", "Label",
+            "Board", "Mirror", "Gate", "Door", "Wall", "Battlement", "Niche", "Skull", "Rope", "Peg", "Canvas", "Embers", "Puddle", "Water", "Shallow" };
+
+        static bool Mounted(Transform t)
+        {
+            for (var x = t; x != null; x = x.parent)
+                foreach (var w in HungOrMounted) if (x.name.Contains(w)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Props that hang in the air or stand inside each other. Every renderer near the floor (bottom under 2.4 m)
+        /// that isn't hung or wall-mounted must touch the ground, a collider, or another thing's top; NPC bodies must
+        /// not stand inside furniture. Logs a summary per place and the worst cases.
+        /// </summary>
+        void AuditPlace(string tag, Transform root, System.Collections.Generic.IEnumerable<Transform> npcs)
+        {
+            // a collider on the visual ground for the duration of the check
+            MeshCollider tmp = null;
+            var ground = root.GetComponentsInChildren<MeshFilter>().FirstOrDefault(m => m.name == "Ground");
+            if (ground) tmp = ground.gameObject.AddComponent<MeshCollider>();
+            Physics.SyncTransforms();
+            var rends = root.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.gameObject.activeInHierarchy && !(r is ParticleSystemRenderer) && !(r is SkinnedMeshRenderer) && !(r is LineRenderer) && !(r is TrailRenderer)).ToList();
+            var boxes = rends.Select(r => r.bounds).ToList();
+            int checkedN = 0, floating = 0, overlaps = 0;
+            var worst = new System.Collections.Generic.List<(float gap, string what)>();
+            for (int i = 0; i < rends.Count; i++)
+            {
+                var r = rends[i]; var b = boxes[i];
+                if (b.min.y > 2.4f || b.size.magnitude < 0.05f || r.name == "Ground" || Mounted(r.transform)) continue;
+                if (r.GetComponentInParent<CharacterRig>()) continue;
+                checkedN++;
+                // ground straight under (centre and corners), or anything solid touching it
+                float best = float.MaxValue;
+                foreach (var o in new[] { Vector3.zero, new Vector3(-0.35f, 0, -0.35f), new Vector3(0.35f, 0, -0.35f), new Vector3(-0.35f, 0, 0.35f), new Vector3(0.35f, 0, 0.35f) })
+                {
+                    var from = new Vector3(b.center.x + o.x * b.size.x, b.max.y + 0.3f, b.center.z + o.z * b.size.z);
+                    foreach (var hit in Physics.RaycastAll(from, Vector3.down, b.size.y + 3f, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        if (hit.collider.transform.IsChildOf(r.transform) || r.transform.IsChildOf(hit.collider.transform)) continue;
+                        if (hit.point.y > b.min.y + b.size.y * 0.6f) continue;      // something above its foot: not its support
+                        best = Mathf.Min(best, Mathf.Abs(b.min.y - hit.point.y));
+                    }
+                }
+                if (best < 0.07f) continue;
+                var grown = new Bounds(b.center, b.size + Vector3.one * 0.08f);
+                bool touches = false;
+                for (int j = 0; j < boxes.Count && !touches; j++)
+                {
+                    if (j == i) continue;
+                    var o = boxes[j];
+                    if (o.size.magnitude < 0.04f || rends[j] is ParticleSystemRenderer) continue;
+                    if (o.max.y <= b.min.y + 0.08f && o.max.y >= b.min.y - 0.12f && grown.Intersects(o)) touches = true;   // resting on it
+                    else if (grown.Intersects(o) && o.size.y > 0.5f && Mounted(rends[j].transform) == false && rends[j].name.Contains("Wall")) touches = true;
+                }
+                if (!touches)
+                    foreach (var c in Physics.OverlapBox(grown.center, grown.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
+                        if (!c.transform.IsChildOf(r.transform)) { touches = true; break; }
+                if (touches) continue;
+                floating++;
+                worst.Add((best == float.MaxValue ? 99f : best, TPath(r.transform) + FormattableString.Invariant($" at ({b.center.x:0.0},{b.min.y:0.00},{b.center.z:0.0})")));
+            }
+            // NPC bodies inside furniture
+            foreach (var n in npcs)
+            {
+                if (!n) continue;
+                var body = new Bounds(n.position + Vector3.up * 0.9f, new Vector3(0.5f, 1.7f, 0.5f));
+                for (int j = 0; j < rends.Count; j++)
+                {
+                    var o = boxes[j];
+                    if (rends[j].transform.IsChildOf(n) || rends[j] is ParticleSystemRenderer || o.size.y < 0.25f || o.min.y > 1.7f || rends[j].name == "Ground") continue;
+                    if (rends[j].GetComponentInParent<CharacterRig>() || Mounted(rends[j].transform) && !rends[j].name.Contains("Canvas")) continue;
+                    var inter = new Bounds(); inter.SetMinMax(Vector3.Max(body.min, o.min), Vector3.Min(body.max, o.max));
+                    if (inter.size.x > 0.12f && inter.size.z > 0.12f && inter.size.y > 0.2f) { overlaps++; Log($"props {tag}: OVERLAP {n.name} inside {TPath(rends[j].transform)}"); }
+                }
+            }
+            if (tmp) Destroy(tmp);
+            Log($"props {tag}: {checkedN} checked near the floor, {floating} floating, {overlaps} NPC overlaps");
+            foreach (var w in worst.OrderByDescending(x => x.gap).Take(25)) Log(FormattableString.Invariant($"props {tag}: FLOAT {w.gap:0.00} m  {w.what}"));
+            propFloat += floating; propOverlap += overlaps;
+        }
+        int propFloat, propOverlap;
+
+        static string TPath(Transform t)
+        {
+            var parts = new System.Collections.Generic.List<string>();
+            for (var x = t; x != null && parts.Count < 4; x = x.parent) parts.Insert(0, x.name);
+            return string.Join("/", parts);
+        }
+
+        /// <summary>Instanced outdoor props (trees, logs, roots, rocks): the lowest ground under their footprint.</summary>
+        void AuditInstanced(string tag, CastleView v)
+        {
+            var inst = v ? v.GetComponentInChildren<Instancer>() : null;
+            if (!inst) return;
+            var ground = v.GetComponentsInChildren<MeshFilter>().FirstOrDefault(m => m.name == "Ground");
+            if (!ground) return;
+            var mc = ground.gameObject.AddComponent<MeshCollider>();
+            Physics.SyncTransforms();
+            int n = 0, bad = 0; var worst = new System.Collections.Generic.List<(float, string)>();
+            foreach (var (name, pos, size) in inst.placed)
+            {
+                if (size < 1.2f || name.Contains("grass") || name.Contains("fern") || name.Contains("shrub") || name.Contains("weed") || name.Contains("nettle") || name.Contains("moss_0")) continue;
+                bool tree = name.StartsWith("proc_");
+                float foot = tree ? 0.4f : name.Contains("trunk") || name.Contains("root") ? size * 0.45f : size * 0.3f;
+                float min = float.MaxValue;
+                for (int i = 0; i < 9; i++)
+                {
+                    float a = i * Mathf.PI / 4f, rr = i == 8 ? 0 : foot;
+                    var from = new Vector3(pos.x + Mathf.Cos(a) * rr, 200f, pos.z + Mathf.Sin(a) * rr);
+                    if (mc.Raycast(new Ray(from, Vector3.down), out var hit, 400f)) min = Mathf.Min(min, hit.point.y);
+                }
+                if (min == float.MaxValue) continue;
+                n++;
+                float gap = pos.y - min;
+                if (gap > 0.12f) { bad++; worst.Add((gap, $"{name} size {size:0.0} at ({pos.x:0},{pos.z:0})")); }
+            }
+            Destroy(mc);
+            Log($"props {tag}: {n} big outdoor props checked, {bad} above the lowest ground under them");
+            foreach (var w in worst.OrderByDescending(x => x.Item1).Take(10)) Log(FormattableString.Invariant($"props {tag}: FLOAT-INST {w.Item1:0.00} m  {w.Item2}"));
+            propFloat += bad;
+        }
+
+        IEnumerator CampShot(Game g, string name, Vector3 at, Vector3 look)
+        {
+            g.cam.useShot = true; g.cam.shotOverride = at; g.cam.shotRot = Quaternion.LookRotation(look - at);
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot(name);
+            g.cam.useShot = false;
+        }
+
+        IEnumerator PropAudit(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(2f);
+            if (!g.InCamp) { Log("ERROR: not in the camp"); errors++; yield break; }
+            var c = g.camp.center;
+            var npcs = g.camp.GetComponentsInChildren<CharacterRig>().Select(r => r.transform.parent ? r.transform.parent : r.transform).ToList();
+            AuditPlace("camp", g.camp.transform, npcs);
+            if (g.view) { AuditPlace("camp-ground", g.view.transform, npcs); AuditInstanced("camp", g.view); }
+            // close-ups of every station
+            foreach (var st in g.camp.stations)
+            {
+                var look = st.labelAt - Vector3.up * 1.3f;
+                var from = st.pos + (st.pos - look).normalized * 2.5f + Vector3.up * 1.2f;
+                if (Hero.Flat(st.pos - look).sqrMagnitude < 0.01f) from = look + new Vector3(0, 1.5f, -3.5f);
+                yield return CampShot(g, "props_camp_" + st.name.Replace(' ', '_').ToLowerInvariant(), from, look);
+            }
+            yield return CampShot(g, "props_camp_banners", c + new Vector3(-6f, 2.2f, -1f), c + new Vector3(-16f, 1.8f, 0f));
+            yield return CampShot(g, "props_camp_gate_far", c + new Vector3(0, 2.5f, 3f), c + new Vector3(0, 2.4f, 14f));
+            yield return CampShot(g, "props_camp_fire", c + new Vector3(3.5f, 2.2f, 3f), c + new Vector3(0, 0.4f, 7.5f));
+            yield return CampShot(g, "props_camp_overview", c + new Vector3(-10, 14, -16), c);
+            // every area: the floor's props near the start, the fight rooms, the boss room
+            int ai = 1;
+            foreach (var area in new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle })
+            {
+                g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai++, 1, 3), area);
+                yield return new WaitForSeconds(2.5f);
+                string tag = area.ToString().ToLowerInvariant();
+                AuditPlace(tag, g.view.transform, new Transform[0]);
+                AuditInstanced(tag, g.view);
+                foreach (var r in g.castle.rooms.Where(r => r.type == RoomType.Start || r.type == RoomType.Combat || r.type == RoomType.Boss).Take(3))
+                {
+                    var rc = r.Center;
+                    yield return CampShot(g, $"props_{tag}_{r.type.ToString().ToLowerInvariant()}_{r.index}", rc + new Vector3(-r.rect.width * 0.35f, 3.2f, -r.rect.height * 0.35f), rc + Vector3.up * 0.8f);
+                }
+                // a close look at the walls: torches, sconces, banners, chains, webs
+                var r0 = g.castle.rooms.First(r => r.type == RoomType.Combat || r.type == RoomType.Start);
+                yield return CampShot(g, $"props_{tag}_wall", r0.Center + new Vector3(0, 2f, 0), new Vector3(r0.rect.xMax, 2.2f, r0.Center.z + 2f));
+                if (area == Area.Catacombs && g.castle.spikes.Count > 0)
+                {
+                    var sp = g.castle.spikes[0];
+                    Hazards.Show(HazardKind.Spikes, sp);
+                    yield return new WaitForSeconds(Hazards.Windup(HazardKind.Spikes) + 0.05f);
+                    yield return CampShot(g, "props_catacombs_spikes", sp + new Vector3(-2.2f, 1.4f, -2.2f), sp + Vector3.up * 0.3f);
+                }
+            }
+            Log($"props: {propFloat} floating, {propOverlap} NPC overlaps in all");
+        }
+
         /// <summary>
         /// Leg alignment: each hero stands, walks and runs straight; per leg, how far the knee bows out of the
         /// hip-ankle line (+ = outward), where the toes point (+ = outward), how far the foot lands from the hip line

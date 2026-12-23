@@ -19,6 +19,7 @@ BUDGET = {
     "weed_plant_02": 1500, "fern_02": 900,
     "rock_09": 3000, "rock_face_01": 4000, "rock_face_02": 4000, "namaqualand_boulder_03": 5000,
     "namaqualand_boulder_04": 5000, "stone_01": 3000, "antique_ceramic_vase_01": 3000,
+    "root_cluster_02": 6000, "tree_stump_02": 5000, "shrub_04": 2500,
 }
 
 

@@ -11,7 +11,10 @@ TEXTURES = ["castle_brick_07", "medieval_wall_01", "stone_tiles_02", "mixed_ston
             "cobblestone_floor_08", "grassy_cobblestone", "brown_mud_leaves_01", "forest_ground_04", "forest_leaves_02",
             "leaves_forest_ground", "mossy_rock", "mud_forest", "muddy_tracks", "brown_mud_02", "rock_pitted_mossy",
             "snow_02", "snow_floor", "rock_wall_08", "old_stone_wall", "stone_pathway", "rock_wall_02", "rock_wall_15",
-            "cracked_red_ground", "burned_ground_01"]
+            "cracked_red_ground", "burned_ground_01",
+            # camp + world look round (23 Dec 2026)
+            "forest_floor", "forest_ground_05", "leafy_grass", "mossy_cobblestone", "moss_wood", "sparse_grass",
+            "bark_brown_02", "rust_coarse_01", "rusty_metal_grid", "wood_planks_dirt", "brown_mud_rocks_01"]
 MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wooden_axe", "large_castle_door",
           "large_iron_gate", "treasure_chest", "wine_barrel_01", "wooden_crate_01", "Chandelier_01",
           "wooden_candlestick", "gothic_statue", "stone_fire_pit", "Lantern_01",
@@ -22,7 +25,13 @@ MODELS = ["kite_shield", "ornate_medieval_mace", "ornate_medieval_dagger", "wood
           "rock_07", "moss_01", "weed_plant_02", "nettle_plant",
           # rock and urn upgrade
           "rock_09", "rock_face_01", "rock_face_02", "namaqualand_boulder_03", "namaqualand_boulder_04", "stone_01",
-          "ceramic_vase_02", "ceramic_vase_03", "antique_ceramic_vase_01", "planter_pot_clay"]
+          "ceramic_vase_02", "ceramic_vase_03", "antique_ceramic_vase_01", "planter_pot_clay",
+          # camp + world look round (23 Dec 2026)
+          "wooden_table_02", "wooden_stool_01", "folding_wooden_stool",
+          "wooden_bucket_01", "wicker_basket_01", "wooden_crate_02",
+          "book_encyclopedia_set_01", "wooden_lantern_01", "wooden_axe_02", "ornate_war_hammer",
+          "tree_stump_02", "dry_branches_medium_01", "brass_candleholders", 
+          "shrub_03", "shrub_04", "root_cluster_02"]
 HDRIS = ["belfast_sunset_puresky", "misty_pines", "moonless_golf", "horn-koppe_snow"]
 UA = {"User-Agent": "AshenCrown-fetch/1.0"}
 

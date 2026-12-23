@@ -31,7 +31,7 @@ namespace AshenCrown.EditorTools
             if (post) Save(Load("Post", post), "Post"); else Debug.LogError("[AshenCrown] post shader not found");
             var ground = Shader.Find("AshenCrown/Ground");
             if (ground) Save(Load("Base_Ground", ground), "Base_Ground"); else Debug.LogError("[AshenCrown] ground shader not found");
-            foreach (var (mat, sh) in new[] { ("Base_Water", "AshenCrown/Water"), ("Base_Decal", "AshenCrown/Decal") })
+            foreach (var (mat, sh) in new[] { ("Base_Water", "AshenCrown/Water"), ("Base_Decal", "AshenCrown/Decal"), ("Base_Portal", "AshenCrown/Portal") })
             {
                 var shader = Shader.Find(sh);
                 if (shader) Save(Load(mat, shader), mat); else Debug.LogError("[AshenCrown] shader not found: " + sh);

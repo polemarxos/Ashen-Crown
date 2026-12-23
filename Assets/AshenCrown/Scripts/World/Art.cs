@@ -65,6 +65,42 @@ namespace AshenCrown
             return m;
         }
 
+        static Material flameMat, glassMat;
+        static Material FlameMat(Material src)
+        {
+            if (flameMat) return flameMat;
+            flameMat = Additive(new Color(1f, 0.62f, 0.3f, 0.9f));
+            if (src && src.mainTexture) flameMat.mainTexture = src.mainTexture;
+            return flameMat;
+        }
+        static Material LanternGlass()
+        {
+            if (glassMat) return glassMat;
+            glassMat = new Material(Mat("Base_StdEmit"));
+            glassMat.SetColor("_Color", new Color(0.25f, 0.2f, 0.14f));
+            glassMat.SetColor("_EmissionColor", new Color(1f, 0.62f, 0.3f) * 1.6f);
+            glassMat.SetFloat("_Glossiness", 0.9f);
+            return glassMat;
+        }
+
+        /// <summary>A tiling surface texture (T_name) tinted and tiled: textured metal, wax, cloth instead of flat colour.</summary>
+        public static Material Tex(string tex, Color tint, float tiles = 1f, float smooth = -1f, float metal = -1f)
+        {
+            string key = $"t{tex}{tint}{tiles}{smooth}{metal}";
+            if (tinted.TryGetValue(key, out var m)) return m;
+            m = new Material(Mat("T_" + tex));
+            m.color = tint;
+            m.mainTextureScale = Vector2.one * tiles;
+            if (m.HasProperty("_BumpMap")) m.SetTextureScale("_BumpMap", Vector2.one * tiles);
+            if (smooth >= 0f) m.SetFloat("_Glossiness", smooth);
+            if (metal >= 0f) m.SetFloat("_Metallic", metal);
+            tinted[key] = m;
+            return m;
+        }
+
+        /// <summary>Rusted iron (chains, spikes, sconces, grates).</summary>
+        public static Material Iron(float tiles = 1f) => Tex("rusty_metal_02", new Color(0.42f, 0.36f, 0.32f), tiles);
+
         public static Material Additive(Color c)
         {
             var m = new Material(Mat("Base_Add"));
@@ -80,12 +116,22 @@ namespace AshenCrown
         }
 
         /// <summary>Instantiates a Poly Haven prop scaled so its largest (or given) dimension matches.</summary>
-        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick", "gothic_statue" };   // authored Z-up: stood up when they measure lying down
+        static readonly HashSet<string> Tall = new HashSet<string> { "wooden_candlestick", "gothic_statue", "wooden_bookshelf_worn" };   // authored Z-up: stood up when they measure lying down
 
         /// <summary>Plant and rock sets: each object in the file is its own variant (see Tools/Assets/optimize_models.py).</summary>
         public static bool IsVariantSet(string name) =>
             name.StartsWith("grass_") || name.StartsWith("fern_") || name.StartsWith("shrub_") || name.StartsWith("nettle") ||
-            name.StartsWith("weed_") || name.StartsWith("moss_") || name.StartsWith("rock_moss_set");
+            name.StartsWith("weed_") || name.StartsWith("moss_") || name.StartsWith("rock_moss_set") || name == "brass_candleholders" ||
+            name.StartsWith("dry_branches");
+
+        static string keepPart;
+        /// <summary>One named object out of a model file (e.g. one holder out of brass_candleholders).</summary>
+        public static GameObject PropPart(string name, string part, float size, Transform parent, Vector3 pos, float yaw = 0, bool byHeight = true)
+        {
+            keepPart = part;
+            try { return Prop(name, size, parent, pos, yaw, byHeight, -1, out _); }
+            finally { keepPart = null; }
+        }
 
         public static int VariantCount(string name)
         {
@@ -117,7 +163,12 @@ namespace AshenCrown
             else go = Object.Instantiate(src);
             go.name = name;
             variants = 1;
-            if (IsVariantSet(name))
+            if (keepPart != null)
+            {
+                foreach (var part in go.GetComponentsInChildren<MeshRenderer>())
+                    if (!part.gameObject.name.Contains(keepPart)) Object.DestroyImmediate(part.gameObject);
+            }
+            else if (IsVariantSet(name))
             {
                 // keep one variant (variant = -1 random, -2 count only)
                 var parts = go.GetComponentsInChildren<MeshRenderer>();
@@ -280,6 +331,8 @@ namespace AshenCrown
                     var m = Resources.Load<Material>("Mats/" + n);
                     if (m == null) { single ??= Resources.Load<Material>("Mats/" + model); m = single; }
                     if (m == null) m = src[i];
+                    if (n.Contains("_flame")) m = FlameMat(m);             // candle flames: a soft glow, not an opaque card
+                    else if (n.EndsWith("_glass")) m = LanternGlass();     // lantern panes: lit from inside
                     dst[i] = m;
                 }
                 r.sharedMaterials = dst;

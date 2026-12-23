@@ -262,11 +262,16 @@ namespace AshenCrown
             switch (w)
             {
                 case Weather.Rain when !second:
-                    col = new Color(0.75f, 0.8f, 0.9f, 0.35f);
-                    main.startLifetime = 1.1f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.015f, 0.025f);
+                    // thin, faint streaks, toned to the scene's light (they were long white rods)
+                    {
+                        var amb = RenderSettings.ambientLight;
+                        float lum = Mathf.Clamp(amb.r * 0.3f + amb.g * 0.59f + amb.b * 0.11f, 0.15f, 0.6f);
+                        col = new Color(0.55f + lum * 0.5f, 0.6f + lum * 0.5f, 0.66f + lum * 0.5f, 0.17f);
+                    }
+                    main.startLifetime = 1.1f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.006f, 0.011f);
                     main.gravityModifier = 2.2f; main.maxParticles = 4000; em.rateOverTime = 2600;
                     sh.scale = new Vector3(36, 1, 36); go.transform.localPosition = Vector3.up * 12;
-                    r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.05f; r.lengthScale = 2f;
+                    r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.022f; r.lengthScale = 1f;
                     break;
                 case Weather.Snow:
                     col = new Color(1f, 1f, 1f, 0.8f);

@@ -112,6 +112,24 @@ namespace AshenCrown
             return Mathf.Sqrt(dx * dx + dz * dz);
         }
 
+        /// <summary>
+        /// The lowest ground under a footprint of radius `rad` (centre and eight points round it): a prop set at this
+        /// height never hangs over a slope (logs and roots on the Blackwood hills floated at one end).
+        /// </summary>
+        float GroundMin(Biome b, float x, float z, float rad)
+        {
+            float m = float.MaxValue;
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * Mathf.PI / 4f, rr = i == 8 ? 0f : rad;
+                float px = x + Mathf.Cos(a) * rr, pz = z + Mathf.Sin(a) * rr;
+                Dist(px, pz, out var dr, out var dc);
+                float d = Mathf.Min(dr, dc);
+                m = Mathf.Min(m, d <= 0.05f ? 0f : Height(b, px, pz, d));
+            }
+            return m;
+        }
+
         float Height(Biome b, float x, float z, float d)
         {
             if (d <= 0.05f) return 0f;
@@ -269,10 +287,29 @@ namespace AshenCrown
                     bool rock = name.Contains("rock") || name.Contains("boulder") || name.Contains("stone");
                     float sink = rock ? size * (b.id == Area.Frostpeak ? 0.22f : 0.14f) : 0.15f;
                     if (name.Contains("rock_face")) sink = size * 0.32f;   // faces stand on slopes: buried deeper so no edge floats
-                    var pos = new Vector3(px, Height(b, px, pz, d) - sink, pz);
-                    inst.Add(name, pos, R() * 360f, size, tree ? (R() - 0.5f) * 10f : (R() - 0.5f) * 25f);
+                    // standing trees by their trunk; lying things (logs, roots, faces) by their whole footprint
+                    float foot = tree ? 0.4f : name.Contains("trunk") || name.Contains("root") ? size * 0.45f : size * 0.3f;
+                    var pos = new Vector3(px, GroundMin(b, px, pz, foot) - sink, pz);
+                    inst.Add(name, pos, R() * 360f, size, tree ? (R() - 0.5f) * 10f : (R() - 0.5f) * 12f);
                     bigCount++;
                 }
+
+            // the far wood: tall trees on the hills beyond the play area, fading into the fog (the sky photo alone
+            // read as a flat painted backdrop)
+            if (!walled && b.id != Area.Frostpeak || b.id == Area.Frostpeak)
+                for (float x = minX - 70f; x < maxX + 70f; x += 5f)
+                    for (float z = minZ - 70f; z < maxZ + 70f; z += 5f)
+                    {
+                        if (walled) break;
+                        float px = x + (R() - 0.5f) * 4.5f, pz = z + (R() - 0.5f) * 4.5f;
+                        Dist(px, pz, out var dr, out var dc);
+                        float d = Mathf.Min(dr, dc);
+                        if (d < 30f || d > 72f || R() > 0.42f) continue;
+                        string tn = b.id == Area.Frostpeak ? "proc_fir" : R() < 0.25f && b.id == Area.Forest ? "proc_fir" : "proc_tree";
+                        if (!System.Array.Exists(b.bigProps, n => n == "proc_tree" || n == "proc_fir") && b.id != Area.Frostpeak) break;
+                        float size = 11f + R() * 9f;
+                        inst.Add(tn, new Vector3(px, GroundMin(b, px, pz, 0.6f) - 0.3f, pz), R() * 360f, size, (R() - 0.5f) * 6f, shadows: false);
+                    }
 
             // ground cover: dense on the edges and slopes, sparse and short inside rooms
             if (b.ground != null && b.ground.Length > 0)
@@ -287,7 +324,9 @@ namespace AshenCrown
                         {
                             if (dc <= 0.5f && dr > 0.1f) continue;           // keep corridors clear
                             float edge = InsideEdge(px, pz);
-                            chance = edge < 2.5f ? 0.35f : 0.035f;
+                            // paved courtyard: nothing grows on the road itself, only weeds at the foot of the walls
+                            if (walled) { if (edge > 0.7f) continue; chance = 0.3f; }
+                            else chance = edge < 2.5f ? 0.35f : 0.035f;
                         }
                         else if (d > 24f) continue;
                         else chance = d < 10f ? 0.42f : 0.1f;
@@ -302,6 +341,20 @@ namespace AshenCrown
                         if (inside && InsideEdge(px, pz) > 2.5f) size *= 0.7f;
                         var pos = new Vector3(px, inside ? 0f : Height(b, px, pz, d) - 0.05f, pz);
                         inst.Add(name, pos, R() * 360f, size, 0, shadows: !inside || size > 0.5f);
+                        // plants grow in clumps of their own kind, not one lonely fern every metre
+                        if (!inside || !walled)
+                        {
+                            int more = rng.Next(0, inside ? 2 : 4);
+                            for (int m = 0; m < more; m++)
+                            {
+                                float qx = px + (R() - 0.5f) * 1.1f, qz = pz + (R() - 0.5f) * 1.1f;
+                                Dist(qx, qz, out var qr, out var qc);
+                                float qd = Mathf.Min(qr, qc);
+                                if (qd <= 0f && qc <= 0.5f && qr > 0.1f) continue;
+                                bool qin = qd <= 0f;
+                                inst.Add(name, new Vector3(qx, qin ? 0f : Height(b, qx, qz, qd) - 0.05f, qz), R() * 360f, size * (0.6f + R() * 0.5f), 0, shadows: !qin);
+                            }
+                        }
                     }
         }
 
@@ -322,7 +375,8 @@ namespace AshenCrown
             float size = name switch
             {
                 "wine_barrel_01" => 1.1f, "wooden_crate_01" => 0.62f, "stone_fire_pit" => 0.55f, "tree_stump_01" => 0.9f,
-                "shrub_01" => 1.4f, "rock_07" => 0.9f, "rock_09" => 1.1f, "stone_01" => 1f, "moss_01" => 0.5f, _ => 1f,
+                "shrub_01" => 1.4f, "rock_07" => 0.9f, "rock_09" => 1.1f, "stone_01" => 1f, "moss_01" => 0.5f,
+                "tree_stump_02" => 0.8f, "dry_branches_medium_01" => 1.3f, _ => 1f,
             };
             bool stoneProp = name.StartsWith("rock") || name.StartsWith("stone_0");
             if (stoneProp) p.y -= size * (biome.id == Area.Frostpeak ? 0.25f : 0.15f);
@@ -395,6 +449,16 @@ namespace AshenCrown
         {
             if (biome.weather == Weather.Rain && r.type != RoomType.Start) Puddles(r, root, rng);
             if (biome.id == Area.Marsh && r.type != RoomType.Start) Shallows(r, root, rng);
+            if (biome.id == Area.Courtyard)
+            {
+                // the paving is old: cracks with moss and dirt in them
+                int n = 3 + rng.Next(4);
+                for (int i = 0; i < n; i++)
+                {
+                    var cp = new Vector3(r.rect.xMin + 2 + (float)rng.NextDouble() * (r.rect.width - 4), 0.012f, r.rect.yMin + 2 + (float)rng.NextDouble() * (r.rect.height - 4));
+                    Dressing.GroundDecal(root, cp, 2.5f + (float)rng.NextDouble() * 3f, rng.Next(360), "road_cracks", new Color(1, 1, 1, 0.9f));
+                }
+            }
             if (!biome.torches) return;
             if (r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Ambush && r.type != RoomType.Treasure && r.type != RoomType.Shrine) return;
             // two light posts on opposite corners
@@ -410,6 +474,7 @@ namespace AshenCrown
 
         void LanternPost(Transform root, Vector3 p, Color col)
         {
+            if (Art.HasModel("wooden_lantern_01")) { Dressing.LanternPost(root, p, Random.Range(0f, 360f), col); return; }
             var wood = Art.Mat("T_dark_wooden_planks");
             var t = new GameObject("LanternPost").transform; t.SetParent(root, false); t.position = p;
             Prim(PrimitiveType.Cylinder, t, new Vector3(0, 1.4f, 0), new Vector3(0.14f, 1.4f, 0.14f), wood);
@@ -422,18 +487,41 @@ namespace AshenCrown
             l.gameObject.AddComponent<Flicker>();
         }
 
+        /// <summary>
+        /// A camp fire: a ring of fire stones, split logs leaning together in it, glowing embers, flames and sparks,
+        /// with stumps and a fallen log to sit on round it.
+        /// </summary>
         void Campfire(Transform root, Vector3 p)
         {
-            var pit = Art.Prop("stone_fire_pit", 0.55f, root, p, 0);
-            Fx.Flame(pit.transform, new Vector3(0, 0.4f, 0), 1.4f);
-            Fx.Embers(pit.transform, new Vector3(0, 0.6f, 0), 0.6f);
-            PointLight(pit.transform, new Vector3(0, 1.3f, 0), new Color(1f, 0.55f, 0.25f), 13, 2.2f).gameObject.AddComponent<Flicker>();
-            for (int i = 0; i < 3; i++)
+            var t = new GameObject("Campfire").transform; t.SetParent(root, false); t.position = p;
+            Art.Prop("stone_fire_pit", 1.5f, t, p, 0, false);
+            var bark = Art.Tex("bark_brown_02", new Color(0.5f, 0.44f, 0.38f), 0.5f);
+            var charred = Art.Color(new Color(0.06f, 0.05f, 0.045f), 0.15f);
+            for (int i = 0; i < 5; i++)
             {
-                float a = i * 2.1f + 0.4f;
-                Art.Prop("tree_stump_01", 0.55f, root, p + new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 2.2f, i * 70);
+                // logs leaning in toward the middle like a small tent
+                float a = i * Mathf.PI * 2 / 5f + 0.3f;
+                var foot = p + new Vector3(Mathf.Cos(a) * 0.42f, 0.06f, Mathf.Sin(a) * 0.42f);
+                var tip = p + Vector3.up * 0.48f;
+                var dir = tip - foot;
+                var log = Prim(PrimitiveType.Cylinder, t, Vector3.zero, new Vector3(0.09f, dir.magnitude / 2, 0.09f), i % 2 == 0 ? bark : charred);
+                log.position = (foot + tip) / 2; log.rotation = Quaternion.FromToRotation(Vector3.up, dir);
             }
+            var embers = Prim(PrimitiveType.Cylinder, t, new Vector3(0, 0.05f, 0), new Vector3(0.6f, 0.02f, 0.6f), Art.Glow(new Color(1f, 0.32f, 0.08f), 1.6f));
+            embers.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            Fx.Flame(t, new Vector3(0, 0.32f, 0), 1.3f);
+            Fx.Embers(t, new Vector3(0, 0.7f, 0), 0.5f);
+            PointLight(t, new Vector3(0, 1.2f, 0), new Color(1f, 0.55f, 0.25f), 13, 2.2f).gameObject.AddComponent<Flicker>();
+            if (Art.HasModel("dry_branches_medium_01")) Art.Prop("dry_branches_medium_01", 1.1f, t, p + new Vector3(1.3f, 0, -0.6f), 40, false);
+            // seats: two stumps and a fallen log, at sitting distance from the heat
+            string stump = Art.HasModel("tree_stump_02") ? "tree_stump_02" : "tree_stump_01";
+            Art.Prop(stump, 0.5f, t, p + new Vector3(2.1f, 0, 0.6f), 30);
+            Art.Prop(stump, 0.45f, t, p + new Vector3(-1.8f, 0, 1.3f), 160);
+            var bench = Prim(PrimitiveType.Cylinder, t, Vector3.zero, new Vector3(0.36f, 1.1f, 0.36f), bark);
+            bench.position = p + new Vector3(-0.6f, 0.2f, -2.1f); bench.rotation = Quaternion.Euler(0, 75, 90);
+            var col = t.gameObject.AddComponent<SphereCollider>(); col.center = new Vector3(0, 0.3f, 0); col.radius = 0.75f;
         }
+
     }
 
     /// <summary>
@@ -501,8 +589,12 @@ namespace AshenCrown
             return parts;
         }
 
+        /// <summary>Every placed copy (tests: the prop audit checks big props sit on the ground).</summary>
+        public readonly List<(string name, Vector3 pos, float size)> placed = new List<(string, Vector3, float)>();
+
         public void Add(string name, Vector3 pos, float yaw, float size, float tilt = 0f, bool shadows = true)
         {
+            placed.Add((name, pos, size));
             if (!variantCount.TryGetValue(name, out int nv)) variantCount[name] = nv = name == "proc_tree" || name == "proc_fir" ? 5 : Art.IsVariantSet(name) ? Art.VariantCount(name) : 1;
             int v = nv > 1 ? rng.Next(nv) : 0;
             string tkey = name + "#" + v;
