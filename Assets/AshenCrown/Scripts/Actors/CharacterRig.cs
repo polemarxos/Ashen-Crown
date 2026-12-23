@@ -1907,7 +1907,13 @@ namespace AshenCrown
             var palm = Vector3.Cross(fingers, across).normalized * (right ? 1f : -1f);
             var shaft = (across - fingers * 0.3f).normalized;
             // standing relaxed, the weight of the head tips the weapon down: a loose carry, not a pointer
-            if (relaxW > 0.01f) shaft = Vector3.Slerp(shaft, (across + fingers * 0.9f).normalized, relaxW);
+            // (the pose test saw the idles' wrists throw the mace and the axe out behind the body): carried at the
+            // side, head forward and down, the way a tired soldier holds a hammer
+            if (relaxW > 0.01f)
+            {
+                var carry = (Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * 0.8f + Vector3.down * 0.6f + transform.right * (right ? 0.12f : -0.12f)).normalized;
+                shaft = Vector3.Slerp(shaft, carry, relaxW);
+            }
             // a fist holds the shaft across it: never folded along the forearm (a cocked wrist reaches ~35°;
             // a loose carry stays at 45°+), whatever the captured wrist does
             var lower = right ? lowerArmR : lowerArmL;
