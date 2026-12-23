@@ -1370,6 +1370,20 @@ namespace AshenCrown
             propFloat += bad;
         }
 
+        /// <summary>A shot of a moving hero: the camera rides along at the same offset (a fixed one lost a running hero).</summary>
+        IEnumerator FollowShot(Game g, string name, Hero h, Vector3 offset)
+        {
+            g.cam.useShot = true;
+            for (float t = 0; t < 0.4f; t += Time.deltaTime)
+            {
+                g.cam.shotOverride = h.Pos + offset; g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * 1.0f - g.cam.shotOverride);
+                yield return null;
+            }
+            g.cam.shotOverride = h.Pos + offset; g.cam.shotRot = Quaternion.LookRotation(h.Pos + Vector3.up * 1.0f - g.cam.shotOverride);
+            yield return Shot(name);
+            g.cam.useShot = false;
+        }
+
         IEnumerator CampShot(Game g, string name, Vector3 at, Vector3 look)
         {
             g.cam.useShot = true; g.cam.shotOverride = at; g.cam.shotRot = Quaternion.LookRotation(look - at);
@@ -1544,7 +1558,7 @@ namespace AshenCrown
                     // running past the camera
                     h.autoMove = Vector3.left;
                     yield return new WaitForSeconds(0.9f);
-                    yield return CampShot(g, $"{tag}_run", h.Pos + Vector3.back * 3f + Vector3.up * 1.3f, h.Pos + Vector3.up * 1.0f);
+                    yield return FollowShot(g, $"{tag}_run", h, Vector3.back * 3.2f + Vector3.left * 1.2f + Vector3.up * 1.3f);
                     h.autoMove = Vector3.zero;
                     yield return new WaitForSeconds(0.8f);
                     h.yaw = 0f; h.transform.rotation = Quaternion.identity;
@@ -1575,8 +1589,11 @@ namespace AshenCrown
             foreach (var d in EnemyDef.All)
             {
                 if (d == null) continue;
-                foreach (var variant in new[] { "game", "noAlign" })
+                // the slow movers also walk at other step rates, to show which rate plants their feet
+                bool sweep = d.boss || d.id == EnemyType.Soldier || d.id == EnemyType.Thief || d.id == EnemyType.Crawler;
+                foreach (var variant in sweep ? new[] { "game", "noAlign", "x0.8", "x1.25" } : new[] { "game", "noAlign" })
                 {
+                    CharacterRig.TestRateMul = variant[0] == 'x' ? float.Parse(variant.Substring(1), System.Globalization.CultureInfo.InvariantCulture) : 1f;
                     foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
                     h.Teleport(c0 + new Vector3(-30f, 0, 0));
                     var e = g.sim.SpawnEnemy(d.id, c0 + new Vector3(6f, 0, 0), -1);
@@ -1594,15 +1611,19 @@ namespace AshenCrown
                     yield return new WaitForSeconds(Enemy.SpawnTime(d.id) + 0.4f);   // out of the ground first (a one-shot)
                     if (!e) continue;
                     // if the AI already chases (it does in some places), let it walk at its own pace: pushing on top doubled the speed
-                    bool aiWalks = false; var aiFrom = e.transform.position;
+                    bool aiWalks = false; var aiFrom = e.transform.position; Vector3? pushedTo = null;
                     for (int i = 0; i < 200 && e; i++)
                     {
                         if (i == 12) aiWalks = Hero.Flat(e.transform.position - aiFrom).magnitude > 0.1f;
+                        // the AI may wake up later (bosses after their intro): from then on it sets the pace alone
+                        if (pushedTo.HasValue && Hero.Flat(e.transform.position - pushedTo.Value).magnitude > 0.004f) aiWalks = true;
+                        pushedTo = null;
                         if (i > 12 && !aiWalks)
                         {
                             e.state = 1; e.stateT = 1f;
                             e.transform.position += walkDir * d.speed * (1f / 60f);
                             e.transform.rotation = Quaternion.LookRotation(walkDir);
+                            pushedTo = e.transform.position;
                         }
                         yield return eof;
                         if (!e) break;
@@ -1627,7 +1648,7 @@ namespace AshenCrown
                         }
                         yield return null;
                     }
-                    Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false;
+                    Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false; CharacterRig.TestRateMul = 1f;
                     if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
                     string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
                     Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks ? "AI pace" : "pushed")} (def {d.speed:0.0})"));

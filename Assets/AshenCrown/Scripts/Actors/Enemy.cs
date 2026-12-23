@@ -31,6 +31,7 @@ namespace AshenCrown
         public int phase, summons;
         public float sigCd = 6f;   // host: next time the boss may use its own move
         public float phaseCd;      // host: next time the enraged boss may use its second-phase move
+        public int fleeSide; public float fleeSideT;   // the thief keeps to one side round a wall instead of flipping every frame
         public float damageMul = 1f;
         public Vector3 knockVel;
 

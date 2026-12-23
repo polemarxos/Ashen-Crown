@@ -151,13 +151,22 @@ namespace AshenCrown
             if (away.sqrMagnitude < 1e-4f) away = e.transform.forward;
             var dir = away.normalized;
             // look a little ahead: blocked → try left or right
+            e.fleeSideT -= dt;
             if (!c.Walkable(pos + dir * 1.5f))
             {
-                var l = Quaternion.Euler(0, 75, 0) * dir; var r = Quaternion.Euler(0, -75, 0) * dir;
-                dir = c.Walkable(pos + l * 1.5f) ? l : c.Walkable(pos + r * 1.5f) ? r : -dir;
+                // keep the side picked last (for a second and a half): flipping each frame left the thief running sideways
+                if (e.fleeSideT <= 0f || e.fleeSide == 0)
+                {
+                    var l0 = Quaternion.Euler(0, 75, 0) * dir;
+                    e.fleeSide = c.Walkable(pos + l0 * 1.5f) ? 1 : -1;
+                    e.fleeSideT = 1.5f;
+                }
+                var side = Quaternion.Euler(0, 75 * e.fleeSide, 0) * dir;
+                var other = Quaternion.Euler(0, -75 * e.fleeSide, 0) * dir;
+                dir = c.Walkable(pos + side * 1.5f) ? side : c.Walkable(pos + other * 1.5f) ? other : -dir;
             }
             Move(e, dir, e.def.speed, dt);
-            Face(e, dir, dt * 8f);
+            Face(e, dir, dt * 12f);
         }
 
         /// <summary>Knocked into lava, bog or poison: the world finishes the job.</summary>
