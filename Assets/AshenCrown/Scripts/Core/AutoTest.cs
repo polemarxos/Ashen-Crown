@@ -1617,7 +1617,7 @@ namespace AshenCrown
                     var thigh = new[] { rig.Bone("thigh_l"), rig.Bone("thigh_r") }; var calf = new[] { rig.Bone("calf_l"), rig.Bone("calf_r") };
                     var foot = new[] { rig.Bone("foot_l"), rig.Bone("foot_r") }; var toe = new[] { rig.Bone("ball_l") ?? foot[0], rig.Bone("ball_r") ?? foot[1] };
                     if (!thigh[0] || !calf[0] || !foot[0] || !thigh[1]) { CharacterRig.TestNoAlign = false; continue; }
-                    var acc = new float[2, 2]; var cnt = new int[2]; float hip = 0; int n = 0, planted = 0, moving = 0;
+                    var acc = new float[2, 2]; var cnt = new int[2]; float hip = 0; int n = 0, planted = 0, moving = 0, acting = 0;
                     Vector3 prev = e.transform.position, pl = foot[0].position, pr = foot[1].position; float spSum = 0;
                     // walked across the room by the test at its own pace (an enemy outside a room has no AI)
                     var walkDir = Hero.Flat(h.Pos - e.transform.position).normalized;
@@ -1644,6 +1644,8 @@ namespace AshenCrown
                         var fl = toe[0].position; var frp = toe[1].position;
                         float vl = Hero.Flat(fl - pl).magnitude * 60f, vr = Hero.Flat(frp - pr).magnitude * 60f; pl = fl; pr = frp;
                         if (i < 30 || v.magnitude < 0.4f) { yield return null; continue; }
+                        // a boss casting or roaring on the way plays a whole-body action over the legs: not a step to judge
+                        if (rig.TelemetryExtra().Split(',')[1] != "-") { acting++; yield return null; continue; }
                         moving++; spSum += v.magnitude;
                         if (Mathf.Min(vl, vr) < v.magnitude * 0.15f) planted++;
                         var fwd = v.normalized; var right = Vector3.Cross(Vector3.up, fwd);
@@ -1664,7 +1666,7 @@ namespace AshenCrown
                     Time.captureFramerate = fr0; CharacterRig.TestNoAlign = false; CharacterRig.TestRateMul = 1f;
                     if (moving < 10) { Log($"legs-enemy {d.id} {variant}: barely moved ({moving} frames)"); continue; }
                     string L(int sd) => FormattableString.Invariant($"knee {acc[sd, 0] / moving:+0.0;-0.0}% toes {acc[sd, 1] / Mathf.Max(1, cnt[sd]):+0;-0}deg");
-                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s ({moving} frames) | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks || d.boss ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
+                    Log(FormattableString.Invariant($"legs-enemy {d.id} {variant}: L {L(0)} | R {L(1)} | hips {hip / Mathf.Max(1, n):+0;-0}deg | planted {100f * planted / moving:0}% at {spSum / moving:0.0} m/s ({moving} frames, {acting} acting) | lead {rig.Telemetry().Split(',')[0]} | {rig.GaitDebug()} | {(aiWalks || d.boss ? "AI pace" : "pushed")} (def {d.speed:0.0})"));
                 }
             }
             foreach (var old in FindObjectsOfType<Enemy>()) if (old) Destroy(old.gameObject);
