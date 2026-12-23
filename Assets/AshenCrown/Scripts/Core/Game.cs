@@ -17,6 +17,7 @@ namespace AshenCrown
         public byte[] ups = new byte[(int)Up.Count];   // camp upgrade levels (sent with Hello / Loadout)
         public readonly byte[][] skills = { new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes], new byte[AshenCrown.Skills.Nodes] };
         public byte[] SkillRanks => skills[(int)cls];        // skill tree ranks of the class being played
+        public byte kitRelic = 255, kitWeapon, kitArmour, forge;   // what the player brings to a run (Shop: supplies, forge)
         public int thunderCount;
         public bool secondLifeUsed;
         public readonly Gear[] gear = new Gear[2];     // equipped weapon / armour (Gear.valid false = starting gear)
@@ -197,7 +198,7 @@ namespace AshenCrown
             nextPid = 1;
             me = new PlayerInfo { pid = 0, conn = -1, name = Settings.PlayerName, cls = Settings.cls, local = true, look = Custom.Load(Settings.cls) };
             for (int u = 0; u < (int)Up.Count; u++) me.ups[u] = (byte)Camp.level[u];
-            SyncSkills(me);
+            SyncSkills(me); Shop.FillKit(me);
             players.Add(me);
             state = GameState.Lobby;   // solo too: the camp, then "Begin the descent"
             EnterCamp();
@@ -310,7 +311,7 @@ namespace AshenCrown
         {
             w.Reset(Msg.Lobby).U8(players.Count);
             foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); foreach (var b in p.SkillRanks) w.U8(b); p.look.Write(w); }
-            w.U8((byte)Difficulty.level).U8(Difficulty.torment);
+            w.U8((byte)Difficulty.level).U8(Difficulty.TormentByte);
             BroadcastW(true);
             SyncCampHeroes();
         }
@@ -336,7 +337,7 @@ namespace AshenCrown
             HostGame(false, false);
             var c = (HeroClass)Mathf.Clamp(d.cls, 0, 3);
             Settings.cls = c; me.cls = c; me.look = Custom.Load(c);
-            Difficulty.level = (Diff)Mathf.Clamp(d.diff, 0, 2); Difficulty.torment = d.torment;
+            Difficulty.level = (Diff)Mathf.Clamp(d.diff, 0, 2); Difficulty.SetTormentByte(d.torment);
             dmgMul = d.dmgMul; cdMul = d.cdMul; hpBonus = d.hpBonus; staminaBonus = d.staminaBonus;
             me.relics.Clear(); if (d.relics != null) foreach (var r in d.relics) me.relics.Add((R)r);
             if (d.gear != null && d.gear.Length >= 6)
@@ -360,7 +361,7 @@ namespace AshenCrown
             if (net != null || !IsHost || me == null || (AutoTest.Running && !AutoTest.AllowFeats)) return;
             var d = new RunSaveData
             {
-                seed = seed, floor = floor, area = (int)area, cls = (int)me.cls, diff = (int)Difficulty.level, torment = Difficulty.torment,
+                seed = seed, floor = floor, area = (int)area, cls = (int)me.cls, diff = (int)Difficulty.level, torment = Difficulty.TormentByte,
                 runSouls = Camp.runSouls, hpBonus = hpBonus, staminaBonus = staminaBonus, dmgMul = dmgMul, cdMul = cdMul,
                 hpFrac = me.hero ? me.hero.hp / Mathf.Max(1, me.hero.maxHp) : 1f, time = RunStats.time,
                 secondLifeUsed = me.secondLifeUsed, kills = RunStats.kills, bossKills = RunStats.bossKills, parries = RunStats.parries,
@@ -464,7 +465,7 @@ namespace AshenCrown
             foreach (var o in opts) w.U8((byte)o);
             w.U8((byte)players.Count);
             foreach (var p in players) { w.U8(p.pid).Str(p.name).U8((byte)p.cls); p.look.Write(w); }
-            w.U8((byte)Difficulty.level).U8(Difficulty.torment);
+            w.U8((byte)Difficulty.level).U8(Difficulty.TormentByte);
             BroadcastW(true);
             // host / solo: one frame of the loading screen first, then build
             hud.BeginLoading(Biome.Get(a));
@@ -540,12 +541,23 @@ namespace AshenCrown
                     foreach (var rel in AshenCrown.Skills.Passives(p)) sim.GrantRelic(p, rel);   // skill tree passives
             if (IsHost && f == 0 && res == null)
                 foreach (var p in players)
+                {
                     if (p.Lv(Up.StartingRelic) > 0)
                     {
                         var pool = new List<R>();
                         for (int k = 0; k < (int)R.Count; k++) if ((R)k != R.SplitShot || p.cls == HeroClass.Pyromancer) pool.Add((R)k);
                         sim.GrantRelic(p, pool[Random.Range(0, pool.Count)]);
                     }
+                    // the quartermaster's supplies and the camp forge
+                    if (p.kitRelic < (int)R.Count) sim.GrantRelic(p, (R)p.kitRelic);
+                    for (int sl = 0; sl < 2; sl++)
+                    {
+                        int rar = Shop.StartRarity(p, sl);
+                        if (rar >= 0) sim.GiveGear(p, sl, (Rarity)rar);
+                    }
+                    p.kitRelic = 255; p.kitWeapon = p.kitArmour = 0;   // used up (the owner's PC clears its own)
+                }
+            if (f == 0 && res == null) Shop.UseSupplies();
             if (me?.hero) cam.Follow(me.hero);
             var bio = castle.biome;
             Notice($"{bio.name}\n<size=60%>{bio.subtitle}</size>", 4.5f);

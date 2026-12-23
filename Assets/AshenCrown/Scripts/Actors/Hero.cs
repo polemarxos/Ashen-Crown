@@ -71,12 +71,12 @@ namespace AshenCrown
         {
             RelicLooks();
             float oldMax = maxHp;
-            float m = def.hp + Game.I.hpBonus + 10 * Lv(Up.Vitality) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0) + Skills.Sum(info, n => n.hp);
+            float m = def.hp + Game.I.hpBonus + 10 * Shop.Power(Up.Vitality, Lv(Up.Vitality)) + 25 * info.Count(R.IronHeart) + (info.gear[1].valid ? info.gear[1].HealthBonus : 0) + Skills.Sum(info, n => n.hp);
             if (info.Has(R.GlassCrown)) m *= 0.8f;
             maxHp = Mathf.Round(m);
             if (oldMax > 0 && local) hp = Mathf.Clamp(hp + (maxHp - oldMax), 1, maxHp);
-            maxStamina = 100 + Game.I.staminaBonus + 15 * Lv(Up.Endurance) + Skills.Sum(info, n => n.stamina);
-            speedMul = (1f + 0.04f * Lv(Up.Swiftness) + Skills.Sum(info, n => n.speed)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f) * (info.gear[1].valid && info.gear[1].A == AMod.Shadow ? 1.08f : 1f);
+            maxStamina = 100 + Game.I.staminaBonus + 15 * Shop.Power(Up.Endurance, Lv(Up.Endurance)) + Skills.Sum(info, n => n.stamina);
+            speedMul = (1f + 0.04f * Shop.Power(Up.Swiftness, Lv(Up.Swiftness)) + Skills.Sum(info, n => n.speed)) * (info.Has(R.FeatherBoots) ? 1.12f : 1f) * (info.gear[1].valid && info.gear[1].A == AMod.Shadow ? 1.08f : 1f);
         }
         float speedMul = 1f;
         float DodgeCost => info.Has(R.SecondWind) ? 14f : 22f;
@@ -756,7 +756,7 @@ namespace AshenCrown
             if (dir.sqrMagnitude < 0.01f) dir = Flat(transform.forward);
             dir.Normalize();
             int target = g.cam.Locked ? g.cam.Locked.id : 0xFFFF;
-            float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Lv(Up.Focus)) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
+            float mul = slot == 0 ? 1f : g.cdMul * (1f - 0.04f * Shop.Power(Up.Focus, Lv(Up.Focus))) * (1f - Skills.Sum(info, n => n.cdr)) * (info.Has(R.Hourglass) ? 0.85f : 1f) * (slot == 4 && info.Has(R.EchoStone) ? 0.7f : 1f);
             // swings and spells cost stamina; with too little you still swing, but slow and open
             float cost = slot == 0 ? variant switch { 2 => 10f, 3 => 18f, 4 => 0f, _ => 6f } : slot == 4 ? 0f : 8f;
             if (slot == 0 && variant < 3) cost *= Mathf.Clamp(ab.cooldown / 0.6f, 0.45f, 1f);   // quick weapons: cheaper swings

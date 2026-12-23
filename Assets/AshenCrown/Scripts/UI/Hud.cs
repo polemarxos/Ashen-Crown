@@ -619,34 +619,119 @@ namespace AshenCrown
             if (Button(new Rect(r.xMax - 324 * k, r.yMax - 66 * k, 300 * k, 52 * k), "Back")) skillsOpen = false;
         }
 
+        int campTab;            // quartermaster: 0 upgrades, 1 armory, 2 buildings
+        Vector2 campScroll;
+
         void CampPanel(Game g)
         {
             float w = Screen.width, h = Screen.height;
-            var r = new Rect(w / 2 - 520 * k, 90 * k, 1040 * k, h - 180 * k);
+            var r = new Rect(w / 2 - 520 * k, 70 * k, 1040 * k, h - 140 * k);
             Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.5f));
             Box(r, Panel);
-            GUI.Label(new Rect(r.x, r.y + 14 * k, r.width, 50 * k), "The Camp", big);
-            GUI.Label(new Rect(r.x, r.y + 60 * k, r.width, 30 * k), $"Souls: {Camp.souls}   ·   Upgrades last forever and apply to every run", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
-            float y = r.y + 110 * k, rowH = (r.height - 190 * k) / UpgradeDef.All.Length;
+            GUI.Label(new Rect(r.x, r.y + 10 * k, r.width, 50 * k), "The Quartermaster", big);
+            GUI.Label(new Rect(r.x, r.y + 56 * k, r.width, 30 * k), $"Souls: {Camp.souls}", new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+            string[] tabs = { "Upgrades", "Armory", "Buildings" };
+            float tw = 220 * k;
+            for (int i = 0; i < tabs.Length; i++)
+                if (Toggle(new Rect(r.x + r.width / 2 - tw * 1.5f + i * tw, r.y + 92 * k, tw - 8 * k, 38 * k), campTab == i, tabs[i])) { campTab = i; campScroll = Vector2.zero; Sfx.Ui("click"); }
+            var body = new Rect(r.x + 20 * k, r.y + 140 * k, r.width - 40 * k, r.height - 220 * k);
+            bool canBuy = g.state != GameState.Play;
+            if (campTab == 0) UpgradesTab(g, body, canBuy);
+            else if (campTab == 1) ArmoryTab(g, body, canBuy);
+            else BuildingsTab(g, body, canBuy);
+            if (Button(new Rect(r.x + r.width / 2 - 150 * k, r.yMax - 70 * k, 300 * k, 52 * k), "Back")) campOpen = false;
+        }
+
+        /// <summary>A row: title, description, state on the right and a buy button (null cost = nothing to buy).</summary>
+        bool ShopRow(Rect row, string title, string desc, string state, int? cost, bool canBuy, string verb = "Buy")
+        {
+            Box(row, new Color(0, 0, 0, 0.35f));
+            GUI.Label(new Rect(row.x + 16 * k, row.y + 2 * k, row.width - 300 * k, 30 * k), $"<b>{title}</b>", label);
+            GUI.Label(new Rect(row.x + 16 * k, row.y + 30 * k, row.width - 300 * k, row.height - 32 * k), desc, new GUIStyle(small) { wordWrap = true });
+            if (!string.IsNullOrEmpty(state)) GUI.Label(new Rect(row.xMax - 470 * k, row.y + 6 * k, 220 * k, 30 * k), state, new GUIStyle(label) { alignment = TextAnchor.UpperRight, normal = { textColor = Gold } });
+            if (cost == null) return false;
+            GUI.enabled = canBuy && Camp.souls >= cost.Value;
+            bool hit = Button(new Rect(row.xMax - 230 * k, row.y + 6 * k, 214 * k, Mathf.Min(row.height - 12 * k, 46 * k)), $"{verb} · {cost.Value}");
+            GUI.enabled = true;
+            return hit;
+        }
+
+        void UpgradesTab(Game g, Rect body, bool canBuy)
+        {
+            float rowH = Mathf.Min(78 * k, body.height / UpgradeDef.All.Length);
+            float y = body.y;
             foreach (var u in UpgradeDef.All)
             {
                 int lv = Camp.Level(u.id), max = u.cost.Length;
-                Box(new Rect(r.x + 20 * k, y, r.width - 40 * k, rowH - 8 * k), new Color(0, 0, 0, 0.35f));
-                GUI.Label(new Rect(r.x + 36 * k, y + 2 * k, 520 * k, 30 * k), $"<b>{u.name}</b>", label);
-                GUI.Label(new Rect(r.x + 36 * k, y + 30 * k, 600 * k, 26 * k), u.desc, small);
-                string pips = new string('■', lv) + new string('□', max - lv);
-                GUI.Label(new Rect(r.x + 560 * k, y + 6 * k, 200 * k, 30 * k), pips, new GUIStyle(label) { normal = { textColor = Gold } });
-                if (Camp.Maxed(u.id)) GUI.Label(new Rect(r.xMax - 240 * k, y + 6 * k, 200 * k, 30 * k), "maxed", new GUIStyle(small) { alignment = TextAnchor.MiddleRight });
-                else
-                {
-                    GUI.enabled = Camp.souls >= Camp.NextCost(u.id) && g.state != GameState.Play;
-                    if (Button(new Rect(r.xMax - 240 * k, y + 2 * k, 200 * k, rowH - 16 * k), $"Buy · {Camp.NextCost(u.id)}"))
-                    { if (Camp.Buy(u.id)) { Sfx.Ui("heal"); g.SendLoadout(); } }
-                    GUI.enabled = true;
-                }
+                string pips = new string('■', Mathf.Min(lv, max)) + new string('□', Mathf.Max(0, max - lv));
+                if (lv > max) pips += $"  +{lv - max}";
+                bool full = Camp.Full(u.id);
+                string desc = full && Shop.Endless(u.id) ? $"{u.desc}.  Mastery ranks: {Shop.ExtraDesc(u.id)} each ({lv - max} / {Shop.ExtraMax})" : u.desc;
+                int? cost = Camp.Maxed(u.id) ? (int?)null : Camp.NextCost(u.id);
+                if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), u.name, desc, Camp.Maxed(u.id) ? pips + "  maxed" : pips, cost, canBuy, full ? "Mastery" : "Buy"))
+                    if (Camp.Buy(u.id)) { Sfx.Ui("heal"); g.SendLoadout(); }
                 y += rowH;
             }
-            if (Button(new Rect(r.x + r.width / 2 - 150 * k, r.yMax - 70 * k, 300 * k, 52 * k), "Back")) campOpen = false;
+        }
+
+        void ArmoryTab(Game g, Rect body, bool canBuy)
+        {
+            float rowH = 70 * k, y = body.y;
+            GUI.Label(new Rect(body.x, y, body.width, 26 * k), "<b>Supplies for your next run</b>  <color=#999999>(used up when it starts)</color>", label); y += 30 * k;
+            string[] rn = { "none", "rare", "epic" };
+            for (int sl = 0; sl < 2; sl++)
+            {
+                int cur = sl == 0 ? Shop.SupplyWeapon : Shop.SupplyArmour;
+                string what = sl == 0 ? "weapon" : "armour";
+                int next = cur + 1;
+                if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), $"A {(next > 2 ? "epic" : rn[next])} {what}", $"Start the next run wearing a random {(next > 2 ? "epic" : rn[next])} {what}.", $"packed: {rn[cur]}", next > 2 ? (int?)null : (next == 2 ? Shop.SupplyEpic : Shop.SupplyRare), canBuy))
+                    if (Shop.BuySupplyGear(sl, next)) g.SendLoadout();
+                y += rowH;
+            }
+            // a chosen relic: cycle through the open ones
+            var open = new List<R>();
+            for (int i = 0; i < (int)R.Count; i++) { var rr = (R)i; if (Feats.RelicOpen(rr) && (rr != R.SplitShot || g.me == null || g.me.cls == HeroClass.Pyromancer)) open.Add(rr); }
+            if (open.Count > 0)
+            {
+                armoryRelic = Mathf.Clamp(armoryRelic, 0, open.Count - 1);
+                var rd = RelicDef.Get(open[armoryRelic]);
+                var row = new Rect(body.x, y, body.width, rowH - 6 * k);
+                int packed = Shop.SupplyRelic;
+                if (ShopRow(row, $"Relic: {rd.name}", rd.desc, packed >= 0 ? "packed: " + RelicDef.Get((R)packed).name : "", packed == (int)open[armoryRelic] ? (int?)null : Shop.SupplyRelicCost, canBuy, "Pack"))
+                    if (Shop.BuySupplyRelic(open[armoryRelic])) g.SendLoadout();
+                if (Button(new Rect(row.xMax - 470 * k, row.y + 36 * k, 40 * k, 28 * k), "<")) armoryRelic = (armoryRelic + open.Count - 1) % open.Count;
+                if (Button(new Rect(row.xMax - 290 * k, row.y + 36 * k, 40 * k, 28 * k), ">")) armoryRelic = (armoryRelic + 1) % open.Count;
+                y += rowH;
+            }
+            y += 10 * k;
+            GUI.Label(new Rect(body.x, y, body.width, 26 * k), "<b>Relics for the drop pool</b>  <color=#999999>(otherwise opened by a feat)</color>", label); y += 30 * k;
+            foreach (var rr in Shop.FeatRelics)
+            {
+                var rd = RelicDef.Get(rr);
+                bool have = Feats.RelicOpen(rr);
+                if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), rd.name, rd.desc, have ? "in the pool" : "", have ? (int?)null : Shop.RelicCost, canBuy))
+                    Shop.Buy("relic" + (int)rr, Shop.RelicCost);
+                y += rowH;
+            }
+        }
+        int armoryRelic;
+
+        void BuildingsTab(Game g, Rect body, bool canBuy)
+        {
+            float rowH = 84 * k, y = body.y;
+            int fl = Shop.Forge;
+            if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), $"Camp forge {(fl > 0 ? Difficulty.Roman(fl) : "")}",
+                    fl < Shop.ForgeCost.Length ? (fl > 0 ? Shop.ForgeDesc(fl) + ".  Next: " : "") + Shop.ForgeDesc(fl + 1) : Shop.ForgeDesc(fl),
+                    fl >= Shop.ForgeCost.Length ? "complete" : fl > 0 ? $"level {fl} of {Shop.ForgeCost.Length}" : "", fl < Shop.ForgeCost.Length ? Shop.ForgeCost[fl] : (int?)null, canBuy, fl == 0 ? "Build" : "Expand"))
+                if (Shop.BuyForge()) g.SendLoadout();
+            y += rowH;
+            if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), "Watchtower", "Every room of each floor shows on your map from the start (secret rooms stay hidden).", Shop.Watchtower ? "built" : "", Shop.Watchtower ? (int?)null : Shop.WatchtowerCost, canBuy, "Build"))
+                Shop.Buy("watchtower", Shop.WatchtowerCost);
+            y += rowH;
+            if (ShopRow(new Rect(body.x, y, body.width, rowH - 6 * k), "Shrine of Daring", "At the danger stone on Torment, Dare: one more omen for the run and +15% souls and XP.", Shop.Shrine ? "built" : "", Shop.Shrine ? (int?)null : Shop.ShrineCost, canBuy, "Build"))
+                Shop.Buy("shrine", Shop.ShrineCost);
+            y += rowH;
+            GUI.Label(new Rect(body.x, y + 6 * k, body.width, 50 * k), "Hair, dyes, weapon finishes and armours that come from feats can also be bought at the wardrobe.", new GUIStyle(small) { wordWrap = true });
         }
 
         static string LocalIps()
@@ -1003,6 +1088,8 @@ namespace AshenCrown
                 if (visited[cor.a]) known[cor.b] = true;
                 if (visited[cor.b]) known[cor.a] = true;
             }
+            if (Shop.Watchtower)   // the camp watchtower: every room (not the secret ones) is on the map from the start
+                for (int i = 0; i < c.rooms.Count; i++) if (c.rooms[i].type != RoomType.Secret) known[i] = true;
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
             foreach (var r in c.rooms) { minX = Mathf.Min(minX, r.rect.xMin); minZ = Mathf.Min(minZ, r.rect.yMin); maxX = Mathf.Max(maxX, r.rect.xMax); maxZ = Mathf.Max(maxZ, r.rect.yMax); }
             float size = (bigMap ? 640 : 230) * k;

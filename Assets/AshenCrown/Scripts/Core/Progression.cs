@@ -85,7 +85,7 @@ namespace AshenCrown
             bestFloor = PlayerPrefs.GetInt("bestFloor", 0);
             runs = PlayerPrefs.GetInt("runs", 0);
             wins = PlayerPrefs.GetInt("wins", 0);
-            for (int i = 0; i < level.Length; i++) level[i] = Mathf.Clamp(PlayerPrefs.GetInt("up" + i, 0), 0, UpgradeDef.All[i].cost.Length);
+            for (int i = 0; i < level.Length; i++) level[i] = Mathf.Clamp(PlayerPrefs.GetInt("up" + i, 0), 0, Shop.Cap((Up)i));
         }
 
         public static void Save()
@@ -99,8 +99,15 @@ namespace AshenCrown
         }
 
         public static int Level(Up u) => level[(int)u];
-        public static bool Maxed(Up u) => level[(int)u] >= UpgradeDef.Get(u).cost.Length;
-        public static int NextCost(Up u) => Maxed(u) ? 0 : UpgradeDef.Get(u).cost[level[(int)u]];
+        public static bool Maxed(Up u) => level[(int)u] >= Shop.Cap(u);
+        /// <summary>The normal levels are all bought (what's left are the small endless ranks).</summary>
+        public static bool Full(Up u) => level[(int)u] >= UpgradeDef.Get(u).cost.Length;
+        public static int NextCost(Up u)
+        {
+            if (Maxed(u)) return 0;
+            var c = UpgradeDef.Get(u).cost; int lv = level[(int)u];
+            return lv < c.Length ? c[lv] : Shop.ExtraCost(u, lv - c.Length);
+        }
 
         public static bool Buy(Up u)
         {
@@ -114,7 +121,7 @@ namespace AshenCrown
         /// <summary>Souls for a kill (each player gains them on their own PC).</summary>
         public static void Gain(int amount, PlayerInfo me)
         {
-            float mul = 1f + 0.2f * Level(Up.Fortune);
+            float mul = 1f + 0.2f * Shop.Power(Up.Fortune, Level(Up.Fortune));
             if (me != null && me.Has(R.SoulHarvest)) mul += 0.5f;
             if (me != null && me.gear[1].valid && me.gear[1].A == AMod.Gilded) mul += 0.25f;
             mul *= Difficulty.Reward;

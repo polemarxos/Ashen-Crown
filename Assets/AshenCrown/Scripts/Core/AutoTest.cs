@@ -1864,9 +1864,19 @@ namespace AshenCrown
                 if (n != Omens.CountFor(tier) || a != b) { Log($"ERROR: torment {tier} drew {n} omens (want {Omens.CountFor(tier)})"); errors++; }
             }
             Difficulty.level = Diff.Hard; Difficulty.torment = 0;
+            // the quartermaster: a mastery rank past the full levels, the forge and a packed relic reach the run
+            Camp.souls += 5000;
+            while (!Camp.Full(Up.Might)) Camp.Buy(Up.Might);
+            int mightBefore = Camp.Level(Up.Might); Camp.Buy(Up.Might);
+            Shop.BuyForge(); Shop.BuySupplyRelic(R.IronHeart);
+            g.SendLoadout();
+            if (Camp.Level(Up.Might) != mightBefore + 1) { Log("ERROR: no mastery rank bought"); errors++; }
             g.godMode = true;
             g.StartRun();
             yield return new WaitForSeconds(1.5f);
+            Log($"shop: might ranks {Camp.Level(Up.Might)} (power {Shop.Power(Up.Might, Camp.Level(Up.Might)):0.00}), forge {Shop.Forge}, weapon {(g.me.gear[0].valid ? g.me.gear[0].rarity.ToString() : "none")}, iron heart {g.me.Has(R.IronHeart)}, supplies left {Shop.SupplyRelic}");
+            if (!g.me.gear[0].valid || g.me.gear[0].rarity != Rarity.Rare) { Log("ERROR: the forge gave no rare weapon"); errors++; }
+            if (!g.me.Has(R.IronHeart) || Shop.SupplyRelic != -1) { Log("ERROR: the packed relic was not given or not used up"); errors++; }
             g.HostGoTo(1, Area.Forest);
             yield return new WaitForSeconds(2f);
             var hero = g.me.hero;

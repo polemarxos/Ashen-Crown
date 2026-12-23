@@ -51,8 +51,8 @@ namespace AshenCrown
 
     public static class Proto
     {
-        public const int Version = 13;   // 13: enemy variants (affix bits in EnemySpawn)
-        public const int VersionPrev = 12;   // 12: gear from the bag (EquipGear)
+        public const int Version = 14;   // 14: supplies + forge in the loadout, Dare bit in the torment byte
+        public const int VersionPrev = 13;   // 13: enemy variants (affix bits in EnemySpawn)
     }
 
     public class Writer

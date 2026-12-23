@@ -44,9 +44,16 @@ namespace AshenCrown
             if (campPanel == CampPanelKind.Difficulty)
             {
                 Box(new Rect(0, 0, w, h), new Color(0, 0, 0, 0.45f));
-                Box(new Rect(w / 2 - 240 * k, h * 0.38f - 70 * k, 480 * k, 260 * k), Panel);
+                Box(new Rect(w / 2 - 240 * k, h * 0.38f - 70 * k, 480 * k, (Shop.Shrine && Difficulty.torment > 0 ? 300 : 260) * k), Panel);
                 GUI.Label(new Rect(0, h * 0.38f - 60 * k, w, 44 * k), "The danger stone", big);
                 float y = DifficultyRow(g, w / 2 - 210 * k, h * 0.38f);
+                // the shrine's Dare (bought at the quartermaster): one more omen for more souls
+                if (Shop.Shrine && g.IsHost && Difficulty.level == Diff.Hard && Difficulty.torment > 0)
+                {
+                    if (Button(new Rect(w / 2 - 210 * k, y, 420 * k, 30 * k), (Difficulty.dare ? "Dare ON: " : "Dare off: ") + "one more omen, +15% souls"))
+                    { Difficulty.dare = !Difficulty.dare; Difficulty.Save(); g.LobbyChanged(); Sfx.Ui("click"); }
+                    y += 36 * k;
+                }
                 if (Button(new Rect(w / 2 - 150 * k, y + 10 * k, 300 * k, 52 * k), "Done")) campPanel = CampPanelKind.None;
                 return;
             }

@@ -1474,6 +1474,17 @@ namespace AshenCrown
             g.Broadcast(w, true);
         }
 
+        /// <summary>Put a random piece of this rarity straight on a player (the forge and supplies at run start).</summary>
+        public void GiveGear(PlayerInfo p, int slot, Rarity rarity)
+        {
+            var gr = Gear.Random(slot == 0 ? GearSlot.Weapon : GearSlot.Armor, 0);
+            gr.rarity = rarity;
+            p.gear[slot] = gr;
+            var gw = new Writer(); gw.Reset(Msg.GearSet).U8(p.pid); gr.Write(gw);
+            g.Broadcast(gw, true);
+            g.OnGear(p, slot);
+        }
+
         /// <summary>Offer a random weapon or armour piece to a player (they take it with G).</summary>
         public void OfferGear(PlayerInfo p, GearSlot? slot = null, Rarity? rarity = null)
         {
@@ -1561,7 +1572,7 @@ namespace AshenCrown
                 if (src != null)
                 {
                     d *= Omens.HeroDmg;
-                    d *= 1f + 0.06f * src.Lv(Up.Might);
+                    d *= 1f + 0.06f * Shop.Power(Up.Might, src.Lv(Up.Might));
                     d *= 1f + Skills.Sum(src, n => n.dmg);
                     d *= 1f + src.GearDamage;
                     if (src.Has(R.GlassCrown)) d *= 1.35f;

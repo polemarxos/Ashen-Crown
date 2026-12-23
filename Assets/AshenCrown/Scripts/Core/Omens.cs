@@ -24,10 +24,11 @@ namespace AshenCrown
         {
             int tier = Difficulty.level == Diff.Hard ? Difficulty.torment : 0;
             int seed = Game.I != null ? Game.I.seed : 0;
-            int k = seed * 31 + tier;
+            bool dare = tier > 0 && Difficulty.dare;
+            int k = seed * 31 + tier + (dare ? 1000 : 0);
             if (k == key) return;
             key = k; active.Clear();
-            int n = CountFor(tier);
+            int n = CountFor(tier) + (dare ? 1 : 0);
             if (n == 0) return;
             var pool = new List<Omen>();
             for (int i = 0; i < (int)Omen.Count; i++) pool.Add((Omen)i);
@@ -66,7 +67,7 @@ namespace AshenCrown
         }
 
         // ---- what they change (the host applies them; reward is read by everyone)
-        public static float RewardMul => 1f + 0.1f * Active.Count;
+        public static float RewardMul => 1f + 0.1f * Active.Count + (Active.Count > 0 && Difficulty.dare ? 0.15f : 0f);
         public static float AffixBonus => Has(Omen.BloodMoon) ? 0.3f : 0f;
         public static float HeroDmg => Has(Omen.Glass) ? 1.25f : 1f;
         public static float EnemyDmg => Has(Omen.Glass) ? 1.25f : 1f;

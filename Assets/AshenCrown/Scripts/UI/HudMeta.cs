@@ -123,7 +123,7 @@ namespace AshenCrown
             g.cam.useShot = false;
             // an armour only being tried on (not earned yet) comes off again
             var me = g.me;
-            if (me != null && !Custom.SkinOpen(Mixamo.SkinIndex(ClassDef.Get(me.cls).mat, me.look))) { me.look = Custom.Load(me.cls); g.RefreshMenuHero(); }
+            if (me != null && !Custom.AllOpen(me.look, me.cls)) { me.look = Custom.Load(me.cls); g.RefreshMenuHero(); }
             for (int i = 0; i < 4; i++) { var t = g.MenuHeroOf((HeroClass)i); if (t) t.gameObject.SetActive(true); }
         }
 
@@ -170,6 +170,8 @@ namespace AshenCrown
                     // a locked armour is only tried on: shown on your hero, not saved or sent to the party
                     if (Custom.SkinOpen(nxt)) changed = true; else { g.RefreshMenuHero(); Sfx.Ui("click"); }
                 }
+                if (!open && Button(new Rect(r.x + 550 * k, y, 200 * k, 40 * k), $"Buy · {Shop.SkinCost(cur)}") && Shop.Buy("skin" + cur, Shop.SkinCost(cur)))
+                    changed = true;
                 if (!open)
                 {
                     y += rowH * 0.55f;
@@ -184,18 +186,27 @@ namespace AshenCrown
                 int v = Mathf.Min(me.look.Get(fi), opts.Length - 1);
                 bool helm = fi == 2 && me.cls == HeroClass.Knight;
                 GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, 170 * k, 30 * k), Custom.Fields[fi], label);
-                if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) { v = Step(fi, v, -1, opts.Length); changed = true; }
+                int v0 = v;
+                if (Button(new Rect(r.x + 200 * k, y, 44 * k, 40 * k), "<")) v = Step(fi, v, -1, opts.Length);
+                bool fOpen = Custom.Open(fi, v);
                 string name = opts[v] + (helm ? " (under the helm)" : "") + (fi == 4 && me.look.body == 1 ? " (female)" : "");
-                GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), name, new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = Gold } });
-                if (Button(new Rect(r.x + 494 * k, y, 44 * k, 40 * k), ">")) { v = Step(fi, v, 1, opts.Length); changed = true; }
-                if (changed && v != me.look.Get(fi)) { me.look.Put(fi, (byte)v); }
+                GUI.Label(new Rect(r.x + 250 * k, y + 6 * k, 240 * k, 30 * k), name, new GUIStyle(label) { alignment = TextAnchor.UpperCenter, normal = { textColor = fOpen ? Gold : new Color(0.55f, 0.55f, 0.55f) } });
+                if (Button(new Rect(r.x + 494 * k, y, 44 * k, 40 * k), ">")) v = Step(fi, v, 1, opts.Length);
+                if (v != v0)
+                {
+                    me.look.Put(fi, (byte)v);
+                    // a locked style is only tried on until it's bought (or earned)
+                    if (Custom.Open(fi, v)) changed = true; else { g.RefreshMenuHero(); Sfx.Ui("click"); }
+                }
+                if (!Custom.Open(fi, v) && Button(new Rect(r.x + 550 * k, y, 200 * k, 40 * k), $"Buy · {Shop.CosmeticCost(fi)}") && Shop.Buy($"c{fi}_{v}", Shop.CosmeticCost(fi)))
+                    changed = true;
                 y += rowH;
             }
             // what's still locked
             int locked = 0;
             for (int fi = scanned ? 6 : 2; fi < 7; fi++) for (int v = 0; v < Custom.Options(fi).Length; v++) if (!Custom.Open(fi, v)) locked++;
             if (scanned && Mixamo.SkinNames.TryGetValue(ClassDef.Get(me.cls).mat, out var all)) for (int v = 0; v < all.Length; v++) if (!Custom.SkinOpen(v)) locked++;
-            GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, r.width - 48 * k, 44 * k), locked > 0 ? $"{locked} more armours, styles and finishes are earned through Feats." : "Every style is yours.", new GUIStyle(small) { wordWrap = true });
+            GUI.Label(new Rect(r.x + 24 * k, y + 6 * k, r.width - 48 * k, 44 * k), locked > 0 ? $"{locked} more armours, styles and finishes are earned through Feats, or bought with souls." : "Every style is yours.", new GUIStyle(small) { wordWrap = true });
             if (changed)
             {
                 me.look.Save(me.cls);
@@ -214,7 +225,7 @@ namespace AshenCrown
             for (int i = 0; i < n; i++)
             {
                 v = (v + dir + n) % n;
-                if (Custom.Open(field, v)) return v;
+                return v;   // locked ones can be tried on (and bought)
             }
             return v;
         }

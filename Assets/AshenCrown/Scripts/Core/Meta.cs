@@ -16,6 +16,10 @@ namespace AshenCrown
         public static Diff level = Diff.Normal;
         public static int torment;               // 0 = none; only on Hard
         public static int tormentUnlocked;       // highest tier you may pick (one more per Hard win at the top tier)
+        public static bool dare;                 // the camp shrine's Dare: one more omen, +15% souls (Torment only)
+        /// <summary>Torment tier with the Dare in the top bit, as sent and saved.</summary>
+        public static byte TormentByte => (byte)(torment | (dare ? 0x80 : 0));
+        public static void SetTormentByte(int b) { torment = b & 0x7f; dare = (b & 0x80) != 0; }
         public const int MaxTorment = 10;
 
         public static float EnemyHp => (level == Diff.Easy ? 0.72f : level == Diff.Hard ? 1.3f : 1f) * (1f + 0.15f * T);
@@ -39,10 +43,11 @@ namespace AshenCrown
             level = (Diff)Mathf.Clamp(PlayerPrefs.GetInt("diff", 1), 0, 2);
             tormentUnlocked = Mathf.Clamp(PlayerPrefs.GetInt("tormentMax", 0), 0, MaxTorment);
             torment = Mathf.Clamp(PlayerPrefs.GetInt("torment", 0), 0, tormentUnlocked);
+            dare = PlayerPrefs.GetInt("dare", 0) == 1;
         }
         public static void Save()
         {
-            PlayerPrefs.SetInt("diff", (int)level); PlayerPrefs.SetInt("torment", torment); PlayerPrefs.SetInt("tormentMax", tormentUnlocked);
+            PlayerPrefs.SetInt("diff", (int)level); PlayerPrefs.SetInt("torment", torment); PlayerPrefs.SetInt("tormentMax", tormentUnlocked); PlayerPrefs.SetInt("dare", dare ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -162,7 +167,7 @@ namespace AshenCrown
             R.GlassCrown => Has(Feat.Untouchable), R.EchoStone => Has(Feat.Bossbane),
             R.Conductor => Has(Feat.Hoarder), R.PhoenixFeather => Has(Feat.Collector),
             _ => true,
-        };
+        } || Shop.RelicBought(r);
     }
 
     // ================================================================ bestiary and lore
@@ -298,7 +303,8 @@ namespace AshenCrown
         public static readonly int[] DyeShade = { 0, 1, 2, 0, 0, 0, 0, 0 };
 
         /// <summary>Is this option open to you (some come from feats)?</summary>
-        public static bool Open(int field, int v) => field switch
+        public static bool Open(int field, int v) => FeatOpen(field, v) || Shop.CosmeticBought(field, v);
+        public static bool FeatOpen(int field, int v) => field switch
         {
             2 => v < 3 || (v == 3 && Feats.Has(Feat.MasterOfArms)) || (v == 4 && Feats.Has(Feat.ThiefCatcher)),
             3 => v < 3 || (v == 3 && Feats.Has(Feat.FirstBlood)) || (v == 4 && Feats.Has(Feat.Naturalist)) || (v == 5 && Feats.Has(Feat.Scholar)),
@@ -308,7 +314,14 @@ namespace AshenCrown
         };
 
         /// <summary>Scanned heroes: the second and third armour are earned (Slayer, Crown Breaker).</summary>
-        public static bool SkinOpen(int skin) => skin == 0 || (skin == 1 && Feats.Has(Feat.Slayer)) || (skin == 2 && Feats.Has(Feat.CrownBreaker));
+        /// <summary>Everything this look shows is earned or bought.</summary>
+        public static bool AllOpen(Custom c, HeroClass cls)
+        {
+            if (!SkinOpen(Mixamo.SkinIndex(ClassDef.Get(cls).mat, c))) return false;
+            for (int i = 2; i < 7; i++) if (!Open(i, c.Get(i))) return false;
+            return true;
+        }
+        public static bool SkinOpen(int skin) => skin == 0 || (skin == 1 && Feats.Has(Feat.Slayer)) || (skin == 2 && Feats.Has(Feat.CrownBreaker)) || Shop.SkinBought(skin);
         /// <summary>How many values a field can hold (the body field also picks among up to three scanned armours).</summary>
         public static int Count(int field) => field == 0 ? 3 : Options(field).Length;
 
@@ -337,6 +350,7 @@ namespace AshenCrown
             // an armour that isn't earned (yet) goes back to the class's own
             string mat = ClassDef.Get(c).mat;
             if (!SkinOpen(Mixamo.SkinIndex(mat, r))) r.body = d.body;
+            for (int i = 2; i < 7; i++) if (!Open(i, r.Get(i))) r.Put(i, d.Get(i));
             return r;
         }
         public void Save(HeroClass c)

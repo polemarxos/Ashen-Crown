@@ -214,7 +214,7 @@ namespace AshenCrown
                         }
                         foreach (var old in players) if (!list.Contains(old) && old.hero) Destroy(old.hero.gameObject);
                         players.Clear(); players.AddRange(list);
-                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.torment = r.U8();
+                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.SetTormentByte(r.U8());
                         if (state == GameState.Play || state == GameState.End || (state == GameState.Lobby && camp == null)) { state = GameState.Lobby; EnterCamp(); }
                         else SyncCampHeroes();
                         break;
@@ -236,7 +236,7 @@ namespace AshenCrown
                             list.Add(p);
                         }
                         players.Clear(); players.AddRange(list);
-                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.torment = r.U8();
+                        Difficulty.level = (Diff)Mathf.Clamp(r.U8(), 0, 2); Difficulty.SetTormentByte(r.U8());
                         if (f == 0) { dmgMul = 1; cdMul = 1; hpBonus = 0; staminaBonus = 0; }
                         LoadFloor(s, f, ar, opts);
                         break;
@@ -514,11 +514,13 @@ namespace AshenCrown
         {
             for (int i = 0; i < (int)Up.Count; i++) o.U8(Camp.level[i]);
             for (int c = 0; c < 4; c++) foreach (var b in Skills.Ranks((HeroClass)c)) o.U8(b);   // skill trees of every class
+            Shop.WriteKit(o);   // supplies + forge (Proto 14)
         }
         static void ReadUps(Reader r, PlayerInfo p)
         {
             for (int i = 0; i < (int)Up.Count; i++) p.ups[i] = (byte)r.U8();
             for (int c = 0; c < 4; c++) for (int k = 0; k < Skills.Nodes; k++) p.skills[c][k] = (byte)r.U8();
+            Shop.ReadKit(r, p);
         }
 
         /// <summary>Copy this PC's skill trees into the local player.</summary>
@@ -530,7 +532,7 @@ namespace AshenCrown
         /// <summary>Camp upgrades changed in the lobby: tell the host (it applies Might on our damage).</summary>
         public void SendLoadout()
         {
-            if (me != null) { for (int i = 0; i < (int)Up.Count; i++) me.ups[i] = (byte)Camp.level[i]; SyncSkills(me); }
+            if (me != null) { for (int i = 0; i < (int)Up.Count; i++) me.ups[i] = (byte)Camp.level[i]; SyncSkills(me); Shop.FillKit(me); }
             if (IsHost) { if (state == GameState.Lobby) BroadcastLobby(); return; }
             if (net == null) return;
             w.Reset(Msg.Loadout); WriteUps(w); Send(w, true);
