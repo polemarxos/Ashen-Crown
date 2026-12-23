@@ -230,6 +230,7 @@ namespace AshenCrown
                 Finish(); yield break;
             }
             if (scenario == "balance") { yield return Balance(g); Finish(); yield break; }
+            if (scenario == "bossgait") { yield return BossGait(g); Finish(); yield break; }
             if (scenario == "fights")
             {
                 // every enemy and boss up close: coming in, attacking, getting hit, dying (front and side)
@@ -2279,6 +2280,75 @@ namespace AshenCrown
             g.me.hero.Teleport(hp);
         }
 
+        static bool Kite;
+
+        /// <summary>
+        /// Each boss in its own room at fight pace: a pyromancer kites it round the room while the boss's own AI walks,
+        /// attacks, roars and casts. Logs how often a foot is planted while it walks, how far it moves inside a
+        /// whole-body action (sliding through a roar or cast) and how often it spins faster than a body could turn.
+        /// </summary>
+        IEnumerator BossGait(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(0.5f);
+            g.godMode = true;
+            g.StartRun();
+            yield return new WaitForSeconds(2f);
+            var tour = new[] { (0, Area.Courtyard), (1, Area.Forest), (2, Area.Marsh), (2, Area.Frostpeak), (3, Area.Catacombs), (3, Area.Forge), (4, Area.Castle), (5, Area.Citadel), (6, Area.Wastes), (7, Area.Undercroft), (8, Area.EmberThrone) };
+            Kite = true;
+            foreach (var (fl, area) in tour)
+            {
+                g.HostGoTo(fl, area);
+                yield return new WaitForSeconds(2.5f);
+                SwapClass(g, HeroClass.Pyromancer);
+                var room = g.castle.rooms.First(r => r.type == RoomType.Boss);
+                var mon = new GaitMonitor();
+                var co = StartCoroutine(mon.Run(g));
+                yield return Fight(g, room, "bg_" + area.ToString().ToLowerInvariant(), 26f);
+                mon.stop = true;
+                yield return null;
+                Log(mon.Report(area.ToString()));
+                if (mon.walk > 60 && mon.slideInAction > 1.5f) { Log($"ERROR: {mon.name} moved {mon.slideInAction:0.0} m while playing whole-body actions ({mon.TopActs()})"); errors++; }
+            }
+            Kite = false;
+        }
+
+        class GaitMonitor
+        {
+            public bool stop; public string name = "?";
+            public int walk, planted, acting, spins; public float slideInAction, hipOff;
+            readonly System.Collections.Generic.Dictionary<string, float> actDist = new System.Collections.Generic.Dictionary<string, float>();
+            public IEnumerator Run(Game g)
+            {
+                Vector3 prev = Vector3.zero, pl = Vector3.zero, pr = Vector3.zero; float prevYaw = 0; bool init = false; Enemy boss = null;
+                while (!stop)
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (!boss || !boss.Alive) { boss = g.enemies.Values.FirstOrDefault(e => e && e.Alive && e.def.boss); init = false; if (!boss) continue; name = boss.def.name; }
+                    var rig = boss.rig; if (!rig) continue;
+                    var tl = rig.Bone("ball_l") ?? rig.Bone("foot_l"); var tr = rig.Bone("ball_r") ?? rig.Bone("foot_r");
+                    if (!tl || !tr) continue;
+                    float dt = Mathf.Max(Time.deltaTime, 1e-4f);
+                    var pos = boss.transform.position; float yaw = rig.transform.eulerAngles.y;
+                    if (!init) { prev = pos; pl = tl.position; pr = tr.position; prevYaw = yaw; init = true; continue; }
+                    var v = Hero.Flat(pos - prev) / dt; prev = pos;
+                    float vl = Hero.Flat(tl.position - pl).magnitude / dt, vr = Hero.Flat(tr.position - pr).magnitude / dt; pl = tl.position; pr = tr.position;
+                    float yawRate = Mathf.Abs(Mathf.DeltaAngle(prevYaw, yaw)) / dt; prevYaw = yaw;
+                    if (yawRate > 400f) spins++;
+                    if (boss.state == 0 || v.magnitude > 9f) continue;   // rising, charging, leaping
+                    var act = rig.TelemetryExtra().Split(',')[1];
+                    if (v.magnitude < 0.4f) continue;
+                    if (act != "-") { acting++; slideInAction += v.magnitude * dt; actDist[act] = (actDist.TryGetValue(act, out var a) ? a : 0f) + v.magnitude * dt; continue; }
+                    walk++;
+                    if (Mathf.Min(vl, vr) < v.magnitude * 0.15f) planted++;
+                    hipOff += Mathf.Abs(Vector3.SignedAngle(Vector3.ProjectOnPlane(rig.transform.forward, Vector3.up), v, Vector3.up));
+                }
+            }
+            public string TopActs() => string.Join(" ", actDist.OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Key} {kv.Value:0.0}m"));
+            public string Report(string area) => FormattableString.Invariant(
+                $"bossgait {area} {name}: walking {walk} frames, planted {(walk > 0 ? 100f * planted / walk : 0):0}%, facing off travel {(walk > 0 ? hipOff / walk : 0):0}deg, moved {slideInAction:0.0} m inside actions ({TopActs()}), {spins} frames turning >400deg/s");
+        }
+
         IEnumerator Fight(Game g, Room room, string tag, float timeout = 45f)
         {
             bool introShot = false;
@@ -2305,6 +2375,15 @@ namespace AshenCrown
                     float d = Mathf.Sqrt(bd);
                     float want = hero.def.id == HeroClass.Pyromancer ? 9f : 1.9f;
                     hero.autoMove = d > want ? Hero.Flat(target.transform.position - hero.Pos).normalized : Vector3.zero;
+                    // kiting (boss gait test): keep backing off round the room so the boss has to walk after us
+                    if (Kite && d < 8f)
+                    {
+                        var away = Hero.Flat(hero.Pos - target.transform.position).normalized;
+                        var side = Vector3.Cross(Vector3.up, away);
+                        var to = (away + side * 0.9f).normalized;
+                        if (!g.castle.Walkable(hero.Pos + to * 1.5f)) to = (side - away * 0.3f).normalized;
+                        hero.autoMove = to;
+                    }
                     castT -= Time.deltaTime;
                     if (castT <= 0)
                     {

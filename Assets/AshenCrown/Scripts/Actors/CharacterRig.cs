@@ -1544,6 +1544,10 @@ namespace AshenCrown
         /// that aim somewhere new, enemies turning to a target and network corrections all read as a turn.
         /// </summary>
         float turnAroundT;
+        /// <summary>How quickly the body comes round to a new facing: heroes snap (input), enemies turn like bodies with
+        /// weight (an attack used to swing a boss round in a frame).</summary>
+        public float faceSmooth = 0.035f, faceMaxSpeed = 1500f;
+
         void SmoothFacing()
         {
             var parent = transform.parent;
@@ -1561,7 +1565,7 @@ namespace AshenCrown
                     turnAroundT = 0.5f;
                 }
                 if (turnAroundT > 0f) turnAroundT -= dt;
-                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, turnAroundT > 0f ? 0.12f : 0.035f, 1500f, dt);
+                visYaw = Mathf.SmoothDampAngle(visYaw, py, ref visYawVel, turnAroundT > 0f ? 0.12f : faceSmooth, faceMaxSpeed, dt);
                 float d = Mathf.DeltaAngle(visYaw, py);
                 if (Mathf.Abs(d) > 110f && turnAroundT <= 0f) visYaw = py - Mathf.Sign(d) * 110f;
             }

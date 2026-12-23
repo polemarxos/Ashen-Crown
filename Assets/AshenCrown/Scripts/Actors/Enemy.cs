@@ -87,6 +87,9 @@ namespace AshenCrown
             var e = go.AddComponent<Enemy>();
             e.id = id; e.def = def; e.hp = e.maxHp = hp; e.room = room; e.state = 0;
             e.rig = CharacterRig.Create(go.transform, def.mat, def.scale, def.weaponR, def.weaponL);
+            // bodies with weight turn over a few frames (big ones slower) instead of snapping round
+            e.rig.faceSmooth = def.boss ? 0.16f : def.scale > 1.3f ? 0.12f : 0.08f;
+            e.rig.faceMaxSpeed = def.boss ? 380f : def.scale > 1.3f ? 520f : 900f;
             e.modelRoot = e.rig.transform;
             if (!def.boss) e.rig.Vary(id * 7919 + (int)type * 31);
             e.elite = elite;
@@ -376,7 +379,7 @@ namespace AshenCrown
                         };
                         if (rig.Resolve(clip) == null) clip = "Sword_Attack";
                         // the wind-up is held as long as the attack needs; the blow itself lands at its own speed, on time
-                        rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, 0.12f);
+                        rig.PlayStrike(clip, windup, false, def.boss ? 0.9f : 1f, def.boss || def.scale > 1.3f ? 0.24f : 0.18f);   // a longer blend out of the run
                         Fx.Telegraph(aim, radius, windup, red);
                         WindupCues(windup);
                         Pending(Mathf.Max(0f, windup - 0.12f), () => Sfx.Play(def.scale > 1.3f ? "whoosh_heavy" : "whoosh_light", transform.position, 0.6f));

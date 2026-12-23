@@ -678,15 +678,20 @@ namespace AshenCrown
                         else if (d < 4f && Clear(pos, target.Pos)) dir = to.normalized;
                         else { dir = FlowDir(pos); if (dir == Vector3.zero) dir = to.normalized; }
                         Move(e, dir, def.speed * speedMul, dt);
-                        Face(e, to, dt * 6f);
+                        // far off, walk where you go (head and chest still find the hero: Enemy.lookTarget); close in,
+                        // square up to the target. Facing the hero the whole way slid bodies sideways round corners.
+                        bool squareUp = d < Mathf.Max(5f, def.range + 1.5f) || dir.sqrMagnitude < 0.01f || def.ranged && d < def.range * 0.8f;
+                        Face(e, squareUp ? to : dir, dt * (squareUp ? 6f : 4f));
                         Unstick(e, dt, d > def.range + 1f);
                         break;
                     }
                 case 2:
+                    Move(e, Vector3.zero, 0f, dt);   // the run carries into the wind-up and brakes over a step or two (it stopped dead)
                     e.stateT -= dt;
                     if (e.stateT <= 0) Strike(e);
                     break;
                 case 3:
+                    Move(e, Vector3.zero, 0f, dt);
                     e.stateT -= dt;
                     if (e.stateT <= 0) e.state = 1;
                     break;
