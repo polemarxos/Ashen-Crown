@@ -236,7 +236,7 @@ namespace AshenCrown
                 molten.SetTextureScale("_EmissionMap", new Vector2(1.5f, 1.5f));
             }
             else molten = lava;
-            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * 2.2f);
+            if (molten.HasProperty("_EmissionColor")) molten.SetColor("_EmissionColor", new Color(1f, 0.3f, 0.04f) * (molten == lava ? 1.8f : 0.9f));
             foreach (var r in rock.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = molten; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }
             rock.transform.localPosition = Vector3.zero;
             go.AddComponent<MeteorFall>().Init(go.transform.position, aim, fall, radius, size, rock, molten);
