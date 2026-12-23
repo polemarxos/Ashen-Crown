@@ -36,6 +36,11 @@ namespace AshenCrown
             foreach (var l in legs) if (!l.Item1 || !l.Item2) return 0;
             float sc = rig.transform.lossyScale.y;
             float waist = pelvis.position.y + 0.04f * sc;
+            var footLb = rig.Bone("foot_l"); var footRb = rig.Bone("foot_r");
+            var ballL = rig.Bone("ball_l"); var ballR = rig.Bone("ball_r");
+            Vector3 Toe(Transform f, Transform b) => b ? b.position + (b.position - f.position) * 0.6f : f.position + rig.transform.forward * 0.2f * sc;
+            var toeL = Toe(footLb, ballL); var toeR = Toe(footRb, ballR);
+            float shinY = Mathf.Lerp(Mathf.Max(footLb.position.y, footRb.position.y), rig.Bone("calf_l").position.y, 0.5f);
 
             // leg capsules the cloth can't pass through (triggers on the ragdoll layer: nothing else touches them)
             var caps = new List<CapsuleCollider>();
@@ -79,7 +84,7 @@ namespace AshenCrown
                 var v = baked.vertices;
                 var toWorld = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
                 var maxD = new float[v.Length];
-                int n = 0;
+                int n = 0, footKept = 0;
                 for (int i = 0; i < v.Length; i++)
                 {
                     var p = toWorld.MultiplyPoint3x4(v[i]);
@@ -98,6 +103,9 @@ namespace AshenCrown
                     if (!robed) continue;
                     float drop = waist - p.y;
                     if (drop <= 0) continue;
+                    // never the feet: the boots sit ahead of the ankle, outside the leg capsules, and were freed as cloth —
+                    // the "feet blurring like jelly" the player saw. Nothing below mid-shin hangs free.
+                    if (p.y < shinY || SegDist(p, footLb.position, toeL) < 0.14f * sc || SegDist(p, footRb.position, toeR) < 0.14f * sc) { footKept++; continue; }
                     float dLeg = float.MaxValue;
                     foreach (var (a, b, r) in legs) dLeg = Mathf.Min(dLeg, SegDist(p, a.position, b.position) - r * sc);
                     float free = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.03f * sc, 0.08f * sc, dLeg));
@@ -105,6 +113,7 @@ namespace AshenCrown
                     if (d > 0.01f * sc) { maxD[i] = d; n++; }
                 }
                 Object.Destroy(baked);
+                if (footKept > 0) Debug.Log($"[cloth] {rig.mx.slug}/{smr.name}: {n} vertices hang free, {footKept} feet and lower-leg vertices kept skinned");
                 if (n < (robed ? 40 : 25)) continue;
 
                 var cloth = smr.gameObject.AddComponent<Cloth>();
