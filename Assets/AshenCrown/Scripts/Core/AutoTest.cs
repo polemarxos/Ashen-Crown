@@ -1528,6 +1528,8 @@ namespace AshenCrown
                 var at = Breakables.PosOf(i); at.y = 0;
                 var es = new System.Collections.Generic.List<Enemy>();
                 for (int k = 0; k < 3; k++) { var e = g.sim.SpawnEnemy(EnemyType.Hollow, at + Quaternion.Euler(0, k * 120, 0) * Vector3.forward * 1.8f, -1); if (e) es.Add(e); }
+                yield return new WaitForSeconds(Enemy.SpawnTime(EnemyType.Hollow) + 0.2f);   // risen (spawning enemies can't be hurt)
+                for (int k = 0; k < es.Count; k++) if (es[k]) es[k].transform.position = at + Quaternion.Euler(0, k * 120, 0) * Vector3.forward * 1.8f;
                 float hp0 = es.Sum(e => e ? e.hp : 0);
                 var from = at + new Vector3(-4.5f, 2.6f, -4.5f);
                 g.cam.useShot = true; g.cam.shotOverride = from; g.cam.shotRot = Quaternion.LookRotation(at + Vector3.up * 0.7f - from);
@@ -1550,11 +1552,13 @@ namespace AshenCrown
             {
                 var top = Breakables.PosOf(i); var at = top; at.y = 0;
                 var e = g.sim.SpawnEnemy(EnemyType.Hollow, at + Vector3.right * 0.6f, -1);
+                yield return new WaitForSeconds(Enemy.SpawnTime(EnemyType.Hollow) + 0.2f);
                 float hp0 = e ? e.hp : 0;
                 var from = at + new Vector3(-6f, 2.4f, -6f);
                 g.cam.useShot = true; g.cam.shotOverride = from; g.cam.shotRot = Quaternion.LookRotation(at + Vector3.up * 2.5f - from);
                 yield return new WaitForSeconds(0.4f);
                 yield return Shot($"hazard_chandelier{n}_before");
+                if (e) e.transform.position = at + Vector3.right * 0.6f;   // keep it under the chandelier
                 g.sim.DebugBreak(i, at);
                 yield return new WaitForSeconds(0.45f);
                 yield return Shot($"hazard_chandelier{n}_falling");

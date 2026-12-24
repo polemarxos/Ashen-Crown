@@ -127,10 +127,10 @@ namespace AshenCrown
             },
             new Biome
             {
-                id = Area.Wastes, lookAs = Area.Forest, gradeLo = new Color(0.97f, 0.97f, 1.0f), gradeHi = new Color(1.04f, 1.0f, 0.95f), gradeSat = 0.55f, heightFog = 0.05f, ambience = "amb_wind", ambienceVolume = 0.6f,
+                id = Area.Wastes, lookAs = Area.Forest, gradeLo = new Color(0.92f, 0.94f, 1.0f), gradeHi = new Color(1.08f, 1.0f, 0.9f), gradeSat = 0.7f, heightFog = 0.028f, ambience = "amb_wind", ambienceVolume = 0.6f,
                 name = "The Ashfall Wastes", subtitle = "Grey dunes over the bones of giants", outdoor = true,
                 sky = "belfast_sunset_puresky", skyExposure = 0.28f, skyRotation = 200f, sun = new Color(0.9f, 0.8f, 0.7f), sunIntensity = 0.5f, sunEuler = new Vector3(20, 160, 0),
-                ambient = new Color(0.28f, 0.27f, 0.26f), fog = new Color(0.36f, 0.34f, 0.32f), fogDensity = 0.035f, weather = Weather.Ash,
+                ambient = new Color(0.26f, 0.25f, 0.24f), fog = new Color(0.3f, 0.28f, 0.26f), fogDensity = 0.022f, weather = Weather.Ash,
                 floor = "T_burned_ground_01", path = "T_brown_mud_rocks_01", hills = "T_burned_ground_01", wall = "T_rock_wall_08",
                 bigProps = new[] { "dead_tree_trunk", "dead_tree_trunk_02", "rock_face_01", "namaqualand_boulder_04", "boulder_01", "rock_09" },
                 smallProps = new[] { "stone_01", "rock_09", "tree_stump_01" },
@@ -142,7 +142,7 @@ namespace AshenCrown
             {
                 id = Area.Undercroft, lookAs = Area.Catacombs, gradeLo = new Color(0.86f, 0.98f, 1.05f), gradeHi = new Color(0.95f, 1.02f, 1.0f), gradeSat = 0.8f, heightFog = 0.04f, ambience = "amb_cave",
                 name = "The Sunken Undercroft", subtitle = "Black water fills the vaults under the castle", outdoor = false,
-                ambient = new Color(0.1f, 0.14f, 0.15f), ambientBoost = 1.2f, fog = new Color(0.02f, 0.04f, 0.045f), fogDensity = 0.04f, weather = Weather.Mist, wet = 0.7f,
+                ambient = new Color(0.13f, 0.17f, 0.18f), ambientBoost = 1.45f, fog = new Color(0.025f, 0.045f, 0.05f), fogDensity = 0.032f, weather = Weather.Mist, wet = 0.7f,
                 floor = "T_mossy_cobblestone", path = "T_stone_pathway", wall = "T_rock_pitted_mossy", ceiling = "T_rock_wall_02",
                 smallProps = new[] { "wooden_candlestick", "wooden_crate_01" },
                 enemies = new[] { EnemyType.Wretch, EnemyType.Damned, EnemyType.SkeletonArcher, EnemyType.Legionnaire },

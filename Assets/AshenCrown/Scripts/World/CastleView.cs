@@ -196,7 +196,7 @@ namespace AshenCrown
             beam.transform.position = mid;
             beam.transform.rotation = Quaternion.FromToRotation(Vector3.up, (wallPos - floorSpot).normalized);
             beam.transform.localScale = new Vector3(1.1f, (wallPos - floorSpot).magnitude / 2f, 0.6f);
-            var bm = Art.Additive(new Color(1f, 0.95f, 0.85f, 0.07f)); bm.mainTexture = Fx.Soft;
+            var bm = Art.Additive(new Color(1f, 0.95f, 0.85f, 0.035f)); bm.mainTexture = Fx.Soft;   // faint: up close it read as a solid white bar
             var br = beam.GetComponent<Renderer>(); br.sharedMaterial = bm; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var spot = new GameObject("Window light").AddComponent<Light>();
             spot.transform.SetParent(transform, false);

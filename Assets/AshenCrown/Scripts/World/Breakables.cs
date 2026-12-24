@@ -221,7 +221,7 @@ namespace AshenCrown
         {
             t += Time.deltaTime;
             if (t < Breakables.FuseTime) return;
-            Vfx.Explosion(at + Vector3.up * 0.5f, 3.4f, Elem.Fire, 1.4f);
+            Vfx.Explosion(at + Vector3.up * 0.5f, 3.4f, Elem.Fire, 1.15f);
             Sfx.Play("boom", at, 1f);
             Decals.Add(DecalKind.Scorch, at, 3.2f);
             var me = Game.I ? Game.I.me?.hero : null;
