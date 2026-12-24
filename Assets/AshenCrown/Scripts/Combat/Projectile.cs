@@ -126,22 +126,22 @@ namespace AshenCrown
                         var ps = sgo.AddComponent<ParticleSystem>();
                         ps.Stop();
                         var m = ps.main; m.loop = true; m.duration = Mathf.Max(0.5f, life - 1.5f); m.simulationSpace = ParticleSystemSimulationSpace.World;
-                        m.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.4f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.45f);
-                        m.startSize = new ParticleSystem.MinMaxCurve(radius * 0.7f, radius * 1.15f); m.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
-                        m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.42f, 0.44f, 0.55f), new Color(0.3f, 0.3f, 0.32f, 0.7f));
-                        m.maxParticles = 120;
-                        var em = ps.emission; em.rateOverTime = 16f; em.SetBursts(new[] { new ParticleSystem.Burst(0, 18) });
+                        m.startLifetime = new ParticleSystem.MinMaxCurve(2.4f, 3.6f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.9f);
+                        m.startSize = new ParticleSystem.MinMaxCurve(radius * 0.9f, radius * 1.45f); m.startRotation = new ParticleSystem.MinMaxCurve(0, Mathf.PI * 2);
+                        m.startColor = new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.42f, 0.44f, 0.75f), new Color(0.3f, 0.3f, 0.32f, 0.9f));
+                        m.maxParticles = 160;
+                        var em = ps.emission; em.rateOverTime = 22f; em.SetBursts(new[] { new ParticleSystem.Burst(0, 34) });
                         var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Circle; sh.radius = radius * 0.65f; sh.rotation = new Vector3(-90, 0, 0);
                         var rot = ps.rotationOverLifetime; rot.enabled = true; rot.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
                         var col = ps.colorOverLifetime; col.enabled = true;
                         var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
-                            new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.2f), new GradientAlphaKey(0.8f, 0.7f), new GradientAlphaKey(0, 1) });
+                            new[] { new GradientAlphaKey(0.3f, 0), new GradientAlphaKey(1, 0.12f), new GradientAlphaKey(0.85f, 0.7f), new GradientAlphaKey(0, 1) });
                         col.color = gr;
                         var r = sgo.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = Fx.ParticleMat(Color.white, false);
                         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        sgo.transform.localPosition = Vector3.up * 0.4f;
+                        sgo.transform.localPosition = Vector3.up * 0.7f;
                         ps.Play();
-                        Fx.Burst(pos + Vector3.up * 0.4f, new Color(0.5f, 0.5f, 0.52f), radius * 0.6f, 30, 0.6f);
+                        Fx.Burst(pos + Vector3.up * 0.4f, new Color(0.5f, 0.5f, 0.52f), radius * 0.9f, 40, 0.8f);
                         Sfx.Play("roll", pos, 0.6f, 0.7f);
                         break;
                     }

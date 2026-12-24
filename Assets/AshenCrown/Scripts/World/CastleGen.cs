@@ -237,7 +237,7 @@ namespace AshenCrown
                 float W = r.rect.width, H = r.rect.height;
                 if (W < 16 || H < 16) continue;
                 double roll = rng.NextDouble();
-                if (roll < 0.22 && r.pillars.Count == 0 && W >= 20 && H >= 20)
+                if (roll < 0.25 && W >= 20 && H >= 20)
                 {
                     // a chasm across the middle, the bridge on the axis the room's doors use
                     bool alongX = rng.NextDouble() < 0.5;
@@ -252,6 +252,7 @@ namespace AshenCrown
                     float bw = 2.6f;
                     r.bridge = bridgeAlongZ ? new Rect(c.x - bw / 2, r.chasm.yMin - 0.01f, bw, cd + 0.02f) : new Rect(r.chasm.xMin - 0.01f, c.y - bw / 2, cd + 0.02f, bw);
                     _ = alongX;
+                    r.pillars.Clear();   // the chasm takes the middle of the hall instead of the columns
                 }
                 else if (roll < 0.6)
                 {
