@@ -40,8 +40,8 @@ namespace AshenCrown
             Destroy(beam.GetComponent<Collider>());
             beam.name = "Crack shaft"; beam.transform.SetParent(root, false);
             beam.transform.position = at + Vector3.up * (h / 2f);
-            beam.transform.localScale = new Vector3(1.5f, h / 2f, 1.5f);
-            var bm = Art.Additive(new Color(col.r, col.g, col.b, 0.06f)); bm.mainTexture = Fx.Soft;
+            beam.transform.localScale = new Vector3(1.9f, h / 2f, 1.9f);
+            var bm = Art.Additive(new Color(col.r, col.g, col.b, 0.026f)); bm.mainTexture = Fx.Soft;
             var br = beam.GetComponent<Renderer>(); br.sharedMaterial = bm; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             // the pale patch where it lands
             var spot = new GameObject("Crack light").AddComponent<Light>();

@@ -1492,7 +1492,7 @@ namespace AshenCrown
                     yield return new WaitForSeconds(0.8f);
                     yield return Shot($"life_{area.ToString().ToLowerInvariant()}_{names[k]}_calm");
                     int before = Critters.CountOf(k);
-                    h.Teleport(flat + new Vector3(-2f, 0, 0));
+                    h.Teleport(k == 2 ? flat + new Vector3(0.5f, 0, 0) : flat + new Vector3(-2f, 0, 0));   // bats: stand right under them
                     yield return new WaitForSeconds(0.55f);
                     yield return Shot($"life_{area.ToString().ToLowerInvariant()}_{names[k]}_scatter");
                     yield return new WaitForSeconds(0.6f);
