@@ -87,7 +87,7 @@ namespace AshenCrown
                 Pas(1, "Shadow Cloak", R.ShadowCloak),
                 Swap(1, "Tar Trap", 2, new AbilityDef { name = "Tar Trap", desc = "Spill tar at your feet: enemies are slowed, fire makes it explode.", fx = Eff.OilZone, cooldown = 9, damage = 50, range = 0, radius = 4.5f, duration = 6, anim = "OverhandThrow" }),
                 new SkillNode { branch = 2, tier = 0, max = 3, name = "Quick Hands", desc = "-5% ability cooldowns per rank", cdr = 0.05f },
-                Up(2, "Volatile Oil", "Oil Flask: +25% explosion damage and +15% size per rank", 2).With(n => { n.abDmg = 0.25f; n.abRadius = 0.15f; }),
+                Up(2, "Thick Smoke", "Smoke Bomb: +25% duration and +15% size per rank", 2).With(n => { n.abDur = 0.25f; n.abRadius = 0.15f; }),
                 Pas(2, "Oil Pouch", R.OilPouch),
                 Swap(2, "Twin Fangs", 0, new AbilityDef { name = "Twin Fangs", desc = "Faster, narrower stabs.", fx = Eff.Cone, cooldown = 0.32f, damage = 9, range = 2.2f, radius = 70, anim = "Punch_Jab", anims = new[] { "Sword_Light_A", "Sword_Light_B", "Sword_Light_C", "Sword_Light_D" }, lockTime = 0.2f }),
             },

@@ -24,6 +24,7 @@ namespace AshenCrown
         Hook,         // pull targeted enemy
         Sanctuary,    // heal allies + hurt enemies zone on caster
         Slam,         // big ground slam around caster
+        Smoke,        // thrown smoke cloud: enemies inside are blind, the thrower hides and hits twice as hard from it
     }
 
     public enum DmgType : byte { Slash, Blunt, Pierce, Fire }
@@ -118,7 +119,7 @@ namespace AshenCrown
                 abilities = new[]
                 {
                     new AbilityDef { name = "Shadow Step", desc = "Dash through enemies, cutting them.", fx = Eff.Dash, cooldown = 6, damage = 28, range = 7.5f, radius = 1.6f, anim = "Sword_Dash", fullBody = true, lockTime = 0.3f },
-                    new AbilityDef { name = "Oil Flask", desc = "Oil slows enemies. Fire makes it explode.", fx = Eff.OilZone, cooldown = 10, damage = 65, range = 14, radius = 3.6f, duration = 8, anim = "OverhandThrow" },
+                    new AbilityDef { name = "Smoke Bomb", desc = "A cloud of smoke for 6 s: enemies inside can't see (they lose you and miss half their blows), and your hits from inside it deal double.", fx = Eff.Smoke, cooldown = 12, range = 12, radius = 4f, duration = 6, anim = "OverhandThrow" },
                     new AbilityDef { name = "Vanish", desc = "Enemies lose you for 3 s. Next hit deals double.", fx = Eff.Vanish, cooldown = 16, duration = 3, anim = "Crouch_Idle_Loop", lockTime = 0.2f },
                     new AbilityDef { name = "Death Blossom", desc = "Spin for 2.5 s cutting everything around you.", fx = Eff.Spin, cooldown = 40, damage = 11, radius = 4, duration = 2.5f, anim = "Sword_Light_Combo", lockTime = 0.2f },
                 },

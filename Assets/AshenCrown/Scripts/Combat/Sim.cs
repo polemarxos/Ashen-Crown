@@ -600,6 +600,7 @@ namespace AshenCrown
                 var h = p.hero;
                 if (!h || h.down || h.Vanished) continue;
                 float d = Hero.Flat(h.Pos - e.transform.position).magnitude;
+                if (d > 2.2f && (InZone(h.Pos, ZoneKind.Smoke) || InZone(e.transform.position, ZoneKind.Smoke))) continue;   // lost in the smoke
                 if (h.Taunting && d < 13f) d -= 100f;
                 if (p.pid == e.targetPid) d -= 1.5f; // stickiness
                 if (d < bd) { bd = d; best = h; }
@@ -833,6 +834,12 @@ namespace AshenCrown
         void HeroesInCircle(Vector3 center, float radius, int dmg, Vector3 from, Enemy attacker = null, HitFx fx = HitFx.None)
         {
             if (attacker && fx == HitFx.None) fx = attacker.Effect;
+            // blinded: an enemy swinging from inside the smoke misses half its blows
+            if (attacker && InZone(attacker.transform.position, ZoneKind.Smoke) && Random.value < 0.5f)
+            {
+                Combo("Blind swing", attacker.transform.position);
+                return;
+            }
             foreach (var p in g.players)
                 if (p.hero && !p.hero.down && Hero.Flat(p.hero.Pos - center).magnitude < radius + 0.35f)
                 {
@@ -1436,6 +1443,9 @@ namespace AshenCrown
                 case Eff.OilZone:
                     After(aimDist / 18f, () => AddZone(ZoneKind.Oil, aim, ab.radius * big, ab.duration, p.pid));
                     break;
+                case Eff.Smoke:
+                    After(aimDist / 18f, () => AddZone(ZoneKind.Smoke, aim, ab.radius * big, ab.duration, p.pid));
+                    break;
                 case Eff.Meteor:
                     After(1.0f, () =>
                     {
@@ -1657,6 +1667,8 @@ namespace AshenCrown
                     if (curSlot == 0) d *= 1f + 0.25f * src.Count(R.Whetstone);
                     if (fire && src.Has(R.Kindling)) d *= 1.3f;
                     if (src.Has(R.Executioner) && e.hp < e.maxHp * 0.3f) d *= 1.5f;
+                    // striking out of your own smoke: double
+                    if (src.hero && OwnSmoke(src)) { d *= 2f; if (Random.value < 0.25f) Combo("From the smoke", e.transform.position); }
                     foreach (var o in g.players)
                         if (o != src && o.Has(R.WarBanner) && o.hero && src.hero && !o.hero.down && Hero.Flat(o.hero.Pos - src.hero.Pos).magnitude < 8f) d *= 1.12f;
                     if (src.hero && src.hero.Vanished)
@@ -1751,6 +1763,13 @@ namespace AshenCrown
                 else { e.stunT = Mathf.Max(e.stunT, stun); e.state = 4; }
             }
             if (e.hp <= 0) Kill(e, src);
+        }
+
+        bool OwnSmoke(PlayerInfo p)
+        {
+            foreach (var z in g.zones.Values)
+                if (z.kind == ZoneKind.Smoke && z.owner == p.pid && Hero.Flat(z.pos - p.hero.Pos).magnitude < z.radius) return true;
+            return false;
         }
 
         public bool InZone(Vector3 p, ZoneKind k)

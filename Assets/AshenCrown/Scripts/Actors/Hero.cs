@@ -868,7 +868,7 @@ namespace AshenCrown
         /// <summary>Seconds from starting a thrown cast to its release: the clip's fastest hand moment at the cast's speed.</summary>
         float ReleaseDelay(AbilityDef ab, int slot, int variant)
         {
-            if (ab.fx != Eff.Bolt && ab.fx != Eff.Fireball && ab.fx != Eff.BurnZone && ab.fx != Eff.OilZone && ab.fx != Eff.Hook) return 0f;
+            if (ab.fx != Eff.Bolt && ab.fx != Eff.Fireball && ab.fx != Eff.BurnZone && ab.fx != Eff.OilZone && ab.fx != Eff.Smoke && ab.fx != Eff.Hook) return 0f;
             string clip = ab.anim;
             if (slot == 0 && variant >= 2 && VariantClip(variant) is string vc && Art.HasClip(vc)) clip = vc;
             string real = rig.Resolve(clip) ?? clip;
@@ -1001,6 +1001,15 @@ namespace AshenCrown
                     if (ab.radius > 4f) { Vfx.Shockwave(pos, ab.radius, def.id == HeroClass.Knight ? new Color(1f, 0.9f, 0.6f) : new Color(1f, 0.55f, 0.2f)); if (def.id == HeroClass.Knight) Vfx.Pillar(pos, new Color(1f, 0.9f, 0.6f), 2.2f, 0.8f); }
                     Sfx.Play("boom", pos, 1f);
                     if (local) { Game.I.cam.Shake(0.35f); Game.I.HitStop(0.09f); }
+                    break;
+                case Eff.Smoke:
+                    Game.I.After(ReleaseDelay(ab, slot, variant), () =>
+                    {
+                        if (!this) return;
+                        var d = Flat(aim - Pos).normalized;
+                        Projectile.Visual(ThrowFrom(pos, d), d, 18f, Vector3.Distance(Flat(Pos), Flat(aim)), new Color(0.35f, 0.35f, 0.38f), 0.2f, null);
+                    });
+                    Sfx.Play("swing", pos, 0.6f);
                     break;
                 case Eff.BurnZone: case Eff.OilZone: case Eff.Meteor:
                     if (ab.fx != Eff.Meteor)

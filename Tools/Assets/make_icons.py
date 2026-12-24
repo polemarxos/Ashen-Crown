@@ -43,7 +43,7 @@ ICONS = {
     "Blink": ("teleport", "shadow"), "Meteor": ("burning-meteor", "fire"), "Fire Nova": ("fire-ring", "fire"),
     "Flame Wall": ("firewall", "fire"), "Flame Lance": ("flaming-trident", "fire"),
     # rogue
-    "Daggers": ("daggers", "steel"), "Shadow Step": ("shadow-follower", "shadow"), "Oil Flask": ("fizzing-flask", "nature"),
+    "Daggers": ("daggers", "steel"), "Shadow Step": ("shadow-follower", "shadow"), "Oil Flask": ("fizzing-flask", "nature"), "Smoke Bomb": ("smoke-bomb", "shadow"),
     "Vanish": ("hooded-assassin", "shadow"), "Death Blossom": ("spinning-blades", "blood"), "Throwing Knife": ("thrown-knife", "steel"),
     "Tar Trap": ("spill", "shadow"), "Twin Fangs": ("broad-dagger", "blood"),
     # warden
