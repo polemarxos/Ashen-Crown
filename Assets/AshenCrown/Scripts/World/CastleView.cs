@@ -178,6 +178,7 @@ namespace AshenCrown
             var wallPos = alongX ? new Vector3(c.x + ((float)rng.NextDouble() - 0.5f) * r.rect.width * 0.4f, r.height - 2.2f, side > 0 ? r.rect.yMax - 0.05f : r.rect.yMin + 0.05f)
                                  : new Vector3(side > 0 ? r.rect.xMax - 0.05f : r.rect.xMin + 0.05f, r.height - 2.2f, c.z + ((float)rng.NextDouble() - 0.5f) * r.rect.height * 0.4f);
             var inward = alongX ? new Vector3(0, 0, -side) : new Vector3(-side, 0, 0);
+            if (r.Solid(new Vector3(wallPos.x, 0, wallPos.z) + inward * 0.6f, 0.5f)) return;   // that stretch of wall is walled in
             var sky = new Color(0.75f, 0.82f, 0.95f);
             // the glass: a bright pane in a dark frame
             var win = Prim(PrimitiveType.Cube, transform, Vector3.zero, new Vector3(1.0f, 2.2f, 0.06f), Art.Glow(sky * 0.8f, 0.5f));   // dim enough not to bloom into a white slab
@@ -492,6 +493,7 @@ namespace AshenCrown
 
             if (biome.Act2) Act2Room(r, root, rng);
             Critters.Room(r, root, biome, outdoor, castle.seed + castle.floor * 31);
+            CeilingCrack(r, root);
             if (outdoor) OutdoorRoom(r, root, rng);
             else if (r.type != RoomType.Boss && r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Arena)
                 CeilingLight(r, root, rng, 1.5f, 16, 1.7f);

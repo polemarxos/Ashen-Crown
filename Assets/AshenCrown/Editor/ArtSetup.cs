@@ -281,6 +281,7 @@ namespace AshenCrown.EditorTools
                 bool hasMs = m.GetTexture("_MetallicGlossMap") != null;
                 m.shader = lit;
                 m.SetFloat("_HasMS", hasMs ? 1f : 0f);
+                m.SetFloat("_AntiTile", name.StartsWith("T_") ? 1f : 0f);   // tiling world surfaces: break up the repeats
                 m.enableInstancing = true;
             }
             else Debug.LogError("[AshenCrown] lit shader not found");
