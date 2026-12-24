@@ -133,7 +133,7 @@ namespace AshenCrown
         float Height(Biome b, float x, float z, float d)
         {
             if (d <= 0.05f) return 0f;
-            float amp = b.look switch { Area.Frostpeak => 2.2f, Area.Marsh => 0.35f, Area.Courtyard => 0.6f, _ => 1f };
+            float amp = b.id == Area.Wastes ? 1.9f : b.look switch { Area.Frostpeak => 2.2f, Area.Marsh => 0.35f, Area.Courtyard => 0.6f, _ => 1f };   // the Wastes roll in ash dunes
             float big = Mathf.PerlinNoise(x * 0.035f + 13.1f, z * 0.035f + 7.7f);
             float small = Mathf.PerlinNoise(x * 0.18f + 3.3f, z * 0.18f + 9.1f) - 0.5f;
             float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((d - 0.8f) / 12f));

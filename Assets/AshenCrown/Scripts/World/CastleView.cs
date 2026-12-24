@@ -486,6 +486,7 @@ namespace AshenCrown
                 else { var yaw = k.x > 0 ? -90f : 90f; Art.Prop("wooden_bookshelf_worn", 2.4f, root, p + new Vector3(k.x * 0.5f, 0, 0), yaw); }
             }
 
+            if (biome.Act2) Act2Room(r, root, rng);
             if (outdoor) OutdoorRoom(r, root, rng);
             else if (r.type != RoomType.Boss && r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Arena)
                 CeilingLight(r, root, rng, 1.5f, 16, 1.7f);
