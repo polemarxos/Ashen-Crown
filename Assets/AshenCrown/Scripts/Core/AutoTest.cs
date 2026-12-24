@@ -1430,9 +1430,9 @@ namespace AshenCrown
             yield return CampShot(g, "props_camp_overview", c + new Vector3(-10, 14, -16), c);
             // every area: the floor's props near the start, the fight rooms, the boss room
             int ai = 1;
-            foreach (var area in new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle })
+            foreach (var area in new[] { Area.Courtyard, Area.Forest, Area.Marsh, Area.Frostpeak, Area.Catacombs, Area.Forge, Area.Castle, Area.Citadel, Area.Wastes, Area.Undercroft, Area.EmberThrone })
             {
-                g.HostGoTo(area == Area.Castle ? Castle.FloorsPerAct - 1 : Mathf.Clamp(ai++, 1, 3), area);
+                g.HostGoTo(area switch { Area.Castle => Castle.FloorsPerAct - 1, Area.Citadel => 5, Area.Wastes => 6, Area.Undercroft => 7, Area.EmberThrone => 8, _ => Mathf.Clamp(ai++, 1, 3) }, area);
                 yield return new WaitForSeconds(2.5f);
                 string tag = area.ToString().ToLowerInvariant();
                 AuditPlace(tag, g.view.transform, new Transform[0]);
