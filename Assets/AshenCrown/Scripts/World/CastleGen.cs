@@ -22,6 +22,16 @@ namespace AshenCrown
         public float height;
         public readonly List<Door> doors = new List<Door>();
         public readonly List<Vector3> pillars = new List<Vector3>();
+        public readonly List<Rect> blocks = new List<Rect>();   // solid masonry that cuts the room's shape (L-shapes, notches)
+        public Rect chasm;                                      // a pit across the floor (width 0 = none)
+        public Rect bridge;                                     // the walkable span over the chasm
+        public bool Solid(Vector3 p, float m = 0)
+        {
+            foreach (var b in blocks) if (p.x > b.xMin - m && p.x < b.xMax + m && p.z > b.yMin - m && p.z < b.yMax + m) return true;
+            if (chasm.width > 0 && p.x > chasm.xMin - m && p.x < chasm.xMax + m && p.z > chasm.yMin - m && p.z < chasm.yMax + m
+                && !(p.x > bridge.xMin && p.x < bridge.xMax && p.z > bridge.yMin && p.z < bridge.yMax)) return true;
+            return false;
+        }
         public Vector3 Center => new Vector3(rect.center.x, 0, rect.center.y);
         public bool Fight => type == RoomType.Combat || type == RoomType.Elite || type == RoomType.Boss || type == RoomType.Arena;
         public bool Gated => Fight || type == RoomType.Ambush;
@@ -120,6 +130,7 @@ namespace AshenCrown
 
             foreach (var (a, b) in links) { Connect(rooms[a], rooms[b]); if (secretLinks.Contains((a, b))) corridors[corridors.Count - 1].secret = true; }
             Pillars(rng);
+            Shapes(new System.Random(seed * 7 + floor * 131 + 3));
             Hazards(rng);
             Rasterize();
         }
@@ -213,6 +224,63 @@ namespace AshenCrown
 
         public const float PillarHalf = 0.8f;
 
+        /// <summary>
+        /// Indoor fight rooms aren't all boxes: some lose a corner or two to solid masonry (L-shapes), and some big
+        /// ones have a chasm across the middle with one stone bridge over it. Doors and the middle stay clear.
+        /// </summary>
+        void Shapes(System.Random rng)
+        {
+            if (Biome.Get(area).outdoor) return;
+            foreach (var r in rooms)
+            {
+                if (r.type != RoomType.Combat && r.type != RoomType.Elite) continue;
+                float W = r.rect.width, H = r.rect.height;
+                if (W < 16 || H < 16) continue;
+                double roll = rng.NextDouble();
+                if (roll < 0.22 && r.pillars.Count == 0 && W >= 20 && H >= 20)
+                {
+                    // a chasm across the middle, the bridge on the axis the room's doors use
+                    bool alongX = rng.NextDouble() < 0.5;
+                    int doorsX = 0, doorsZ = 0;
+                    foreach (var d in r.doors) { if (Mathf.Abs(d.outward.x) > 0.5f) doorsX++; else doorsZ++; }
+                    // the bridge runs between the walls that have doors on them
+                    bool bridgeAlongZ = doorsZ >= doorsX;
+                    float cw = (bridgeAlongZ ? W : H) * (0.42f + (float)rng.NextDouble() * 0.12f);   // across the bridge
+                    float cd = (bridgeAlongZ ? H : W) * (0.26f + (float)rng.NextDouble() * 0.08f);   // along the bridge
+                    var c = r.rect.center;
+                    r.chasm = bridgeAlongZ ? new Rect(c.x - cw / 2, c.y - cd / 2, cw, cd) : new Rect(c.x - cd / 2, c.y - cw / 2, cd, cw);
+                    float bw = 2.6f;
+                    r.bridge = bridgeAlongZ ? new Rect(c.x - bw / 2, r.chasm.yMin - 0.01f, bw, cd + 0.02f) : new Rect(r.chasm.xMin - 0.01f, c.y - bw / 2, cd + 0.02f, bw);
+                    _ = alongX;
+                }
+                else if (roll < 0.6)
+                {
+                    // one or two corners walled in
+                    int n = rng.NextDouble() < 0.5 ? 1 : 2;
+                    int first = rng.Next(4);
+                    for (int k = 0; k < n; k++)
+                    {
+                        int corner = (first + k * (rng.NextDouble() < 0.5 ? 1 : 2)) % 4;
+                        float bw = W * (0.2f + (float)rng.NextDouble() * 0.1f), bh = H * (0.2f + (float)rng.NextDouble() * 0.1f);
+                        // keep a clear lane in front of every door
+                        bw = Mathf.Min(bw, W * 0.5f - 3.2f); bh = Mathf.Min(bh, H * 0.5f - 3.2f);
+                        if (bw < 2.5f || bh < 2.5f) continue;
+                        float x0 = (corner & 1) == 0 ? r.rect.xMin : r.rect.xMax - bw;
+                        float z0 = (corner & 2) == 0 ? r.rect.yMin : r.rect.yMax - bh;
+                        var b = new Rect(Mathf.Round(x0), Mathf.Round(z0), Mathf.Round(bw), Mathf.Round(bh));
+                        // snap flush to the walls after rounding
+                        if ((corner & 1) == 0) b.xMin = r.rect.xMin; else b.xMax = r.rect.xMax;
+                        if ((corner & 2) == 0) b.yMin = r.rect.yMin; else b.yMax = r.rect.yMax;
+                        bool bad = false;
+                        foreach (var pl in r.pillars) if (pl.x > b.xMin - 2.5f && pl.x < b.xMax + 2.5f && pl.z > b.yMin - 2.5f && pl.z < b.yMax + 2.5f) bad = true;
+                        foreach (var d in r.doors) if (d.pos.x > b.xMin - 3.2f && d.pos.x < b.xMax + 3.2f && d.pos.z > b.yMin - 3.2f && d.pos.z < b.yMax + 3.2f) bad = true;
+                        foreach (var o in r.blocks) if (o.Overlaps(b)) bad = true;
+                        if (!bad) r.blocks.Add(b);
+                    }
+                }
+            }
+        }
+
         /// <summary>Static ground hazards (lava in the forge, bog in the marsh); enemies walk around them.</summary>
         public readonly List<(ZoneKind kind, Vector3 pos, float radius)> hazards = new List<(ZoneKind, Vector3, float)>();
         /// <summary>Spike plates (catacombs) that the host fires in turns.</summary>
@@ -236,6 +304,7 @@ namespace AshenCrown
                         bool bad = false;
                         foreach (var d in r.doors) if ((d.pos - p).magnitude < rad + 4f) bad = true;
                         foreach (var pl in r.pillars) if ((pl - p).magnitude < rad + 2f) bad = true;
+                        if (r.Solid(p, rad + 1.5f)) bad = true;
                         foreach (var h in hazards) if ((h.pos - p).magnitude < rad + h.radius + 1f) bad = true;
                         if (bad) continue;
                         hazards.Add((area == Area.Forge || area == Area.EmberThrone ? ZoneKind.Lava : ZoneKind.Bog, p, rad));
@@ -249,6 +318,7 @@ namespace AshenCrown
                     {
                         var p = new Vector3(Mathf.Round(r.rect.xMin + 3 + (float)rng.NextDouble() * (r.rect.width - 6)), 0, Mathf.Round(r.rect.yMin + 3 + (float)rng.NextDouble() * (r.rect.height - 6)));
                         if ((p - r.Center).magnitude < 2.5f) continue;
+                        if (r.Solid(p, 1.2f)) continue;
                         spikes.Add(p);
                     }
                 }
@@ -268,7 +338,7 @@ namespace AshenCrown
                 {
                     var p = new Vector3(origin.x + x + 0.5f, 0, origin.y + z + 0.5f);
                     bool ok = false;
-                    foreach (var r in rooms) if (r.Contains(p, 0.5f)) { ok = true; foreach (var pl in r.pillars) if (Mathf.Abs(p.x - pl.x) < PillarHalf + 0.5f && Mathf.Abs(p.z - pl.z) < PillarHalf + 0.5f) ok = false; break; }
+                    foreach (var r in rooms) if (r.Contains(p, 0.5f)) { ok = true; foreach (var pl in r.pillars) if (Mathf.Abs(p.x - pl.x) < PillarHalf + 0.5f && Mathf.Abs(p.z - pl.z) < PillarHalf + 0.5f) ok = false; if (ok && r.Solid(p, 0.5f)) ok = false; break; }
                     if (!ok) foreach (var c in corridors)
                         {
                             var rr = c.alongX ? Rect.MinMaxRect(c.rect.xMin - 1, c.rect.yMin + 0.5f, c.rect.xMax + 1, c.rect.yMax - 0.5f)

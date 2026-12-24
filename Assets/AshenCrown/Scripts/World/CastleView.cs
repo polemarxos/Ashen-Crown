@@ -56,8 +56,12 @@ namespace AshenCrown
             foreach (var r in castle.rooms)
             {
                 var fm = r.type == RoomType.Boss ? bossFloor : floorM;
-                set[fm].Plane(r.rect, 0, true);
-                Collider(new Vector3(r.rect.center.x, -0.5f, r.rect.center.y), new Vector3(r.rect.width + 2, 1f, r.rect.height + 2));
+                if (!ShapedFloor(set, fm, r))
+                {
+                    set[fm].Plane(r.rect, 0, true);
+                    Collider(new Vector3(r.rect.center.x, -0.5f, r.rect.center.y), new Vector3(r.rect.width + 2, 1f, r.rect.height + 2));
+                }
+                RoomShapes(set, wall, trim, r);
                 set[ceil].Plane(r.rect, r.height, false);
                 RoomWalls(set[wall], r);
                 if (b.look == Area.Forge) LavaChannels(set, r);
@@ -580,6 +584,7 @@ namespace AshenCrown
                     }
                     break;
             }
+            ClearSolid(root, r);
         }
 
         /// <summary>Hanging light: chandelier in the castle, a fire basket in the forge, candles in the catacombs.</summary>
@@ -1259,6 +1264,7 @@ namespace AshenCrown
 
         bool Near(Room r, Vector3 p, float dist)
         {
+            if (r.Solid(p, dist)) return true;
             foreach (var d in r.doors) if ((d.pos - p).magnitude < dist + 2f) return true;
             return false;
         }

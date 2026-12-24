@@ -80,6 +80,7 @@ namespace AshenCrown
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
             if (scenario == "skins") { yield return SkinCheck(g); Finish(); yield break; }
             if (scenario == "legsenemy") { yield return LegCheckEnemies(g); Finish(); yield break; }
+            if (scenario == "shapes") { yield return ShapesTest(g); Finish(); yield break; }
             if (scenario == "life") { yield return LifeTest(g); Finish(); yield break; }
             if (scenario == "hazards") { yield return HazardTest(g); Finish(); yield break; }
             if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
@@ -1406,6 +1407,66 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.4f);
             yield return Shot(name);
             g.cam.useShot = false;
+        }
+
+        /// <summary>Shaped rooms: walled-in corners and chasms with bridges, in every indoor area; walk a hero over a bridge.</summary>
+        IEnumerator ShapesTest(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(2f);
+            int chasms = 0, blocked = 0, shots = 0;
+            foreach (var area in new[] { Area.Catacombs, Area.Forge, Area.Castle, Area.Undercroft, Area.EmberThrone })
+                for (int f = 1; f <= 3 && shots < 12; f++)
+                {
+                    int floor = area switch { Area.Undercroft => 7, Area.EmberThrone => 8, Area.Castle => Mathf.Min(f, Castle.FloorsPerAct - 1), _ => f };
+                    g.HostGoTo(floor, area);
+                    yield return new WaitForSeconds(2.5f);
+                    foreach (var r in g.castle.rooms)
+                    {
+                        if (r.chasm.width > 0) chasms++;
+                        if (r.blocks.Count > 0) blocked++;
+                        // no walkable cell inside masonry or over the pit
+                        for (float x = r.rect.xMin + 0.5f; x < r.rect.xMax; x += 1f)
+                            for (float z = r.rect.yMin + 0.5f; z < r.rect.yMax; z += 1f)
+                                if (r.Solid(new Vector3(x, 0, z)) && g.castle.Walkable(new Vector3(x, 0, z))) { Log($"ERROR: walkable solid cell in room {r.index} at {x},{z}"); errors++; goto nextRoom; }
+                        if (r.chasm.width > 0 && !g.castle.Walkable(new Vector3(r.bridge.center.x, 0, r.bridge.center.y))) { Log($"ERROR: bridge not walkable in room {r.index}"); errors++; }
+                        if ((r.chasm.width > 0 || r.blocks.Count > 0) && shots < 12)
+                        {
+                            var rc = r.Center;
+                            string tag = $"shapes_{area.ToString().ToLowerInvariant()}_{r.index}_{(r.chasm.width > 0 ? "chasm" : "corners")}";
+                            yield return CampShot(g, tag, rc + new Vector3(-r.rect.width * 0.42f, r.height - 1.2f, -r.rect.height * 0.42f), rc);
+                            shots++;
+                            if (r.chasm.width > 0)
+                            {
+                                // walk over the bridge
+                                var h = g.me.hero;
+                                bool alongZ = r.bridge.height > r.bridge.width;
+                                var a = alongZ ? new Vector3(r.bridge.center.x, 0, r.bridge.yMin - 2f) : new Vector3(r.bridge.xMin - 2f, 0, r.bridge.center.y);
+                                var bEnd = alongZ ? new Vector3(r.bridge.center.x, 0, r.bridge.yMax + 2f) : new Vector3(r.bridge.xMax + 2f, 0, r.bridge.center.y);
+                                h.Teleport(a);
+                                yield return new WaitForSeconds(0.3f);
+                                var dir = Hero.Flat(bEnd - a).normalized;
+                                float t0 = Time.time;
+                                while (Time.time - t0 < 4f && Hero.Flat(bEnd - h.Pos).magnitude > 0.8f) { h.autoMove = dir; yield return null; }
+                                h.autoMove = Vector3.zero;
+                                Log($"  bridge walk room {r.index}: ended {Hero.Flat(bEnd - h.Pos).magnitude:0.0} m from the far end, y {h.Pos.y:0.00}");
+                                if (Hero.Flat(bEnd - h.Pos).magnitude > 1.5f) { Log("ERROR: could not cross the bridge"); errors++; }
+                                // and try to step off the side into the pit
+                                var side = alongZ ? Vector3.right : Vector3.forward;
+                                h.Teleport(new Vector3(r.bridge.center.x, 0, r.bridge.center.y));
+                                yield return new WaitForSeconds(0.2f);
+                                t0 = Time.time;
+                                while (Time.time - t0 < 1.5f) { h.autoMove = side; yield return null; }
+                                h.autoMove = Vector3.zero;
+                                Log($"  stepped toward the pit: y {h.Pos.y:0.00}, solid {r.Solid(h.Pos)}");
+                                if (h.Pos.y < -0.5f) { Log("ERROR: hero fell into the chasm"); errors++; }
+                            }
+                        }
+                        nextRoom:;
+                    }
+                }
+            Log($"shaped rooms: {chasms} chasms, {blocked} with walled corners");
+            if (chasms == 0 || blocked == 0) { Log("ERROR: no shaped rooms"); errors++; }
         }
 
         /// <summary>Crows, rats and bats: find them, walk up, film them scattering.</summary>
