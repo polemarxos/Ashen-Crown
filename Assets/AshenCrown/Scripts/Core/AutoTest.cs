@@ -80,6 +80,7 @@ namespace AshenCrown
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
             if (scenario == "skins") { yield return SkinCheck(g); Finish(); yield break; }
             if (scenario == "legsenemy") { yield return LegCheckEnemies(g); Finish(); yield break; }
+            if (scenario == "hazards") { yield return HazardTest(g); Finish(); yield break; }
             if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
             if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
             if (scenario == "stepcal") { yield return StepCal(g); Finish(); yield break; }
@@ -1404,6 +1405,69 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.4f);
             yield return Shot(name);
             g.cam.useShot = false;
+        }
+
+        /// <summary>Powder kegs and falling chandeliers: blow one of each with enemies around and film it.</summary>
+        IEnumerator HazardTest(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(2f);
+            int kegs = 0, chans = 0;
+            for (int f = 1; f <= Castle.FloorsPerAct - 1 && (kegs == 0 || chans == 0); f++)
+            {
+                g.HostGoTo(f, Area.Castle);
+                yield return new WaitForSeconds(2.5f);
+                kegs = Breakables.AllOf(Breakables.Kind.Keg).Count; chans = Breakables.AllOf(Breakables.Kind.Chandelier).Count;
+                Log($"floor {f}: {kegs} kegs, {chans} chandeliers, {Breakables.Count} props");
+            }
+            if (kegs == 0) { Log("ERROR: no powder kegs"); errors++; }
+            if (chans == 0) { Log("ERROR: no chandeliers"); errors++; }
+            var hero = g.me.hero;
+            int n = 0;
+            foreach (var i in Breakables.AllOf(Breakables.Kind.Keg).Take(2))
+            {
+                var at = Breakables.PosOf(i); at.y = 0;
+                var es = new System.Collections.Generic.List<Enemy>();
+                for (int k = 0; k < 3; k++) { var e = g.sim.SpawnEnemy(EnemyType.Hollow, at + Quaternion.Euler(0, k * 120, 0) * Vector3.forward * 1.8f, -1); if (e) es.Add(e); }
+                float hp0 = es.Sum(e => e ? e.hp : 0);
+                var from = at + new Vector3(-4.5f, 2.6f, -4.5f);
+                g.cam.useShot = true; g.cam.shotOverride = from; g.cam.shotRot = Quaternion.LookRotation(at + Vector3.up * 0.7f - from);
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot($"hazard_keg{n}_before");
+                g.sim.DebugBreak(i, at + Vector3.back);
+                yield return new WaitForSeconds(Breakables.FuseTime + 0.08f);
+                yield return Shot($"hazard_keg{n}_boom");
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot($"hazard_keg{n}_after");
+                float hp1 = es.Sum(e => e && e.Alive ? e.hp : 0);
+                Log($"keg {n}: enemies hp {hp0:0} -> {hp1:0}");
+                if (hp1 >= hp0) { Log("ERROR: keg did no damage"); errors++; }
+                g.cam.useShot = false;
+                foreach (var e in es) if (e && e.Alive) g.sim.HitEnemy(e, 99999, null, false, 0, false);
+                n++;
+            }
+            n = 0;
+            foreach (var i in Breakables.AllOf(Breakables.Kind.Chandelier).Take(2))
+            {
+                var top = Breakables.PosOf(i); var at = top; at.y = 0;
+                var e = g.sim.SpawnEnemy(EnemyType.Hollow, at + Vector3.right * 0.6f, -1);
+                float hp0 = e ? e.hp : 0;
+                var from = at + new Vector3(-6f, 2.4f, -6f);
+                g.cam.useShot = true; g.cam.shotOverride = from; g.cam.shotRot = Quaternion.LookRotation(at + Vector3.up * 2.5f - from);
+                yield return new WaitForSeconds(0.4f);
+                yield return Shot($"hazard_chandelier{n}_before");
+                g.sim.DebugBreak(i, at);
+                yield return new WaitForSeconds(0.45f);
+                yield return Shot($"hazard_chandelier{n}_falling");
+                yield return new WaitForSeconds(0.5f);
+                yield return Shot($"hazard_chandelier{n}_landed");
+                Log($"chandelier {n}: top y {top.y:0.0}, enemy hp {hp0:0} -> {(e && e.Alive ? e.hp : 0):0}");
+                if (e && e.Alive && e.hp >= hp0) { Log("ERROR: chandelier did no damage"); errors++; }
+                g.cam.useShot = false;
+                if (e && e.Alive) g.sim.HitEnemy(e, 99999, null, false, 0, false);
+                n++;
+            }
+            Log($"hero hp after hazards {hero.hp}");
         }
 
         IEnumerator PropAudit(Game g)

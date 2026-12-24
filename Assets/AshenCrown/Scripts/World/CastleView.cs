@@ -586,7 +586,8 @@ namespace AshenCrown
         {
             var c = r.Center;
             Color col = new Color(1f, 0.62f, 0.34f);
-            if (biome.look == Area.Castle) Art.Prop("Chandelier_01", size, root, c + Vector3.up * (r.height - 2.0f), rng.Next(90));
+            GameObject chandelier = null;
+            if (biome.look == Area.Castle) chandelier = Art.Prop("Chandelier_01", size, root, c + Vector3.up * (r.height - 2.0f), rng.Next(90));
             else if (biome.look == Area.Forge)
             {
                 var basket = Art.Prop("stone_fire_pit", 0.5f, root, c + Vector3.up * (r.height - 3.2f), 0);
@@ -599,6 +600,7 @@ namespace AshenCrown
             else { Candles(root, c + new Vector3(0, 0, 0), 9, 1.6f); col = new Color(1f, 0.7f, 0.42f); range *= 0.8f; }
             var l = PointLight(root, c + Vector3.up * (r.height - 2.4f), col, range, intensity);
             l.gameObject.AddComponent<Flicker>();
+            Breakables.MarkChandelier(chandelier, l);   // a blast beneath brings it down
             return l;
         }
 
@@ -619,7 +621,13 @@ namespace AshenCrown
 
         // ---- breakable props (Breakables) ----
         static readonly Color WoodDust = new Color(0.45f, 0.36f, 0.26f, 0.7f), ClayDust = new Color(0.55f, 0.45f, 0.36f, 0.7f), StoneDust = new Color(0.55f, 0.55f, 0.53f, 0.7f);
-        void Barrel(Transform root, Vector3 p, System.Random rng) => Breakables.Mark(Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360)), 0.45f, 1, WoodDust);
+        void Barrel(Transform root, Vector3 p, System.Random rng)
+        {
+            var go = Art.Prop("wine_barrel_01", 1.1f, root, p, rng.Next(360));
+            // about one barrel in five is a powder keg (red staves, a fuse): strike it and get clear
+            if (rng.NextDouble() < 0.2) Breakables.MarkKeg(go);
+            else Breakables.Mark(go, 0.45f, 1, WoodDust);
+        }
         void Crate(Transform root, Vector3 p, float size, System.Random rng) => Breakables.Mark(Art.Prop("wooden_crate_01", size, root, p, rng.Next(360)), size * 0.6f, 1, WoodDust);
 
         /// <summary>Clay burial urn: a squat body and a neck.</summary>

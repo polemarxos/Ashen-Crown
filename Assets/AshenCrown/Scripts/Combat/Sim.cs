@@ -1611,7 +1611,11 @@ namespace AshenCrown
             foreach (var e in new List<Enemy>(g.enemies.Values))
                 if (e && e.Alive && Hero.Flat(e.transform.position - center).magnitude < radius + e.def.radius) HitEnemy(e, damage, owner, fire, stun);
             if (fire) IgniteOil(center, radius);
-            if (owner != null) BreakProps(Breakables.HitCircle(center, radius), center);
+            if (owner != null)
+            {
+                BreakProps(Breakables.HitCircle(center, radius), center);
+                BreakProps(Breakables.ChandeliersOver(center, radius * 0.8f), center);
+            }
         }
 
         /// <summary>A hero parried or perfectly dodged this enemy: it reels.</summary>
@@ -1637,7 +1641,48 @@ namespace AshenCrown
                 Breakables.Break(i, from);
                 w.Reset(Msg.Break).U16(i).V2(from);
                 g.Broadcast(w, true);
+                var at = Breakables.PosOf(i); at.y = 0;
+                switch (Breakables.KindOf(i))
+                {
+                    case Breakables.Kind.Keg: After(Breakables.FuseTime, () => KegBlast(at)); break;
+                    case Breakables.Kind.Chandelier: After(Breakables.DropTime, () => Crush(at)); break;
+                }
             }
+        }
+
+        /// <summary>Autotest: break one prop as if struck.</summary>
+        public void DebugBreak(int i, Vector3 from) => BreakProps(new List<int> { i }, from);
+
+        /// <summary>A powder keg goes up: hurts everything close (heroes less), sets off nearby kegs and brings chandeliers down.</summary>
+        void KegBlast(Vector3 at)
+        {
+            if (g.state != GameState.Play) return;
+            float dmg = 70f * (1f + 0.15f * g.floor);
+            foreach (var e in new List<Enemy>(g.enemies.Values))
+                if (e && e.Alive && Hero.Flat(e.transform.position - at).magnitude < 3.4f + e.def.radius)
+                {
+                    var pf = curFrom; var pk = curKnock; curFrom = at; curKnock = 2.2f;
+                    HitEnemy(e, e.def.boss ? dmg * 0.5f : dmg, null, true, 0.6f, false);
+                    curFrom = pf; curKnock = pk;
+                }
+            HeroesInCircle(at, 2.6f, Mathf.RoundToInt(16 * DmgScale), at, null, HitFx.Burn);
+            IgniteOil(at, 3.4f);
+            BreakProps(Breakables.HitCircle(at, 3.4f), at);
+            BreakProps(Breakables.ChandeliersOver(at, 4f), at);
+        }
+
+        /// <summary>A chandelier lands: heavy damage underneath.</summary>
+        void Crush(Vector3 at)
+        {
+            if (g.state != GameState.Play) return;
+            float dmg = 90f * (1f + 0.15f * g.floor);
+            foreach (var e in new List<Enemy>(g.enemies.Values))
+                if (e && e.Alive && Hero.Flat(e.transform.position - at).magnitude < 2.3f + e.def.radius)
+                {
+                    HitEnemy(e, e.def.boss ? dmg * 0.4f : dmg, null, false, 1.2f, false);
+                    if (e.Alive) Combo("Crushed", e.transform.position);
+                }
+            HeroesInCircle(at, 1.8f, Mathf.RoundToInt(20 * DmgScale), at, null);
         }
 
         public static float DistToSegment(Vector3 p, Vector3 a, Vector3 b)
