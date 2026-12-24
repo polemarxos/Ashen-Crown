@@ -505,7 +505,7 @@ namespace AshenCrown
             zones.Clear();
             Decals.Clear();
             Breakables.Clear();
-            WorldLife.Clear();
+            WorldLife.Clear(); Critters.Clear();
             foreach (var p in players) if (p.hero) { Destroy(p.hero.gameObject); p.hero = null; }
             if (view) Destroy(view.gameObject);
             view = null;

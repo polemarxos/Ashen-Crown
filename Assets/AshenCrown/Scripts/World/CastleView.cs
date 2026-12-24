@@ -487,6 +487,7 @@ namespace AshenCrown
             }
 
             if (biome.Act2) Act2Room(r, root, rng);
+            Critters.Room(r, root, biome, outdoor, castle.seed + castle.floor * 31);
             if (outdoor) OutdoorRoom(r, root, rng);
             else if (r.type != RoomType.Boss && r.type != RoomType.Combat && r.type != RoomType.Elite && r.type != RoomType.Arena)
                 CeilingLight(r, root, rng, 1.5f, 16, 1.7f);

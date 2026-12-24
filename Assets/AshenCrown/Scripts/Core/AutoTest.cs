@@ -80,6 +80,7 @@ namespace AshenCrown
             if (scenario == "campwalk") { yield return CampWalk(g); Finish(); yield break; }
             if (scenario == "skins") { yield return SkinCheck(g); Finish(); yield break; }
             if (scenario == "legsenemy") { yield return LegCheckEnemies(g); Finish(); yield break; }
+            if (scenario == "life") { yield return LifeTest(g); Finish(); yield break; }
             if (scenario == "hazards") { yield return HazardTest(g); Finish(); yield break; }
             if (scenario == "props") { yield return PropAudit(g); Finish(); yield break; }
             if (scenario == "legs") { yield return LegCheck(g); Finish(); yield break; }
@@ -1405,6 +1406,43 @@ namespace AshenCrown
             yield return new WaitForSeconds(0.4f);
             yield return Shot(name);
             g.cam.useShot = false;
+        }
+
+        /// <summary>Crows, rats and bats: find them, walk up, film them scattering.</summary>
+        IEnumerator LifeTest(Game g)
+        {
+            g.HostGame(false, true);
+            yield return new WaitForSeconds(2f);
+            string[] names = { "crow", "rat", "bat" };
+            foreach (var (area, floor, kinds) in new[] { (Area.Forest, 1, new[] { 0 }), (Area.Courtyard, 1, new[] { 0 }), (Area.Catacombs, 2, new[] { 1, 2 }), (Area.Castle, 2, new[] { 1 }), (Area.Undercroft, 7, new[] { 1, 2 }) })
+            {
+                g.HostGoTo(floor, area);
+                yield return new WaitForSeconds(2.5f);
+                Log($"{area}: {Critters.CountOf(0)} crows, {Critters.CountOf(1)} rats, {Critters.CountOf(2)} bats");
+                foreach (var k in kinds)
+                {
+                    if (!Critters.Find(k, out var at)) { Log($"  no {names[k]} found"); continue; }
+                    var flat = new Vector3(at.x, 0, at.z);
+                    var h = g.me.hero;
+                    h.Teleport(flat + new Vector3(-14f, 0, -2f));
+                    float up = k == 2 ? 1.6f : 0.4f;
+                    var from = flat + new Vector3(-3.2f, 1.4f + up * 0.6f, -2.4f);
+                    g.cam.useShot = true; g.cam.shotOverride = from; g.cam.shotRot = Quaternion.LookRotation(at + Vector3.up * 0.1f - from);
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Shot($"life_{area.ToString().ToLowerInvariant()}_{names[k]}_calm");
+                    int before = Critters.CountOf(k);
+                    h.Teleport(flat + new Vector3(-2f, 0, 0));
+                    yield return new WaitForSeconds(0.55f);
+                    yield return Shot($"life_{area.ToString().ToLowerInvariant()}_{names[k]}_scatter");
+                    yield return new WaitForSeconds(0.6f);
+                    yield return Shot($"life_{area.ToString().ToLowerInvariant()}_{names[k]}_scatter2");
+                    yield return new WaitForSeconds(5f);
+                    int after = Critters.CountOf(k);
+                    Log($"  {names[k]}s {before} -> {after} after scaring");
+                    if (after >= before) { Log($"ERROR: {names[k]}s did not flee"); errors++; }
+                    g.cam.useShot = false;
+                }
+            }
         }
 
         /// <summary>Powder kegs and falling chandeliers: blow one of each with enemies around and film it.</summary>
