@@ -1474,6 +1474,7 @@ namespace AshenCrown
         {
             g.HostGame(false, true);
             yield return new WaitForSeconds(2f);
+            g.godMode = true;   // Act II packs would put the hero down mid-test (a downed hero scares nothing)
             string[] names = { "crow", "rat", "bat" };
             foreach (var (area, floor, kinds) in new[] { (Area.Forest, 1, new[] { 0 }), (Area.Courtyard, 1, new[] { 0 }), (Area.Catacombs, 2, new[] { 1, 2 }), (Area.Castle, 2, new[] { 1 }), (Area.Undercroft, 7, new[] { 1, 2 }) })
             {
